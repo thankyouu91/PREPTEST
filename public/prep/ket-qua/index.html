@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Báo cáo kết quả thi thử</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/tailwind-built.css">
+  <style>
+    /* A4 report. Sizes in mm so screen and paper match; colours fixed (not
+       tenant/dark tokens) because a printed report must look the same everywhere. */
+    :root { --ink:#16203a; --mute:#5a6478; --rule:#d9dee8; --brand:#1c3d8f; --mark:#c56a1a;
+            --sp:#1f5fa8; --li:#0e7c6f; --wr:#2c3a78; --re:#a83442; }
+    body { background:#e9ecf2; color:var(--ink); }
+    .bar { display:flex; gap:10px; justify-content:center; align-items:center; padding:16px; }
+    .sheet { width:210mm; height:297mm; margin:0 auto 18px; background:#fff; box-shadow:0 2px 14px rgb(16 26 51 / .14);
+             padding:13mm 14mm 10mm; display:flex; flex-direction:column; overflow:hidden; font-size:9.6pt; line-height:1.45; }
+    .r-head { display:grid; grid-template-columns:1fr auto; gap:6mm; align-items:end; }
+    .r-brand { font-weight:800; font-size:15pt; letter-spacing:-.01em; color:var(--brand); }
+    .r-title { font-weight:700; font-size:12pt; margin-top:1mm; }
+    .r-sub { color:var(--mute); font-size:9pt; }
+    .r-meta { display:grid; grid-template-columns:auto auto; gap:1.2mm 7mm; font-size:8.6pt; text-align:left; }
+    .r-meta dt { color:var(--mute); }
+    .r-meta dd { font-weight:700; margin:0; }
+    .r-rule { height:1.2mm; background:var(--brand); margin:4mm 0 3mm; border-radius:1mm; }
+    .r-note { background:#f2f4f9; border-left:1mm solid var(--brand); padding:2.2mm 3.5mm; font-size:8.8pt; color:#2a3550; }
+    .r-cols { display:grid; grid-template-columns:1fr 60mm; gap:8mm; margin-top:5mm; flex:1; min-height:0; }
+    .r-overall { display:grid; grid-template-columns:52mm 1fr; gap:5mm; background:#f6f7fb; border:1px solid var(--rule); border-radius:2mm; padding:4mm; }
+    .r-ov-label { font-weight:700; font-size:10.5pt; text-align:center; }
+    .r-ov-num { font-weight:800; font-size:30pt; line-height:1.05; text-align:center; }
+    .r-scale { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:2mm; font-size:7.8pt; color:var(--mute); margin-top:1mm; }
+    .r-track { height:2mm; background:#dfe3ec; border-radius:1mm; position:relative; }
+    .r-track i { position:absolute; inset:0 auto 0 0; background:var(--mark); border-radius:1mm; }
+    .r-ov-cefr { text-align:center; font-weight:800; font-size:11pt; margin-top:2mm; }
+    .r-ov-text { font-size:9.2pt; align-self:center; }
+    .r-chips { display:flex; flex-wrap:wrap; gap:3mm 6mm; margin:5mm 0 3mm; }
+    .r-chip { display:inline-flex; align-items:center; gap:2mm; font-weight:700; font-size:9.6pt; }
+    .r-dot { width:8.5mm; height:8.5mm; border-radius:50%; color:#fff; font-weight:800; font-size:9.5pt;
+             display:inline-flex; align-items:center; justify-content:center; }
+    .r-dot.pend { background:#fff !important; color:var(--mute); border:1px dashed var(--mute); font-size:7pt; }
+    .c-speaking { background:var(--sp); } .c-listening { background:var(--li); }
+    .c-writing { background:var(--wr); } .c-reading { background:var(--re); }
+    .r-chart { width:100%; height:auto; display:block; }
+    .r-side h3 { font-weight:800; font-size:11pt; margin-bottom:2mm; }
+    .r-side h4 { font-weight:700; font-size:9.4pt; margin-top:3mm; }
+    .r-side p { font-size:8.7pt; color:#2a3550; }
+    .r-foot { display:flex; justify-content:space-between; gap:6mm; border-top:1px solid var(--rule); padding-top:2.5mm;
+              margin-top:4mm; font-size:7.8pt; color:var(--mute); }
+    .r-tin { text-align:right; font-weight:700; font-size:9pt; }
+    .r-cols-2 { margin-top:3mm; }
+    .r-h2 { font-weight:800; font-size:12pt; margin-bottom:3mm; }
+    .r-skill { padding:3.5mm 0 4mm; border-bottom:1px solid var(--rule); }
+    .r-skill:last-child { border-bottom:0; }
+    .r-skill-head { display:flex; align-items:center; gap:3mm; flex-wrap:wrap; }
+    .r-skill-name { font-weight:800; font-size:11.5pt; }
+    .r-pill { color:#fff; font-weight:700; font-size:8.4pt; padding:.6mm 2.4mm; border-radius:1.2mm; }
+    .r-cefr { margin-left:auto; font-size:9pt; color:var(--mute); }
+    .r-cefr b { color:var(--ink); }
+    .r-skill p { margin-top:1.5mm; font-size:9.2pt; }
+    .r-tips { margin-top:2mm; font-size:8.8pt; }
+    .r-tips b { color:var(--mark); font-weight:700; }
+    .r-tips ul { list-style:disc; padding-left:5mm; margin-top:.8mm; }
+    .r-tips li { margin-top:.6mm; }
+    .msg { max-width:520px; margin:12vh auto; background:#fff; border:1px solid var(--rule); border-radius:12px; padding:28px; }
+    @media print {
+      @page { size:A4; margin:0; }
+      body { background:#fff; }
+      .bar, .msg { display:none !important; }
+      .sheet { margin:0; box-shadow:none; break-after:page; }
+      .sheet:last-child { break-after:auto; }
+      * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    }
+    @media screen and (max-width: 860px) {
+      /* Phones: let the sheet scale down instead of scrolling sideways */
+      .sheet { zoom: calc(100vw / 220mm); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bar" id="bar" hidden>
+  <a href="/" class="btn btn-ghost btn-md">Về trang chủ</a>
+  <span class="grid justify-items-center gap-1">
+    <button type="button" id="print" class="btn btn-primary btn-md">Tải PDF</button>
+    <small class="text-[12px] text-muted">Chọn "Lưu thành PDF" trong hộp thoại in</small>
+  </span>
+</div>
+
+<div id="msg" class="msg" hidden role="status" aria-live="polite"></div>
+<div id="report"></div>
+
+<script src="/prep/_mock.js"></script>
+<script>
+(function () {
+  const esc = PREP.esc;
+  const SKILLS = ['speaking', 'listening', 'writing', 'reading'];
+  const COLOR = { speaking: '#1f5fa8', listening: '#0e7c6f', writing: '#2c3a78', reading: '#a83442' };
+  const NAME = { speaking: 'Nói', listening: 'Nghe', writing: 'Viết', reading: 'Đọc' };
+  /* Same bands as server/bands.js GSE_CEFR, for the ladder beside the chart */
+  const LADDER = [[10, 22, '<A1'], [22, 30, 'A1'], [30, 36, 'A2'], [36, 43, 'A2+'], [43, 51, 'B1'],
+                  [51, 59, 'B1+'], [59, 67, 'B2'], [67, 76, 'B2+'], [76, 85, 'C1'], [85, 90, 'C2']];
+
+  const tin = new URLSearchParams(location.search).get('tin') || '';
+  const msg = PREP.qs('#msg');
+  const out = PREP.qs('#report');
+  PREP.qs('#print').addEventListener('click', () => window.print());
+
+  const cefr = c => c ? String(c).replace(/^below A1$/i, 'Dưới A1') : '—';
+  const num = g => (g == null ? '—' : String(Math.round(g)));
+  const day = s => {
+    if (!s) return '—';
+    const d = new Date(String(s).replace(' ', 'T'));
+    return isNaN(d) ? String(s) : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
+  const say = html => { out.innerHTML = ''; PREP.qs('#bar').hidden = true; msg.innerHTML = html; msg.hidden = false; };
+
+  function chart(r) {
+    const W = 470, top = 12, H = 420, bx = 74, bw = W - bx - 8;
+    const y = g => top + (90 - Math.max(10, Math.min(90, g))) / 80 * H;
+    const ovBand = r.overall && r.overall.gse != null ? LADDER.find(b => r.overall.gse >= b[0] && r.overall.gse < b[1] + (b[1] === 90 ? 1 : 0)) : null;
+    let s = '<svg class="r-chart" viewBox="0 0 ' + W + ' ' + (top + H + 26) + '" role="img" aria-label="Biểu đồ điểm bốn kỹ năng trên thang 10 đến 90">';
+    LADDER.forEach((b, i) => {
+      const on = b === ovBand;
+      s += '<rect x="0" y="' + y(b[1]) + '" width="34" height="' + (y(b[0]) - y(b[1])) + '" fill="' + (on ? '#c56a1a' : (i % 2 ? '#e4e8f0' : '#d6dbe6')) + '"/>' +
+           '<text x="17" y="' + ((y(b[0]) + y(b[1])) / 2 + 3) + '" text-anchor="middle" font-size="8.5" font-weight="700" fill="' + (on ? '#fff' : '#3c4660') + '">' + esc(b[2]) + '</text>';
+    });
+    for (let g = 10; g <= 90; g += 10) {
+      s += '<text x="58" y="' + (y(g) + 3) + '" text-anchor="end" font-size="8.5" fill="#5a6478">' + g + '</text>' +
+           '<line x1="' + (bx - 8) + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#e6e9f0" stroke-width="1"/>';
+    }
+    const slot = bw / 4, w = slot * 0.62;
+    r.skills.forEach((k, i) => {
+      const x = bx + slot * i + (slot - w) / 2;
+      if (k.pending || k.gse == null) {
+        s += '<rect x="' + x + '" y="' + y(90) + '" width="' + w + '" height="' + (y(10) - y(90)) + '" fill="none" stroke="#9aa3b5" stroke-dasharray="4 3"/>' +
+             '<text x="' + (x + w / 2) + '" y="' + (y(50)) + '" text-anchor="middle" font-size="9" fill="#5a6478">Đang chấm</text>';
+      } else {
+        s += '<rect x="' + x + '" y="' + y(k.gse) + '" width="' + w + '" height="' + (y(10) - y(k.gse)) + '" fill="' + COLOR[k.skill] + '"/>' +
+             '<text x="' + (x + w / 2) + '" y="' + (y(k.gse) + 14) + '" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">' + num(k.gse) + '</text>';
+      }
+      s += '<text x="' + (x + w / 2) + '" y="' + (top + H + 16) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#16203a">' + NAME[k.skill] + '</text>';
+    });
+    s += '<text x="58" y="' + (top + H + 16) + '" text-anchor="end" font-size="7.5" fill="#5a6478">Điểm</text>' +
+         '<text x="17" y="' + (top + H + 16) + '" text-anchor="middle" font-size="7.5" fill="#5a6478">CEFR</text>';
+    if (r.overall && r.overall.gse != null) {
+      const oy = y(r.overall.gse);
+      s += '<line x1="' + (bx - 4) + '" x2="' + W + '" y1="' + oy + '" y2="' + oy + '" stroke="#c56a1a" stroke-width="2"/>' +
+           '<circle cx="' + (bx - 4) + '" cy="' + oy + '" r="9" fill="#fff" stroke="#c56a1a" stroke-width="1.6"/>' +
+           '<text x="' + (bx - 4) + '" y="' + (oy + 3) + '" text-anchor="middle" font-size="8" font-weight="800" fill="#c56a1a">' + num(r.overall.gse) + '</text>';
+    }
+    return s + '</svg>';
+  }
+
+  function foot(r, n) {
+    return '<div class="r-foot"><span>' + esc(r.disclaimer || '') + '</span><span class="whitespace-nowrap">Trang ' + n + '/2</span></div>';
+  }
+
+  function render(r) {
+    const d = r.descriptors || {};
+    const ov = r.overall || {};
+    const pct = ov.gse != null ? Math.max(0, Math.min(100, (ov.gse - 10) / 80 * 100)) : 0;
+    const skills = SKILLS.map(s => (r.skills || []).find(k => k.skill === s) || { skill: s, pending: true });
+    r.skills = skills;
+
+    const p1 =
+      '<section class="sheet">' +
+        '<header class="r-head">' +
+          '<div><div class="r-brand">' + esc(r.brand || 'VPET Prep') + '</div>' +
+            '<div class="r-title">Báo cáo kết quả thi thử</div>' +
+            '<div class="r-sub">' + esc(r.levelLabel || '') + '</div></div>' +
+          '<dl class="r-meta">' +
+            '<dt>Thí sinh</dt><dd>' + esc(r.candidateName || 'Thí sinh') + '</dd>' +
+            (r.candidateDob ? '<dt>Ngày sinh</dt><dd>' + esc(r.candidateDob) + '</dd>' : '') +
+            '<dt>Ngày hoàn thành</dt><dd>' + day(r.completedAt) + '</dd>' +
+            '<dt>Mã kết quả (TIN)</dt><dd>' + esc(r.tin) + '</dd>' +
+          '</dl>' +
+        '</header>' +
+        '<div class="r-rule"></div>' +
+        '<p class="r-note">Mọi điểm trong báo cáo dùng chung thang từ 10 đến 90 và được quy ra mức CEFR tương ứng. Điểm càng cao, trình độ càng cao.</p>' +
+        '<div class="r-cols">' +
+          '<div>' +
+            '<div class="r-overall">' +
+              '<div><div class="r-ov-label">Điểm tổng</div><div class="r-ov-num">' + num(ov.gse) + '</div>' +
+                '<div class="r-scale"><span>10</span><span class="r-track"><i id="ov-fill"></i></span><span>90</span></div>' +
+                '<div class="r-ov-cefr">CEFR: ' + esc(cefr(ov.cefr)) + '</div></div>' +
+              '<p class="r-ov-text">' + esc((d.overall && d.overall.text) || '') + '</p>' +
+            '</div>' +
+            '<div class="r-chips">' + skills.map(k =>
+              '<span class="r-chip"><span class="r-dot c-' + k.skill + (k.pending ? ' pend' : '') + '">' + (k.pending ? '…' : num(k.gse)) + '</span>' + NAME[k.skill] + '</span>').join('') +
+            '</div>' +
+            chart(r) +
+          '</div>' +
+          '<aside class="r-side">' +
+            '<h3>Hiểu về điểm số</h3>' +
+            '<h4>Điểm tổng</h4><p>Điểm tổng cho biết bạn hiểu tiếng Anh nói và viết đến đâu, và trả lời bằng lời nói, chữ viết về các chủ đề quen thuộc tốt đến mức nào. Điểm này tính từ kết quả cả bài, gồm bốn kỹ năng.</p>' +
+            '<h4>Thang 10 đến 90</h4><p>Điểm tổng và điểm từng kỹ năng dùng cùng một thang. Mỗi khoảng điểm ứng với một mức CEFR, như cột bên trái biểu đồ. Đường ngang màu cam là điểm tổng.</p>' +
+            '<h4>Mức CEFR</h4><p>CEFR là khung tham chiếu trình độ ngoại ngữ của châu Âu, từ A1 (mới bắt đầu) đến C2 (rất thành thạo). Dấu + là phần trên của một mức: B1+ cao hơn B1 nhưng chưa tới B2.</p>' +
+            '<h4>Cấp độ bài thi</h4><p>Bài này là ' + esc(r.levelLabel || '') + '. Mỗi cấp độ chỉ đo trong khoảng của nó. Ký hiệu ≤ nghĩa là kết quả ở mức đó hoặc thấp hơn, vì đề không đo xuống dưới nữa.</p>' +
+          '</aside>' +
+        '</div>' +
+        foot(r, 1) +
+      '</section>';
+
+    const p2 =
+      '<section class="sheet">' +
+        '<div class="r-tin">TIN: ' + esc(r.tin) + '</div>' +
+        '<div class="r-cols r-cols-2">' +
+          '<div><h2 class="r-h2">Năng lực hiện tại theo từng kỹ năng</h2>' +
+            skills.map(k => {
+              const dk = d[k.skill] || {};
+              const tips = (dk.tips || []).filter(Boolean);
+              return '<div class="r-skill"><div class="r-skill-head"><span class="r-skill-name">' + NAME[k.skill] + '</span>' +
+                '<span class="r-pill c-' + k.skill + '">' + (k.pending ? 'Đang chấm' : 'Điểm: ' + num(k.gse) + '/90') + '</span>' +
+                '<span class="r-cefr">CEFR: <b>' + esc(k.pending ? '—' : cefr(k.cefr)) + '</b></span></div>' +
+                '<p>' + esc(k.pending ? 'Kỹ năng này chưa chấm xong.' : (dk.text || '')) + '</p>' +
+                (tips.length && !k.pending ? '<div class="r-tips"><b>Gợi ý cải thiện</b><ul>' + tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></div>' : '') +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          '<aside class="r-side"><h3>Hiểu về kỹ năng</h3>' +
+            skills.map(k => '<h4>' + NAME[k.skill] + '</h4><p>' + esc((d[k.skill] && d[k.skill].about) || '') + '</p>').join('') +
+          '</aside>' +
+        '</div>' +
+        foot(r, 2) +
+      '</section>';
+
+    msg.hidden = true;
+    PREP.qs('#bar').hidden = false;
+    out.innerHTML = p1 + p2;
+    PREP.qs('#ov-fill').style.width = pct + '%';   // CSSOM, not a style attribute: CSP has no 'unsafe-inline'
+    document.title = 'Báo cáo kết quả · ' + (r.candidateName || r.tin);
+  }
+
+  async function load() {
+    if (!/^\d{6,20}$/.test(tin)) {
+      return say('<h1 class="text-lg font-extrabold">Thiếu mã kết quả</h1><p class="text-muted mt-2">Đường dẫn này không có mã TIN. Hãy nhập lại mã dự thi ở trang chủ để mở báo cáo.</p><a href="/" class="btn btn-primary btn-md mt-5">Về trang chủ</a>');
+    }
+    let res;
+    try { res = await fetch('/api/report/' + encodeURIComponent(tin), { credentials: 'same-origin', headers: { Accept: 'application/json' } }); }
+    catch (e) { res = null; }
+    const r = res ? await res.json().catch(() => null) : null;
+    if (!res || !res.ok || !r) {
+      if (!res || res.status >= 500) {
+        setTimeout(load, 30000);
+        return say('<h1 class="text-lg font-extrabold">Chưa tải được báo cáo</h1><p class="text-muted mt-2">Máy chủ chưa trả lời. Trang sẽ tự thử lại sau 30 giây.</p>');
+      }
+      return say('<h1 class="text-lg font-extrabold">Không mở được báo cáo này</h1><p class="text-muted mt-2">Báo cáo chỉ xem được trên trình duyệt đã nhập mã dự thi. Bạn có thể tra cứu bằng mã kết quả (TIN) ở trang chủ, hoặc nhập lại mã dự thi.</p><a href="/#tra-cuu" class="btn btn-primary btn-md mt-5">Tra cứu kết quả</a>');
+    }
+    if (r.status !== 'ready') {
+      setTimeout(load, 30000);
+      return say('<h1 class="text-lg font-extrabold">Bài thi này đang được chấm</h1>' +
+        '<p class="text-muted mt-2">Phần Nói và Viết cần chấm thêm sau khi nộp bài. Trang này tự kiểm tra lại mỗi 30 giây, bạn cứ để mở. Nếu đóng trang, lần sau chỉ cần nhập lại mã dự thi ở trang chủ.</p>' +
+        '<p class="mt-4 text-[14px]">' + (r.candidateName ? 'Thí sinh: <b>' + esc(r.candidateName) + '</b> · ' : '') + 'Mã kết quả (TIN): <b>' + esc(r.tin || tin) + '</b></p>');
+    }
+    render(r);
+    /* ?print=1: open the print dialog once, after the report is on the page */
+    if (new URLSearchParams(location.search).get('print') === '1' && !printed) { printed = true; setTimeout(() => window.print(), 300); }
+  }
+  let printed = false;
+  load();
+})();
+</script>
+</body>
+</html>

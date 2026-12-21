@@ -41,11 +41,11 @@
         <span class="w-14 h-14 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center mx-auto">
           <svg viewBox="0 0 24 24" class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 14 9-14 9V3Z"/></svg>
         </span>
-        <h2 class="font-extrabold text-lg tracking-tight mt-4">You have no test in progress</h2>
-        <p id="none-why" class="text-muted text-[15px] mt-1.5">Pick a paper on the home page and press Start.</p>
+        <h2 class="font-extrabold text-lg tracking-tight mt-4">Chưa có bài thi nào đang mở</h2>
+        <p id="none-why" class="text-muted text-[15px] mt-1.5">Bài thi chỉ mở khi bạn nhập mã dự thi ở trang chủ.</p>
         <div class="grid gap-2.5 mt-6 max-w-xs mx-auto">
-          <a href="/prep/" class="btn btn-primary btn-md w-full">Go to my papers</a>
-          <a id="none-alt" href="/prep/" class="btn btn-ghost btn-md w-full">Back to home</a>
+          <a href="/" class="btn btn-primary btn-md w-full">Về trang chủ để nhập mã</a>
+          <a id="none-alt" hidden href="/" class="btn btn-ghost btn-md w-full">Back to home</a>
         </div>
       </div>
 
@@ -84,8 +84,7 @@
           Multiple choice and gap-fill are already marked. Writing and Speaking are marked against a rubric, so they follow later.
         </p>
         <div class="grid gap-2.5 mt-6 max-w-xs mx-auto">
-          <a id="done-result" href="/prep/" class="btn btn-primary btn-md w-full">See the result</a>
-          <a href="/prep/" class="btn btn-ghost btn-md w-full">Pick another test</a>
+          <a id="done-result" href="/" class="btn btn-primary btn-md w-full">See the result</a>
         </div>
       </div>
     </div>
@@ -109,7 +108,7 @@
 <script src="/prep/exam/_runner.js"></script>
 <script>
   PREP.boot({ auth: true }).then(() => {
-    PrepChrome.mount({ title: 'Sitting the test' });
+    PrepChrome.mount({ title: 'Sitting the test', bare: true });
     PrepRunner.mount();
   });
 </script>

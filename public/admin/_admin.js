@@ -164,7 +164,7 @@ const AD = {
       { key: 'bank', label: 'Question Bank', href: '/admin/ngan-hang/', cap: 'bank.read' }
     ] },
     { key: 'accounts', label: 'Account Management', icon: 'users', href: '/admin/hoc-vien/', cap: 'users.read', activeFor: ['users'] },
-    { key: 'codes', label: 'Codes', icon: 'ticket', href: '/admin/code/', cap: 'codes.read' },
+    { key: 'codes', label: 'Mã thi', icon: 'ticket', href: '/admin/code/', cap: 'codes.read' },
     /* No capability: every level manages its own password and second factor
        here, and the screen shows each of them only the tabs they can use.
 
@@ -242,7 +242,6 @@ const AD = {
           '<span class="block text-xs text-muted font-medium">Admin area</span></span>' +
         '</a>' +
         '<nav class="grid gap-1.5">' + nav + '</nav>' +
-        '<button type="button" data-view-student class="nav-item mt-6 w-full text-start">' + this.icon('eye', 'w-5 h-5 shrink-0') + '<span>View as a student</span></button>' +
         /* Same footer, same fix as the learner sidebar — see the note on
            grid-cols-[minmax(0,1fr)] in public/prep/_chrome.js. This one has not
            been reported only because no administrator has a long enough display
@@ -366,15 +365,6 @@ const AD = {
          sidebar, header and all — on every admin page. */
     }
 
-    /* "View as a student" opens the real student site - dashboard and exam runner,
-       with the demo account's data - and drops in a banner with the way back. */
-    this.qsa('[data-view-student]').forEach(b => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try {
-        await this.post('/admin/preview-student');
-        location.href = '/prep/';
-      } catch (e) { b.disabled = false; this.toast(e.message, 'error'); }
-    }));
     return admin;
   },
 

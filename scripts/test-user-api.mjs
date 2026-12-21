@@ -34,7 +34,7 @@ function client() {
          call site remember — forget one and you get a baffling 403. It is also
          exactly what a browser does: load a page before you can submit a form.
          The landing page is used because it carries no redirect guard. */
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.get('/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.get('/');
       const headers = Object.assign({ Accept: 'application/json' }, extraHeaders || {});
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (jar.has('prep_csrf') && !('X-CSRF-Token' in headers)) headers['X-CSRF-Token'] = jar.get('prep_csrf');
@@ -273,11 +273,11 @@ ok(g.status === 302 && String(g.headers.get('location')).startsWith('/prep/dang-
 ok(!(g.headers.getSetCookie ? g.headers.getSetCookie() : []).some(c => c.startsWith('prep_user=') && !c.includes('Max-Age=0')),
   'A broken callback issues no session cookie');
 
-const loginPage = await fetch(BASE + '/prep/dang-nhap/').then(x => x.text());
-ok(loginPage.includes('id="oauth-block"') && loginPage.includes('hidden'),
-  'The Google button is in the page but hidden while unconfigured');
-ok(!/accounts\.google\.com\/gsi/.test(loginPage),
-  'The page embeds no external Google script — the CSP is untouched');
+/* The learner sign-in page (and its Google button) is gone; the public page
+   that replaced it must not pull in Google's script either. */
+const homePage = await fetch(BASE + '/').then(x => x.text());
+ok(!/accounts\.google\.com\/gsi/.test(homePage),
+  'The public page embeds no external Google script — the CSP is untouched');
 
 /* Pure function: load the module with an in-memory database so the running DB is untouched */
 process.env.PREP_DB = ':memory:';

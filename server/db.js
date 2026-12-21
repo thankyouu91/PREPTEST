@@ -846,6 +846,15 @@ addColumnIfMissing('codes', 'plan_id', 'TEXT');
 addColumnIfMissing('codes', 'access_expires_at', 'TEXT');
 addColumnIfMissing('codes', 'attempts_used', 'INTEGER NOT NULL DEFAULT 0');
 
+/* An exam code is now one sitting for one named candidate, and its result is
+   looked up by a Test Identification Number printed on the report. UNIQUE comes
+   from an index for the same reason as google_sub above: SQLite's ALTER cannot
+   add it, and many NULLs (older codes) must be allowed. */
+addColumnIfMissing('codes', 'candidate_name', 'TEXT');
+addColumnIfMissing('codes', 'candidate_dob', 'TEXT');
+addColumnIfMissing('codes', 'tin', 'TEXT');
+addIndex('CREATE UNIQUE INDEX IF NOT EXISTS idx_codes_tin ON codes (tin)');
+
 /* Second factor on the administrator sign-in. Added as columns rather than a
    table because there is exactly one per administrator, and a NULL secret is a
    complete and correct answer for "not enrolled". totp_last_counter is what

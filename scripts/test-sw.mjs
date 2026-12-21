@@ -34,7 +34,7 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, l
 const page = await ctx.newPage();
 
 try {
-  await page.goto(BASE + '/prep/landing/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, { timeout: 20000 });
   await page.reload({ waitUntil: 'networkidle' });          // the worker is now in charge
   await page.waitForTimeout(600);

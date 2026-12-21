@@ -53,7 +53,7 @@ function client() {
        helper: an audio response is bytes, not an object. */
     cookie() { return [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; '); },
     async req(method, path, body) {
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/');
       const headers = { Accept: 'application/json' };
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (method !== 'GET' && jar.get('prep_csrf')) headers['X-CSRF-Token'] = jar.get('prep_csrf');

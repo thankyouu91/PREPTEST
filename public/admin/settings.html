@@ -24,14 +24,12 @@
     <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10">
       <div role="tablist" aria-label="Administration sections" class="flex gap-2 overflow-x-auto no-scrollbar border-b border-line mb-7 -mx-1 px-1">
         <button role="tab" id="tab-general" aria-controls="p-general" aria-selected="true" class="tabbtn">Platform</button>
-        <button role="tab" id="tab-packages" aria-controls="p-packages" aria-selected="false" class="tabbtn">Plans</button>
         <button role="tab" id="tab-account" aria-controls="p-account" aria-selected="false" class="tabbtn">Admin account</button>
         <button role="tab" id="tab-people" aria-controls="p-people" aria-selected="false" class="tabbtn" hidden>Administrators</button>
         <button role="tab" id="tab-audit" aria-controls="p-audit" aria-selected="false" class="tabbtn">Audit log</button>
       </div>
 
       <section role="tabpanel" id="p-general" aria-labelledby="tab-general"><div class="skeleton h-40 w-full rounded-2xl"></div></section>
-      <section role="tabpanel" id="p-packages" aria-labelledby="tab-packages" hidden></section>
       <section role="tabpanel" id="p-account" aria-labelledby="tab-account" hidden></section>
       <section role="tabpanel" id="p-people" aria-labelledby="tab-people" hidden></section>
       <section role="tabpanel" id="p-audit" aria-labelledby="tab-audit" hidden></section>
@@ -42,7 +40,7 @@
 <script src="/admin/_admin.js"></script>
 <script>
 (async () => {
-  const me = await AD.mount({ title: 'Administration', subtitle: 'Platform configuration, the plans on sale, and the audit log' });
+  const me = await AD.mount({ title: 'Administration', subtitle: 'Platform configuration and the audit log' });
 
   /* One of the two languages out of a {en, vi} pair the server sent. Labels for
      the levels come from server/roles.js rather than being written out again
@@ -59,12 +57,10 @@
   const canSecrets = AD.can('secrets.manage');
 
   /* Tabs a level cannot use are not rendered. `admins.manage` is the top level
-     only; the Plans tab needs settings.write, which is also the top level. The
-     Administration screen itself stays open to everybody, because it is where
+     only. The Administration screen itself stays open to everybody, because it is where
      every administrator changes their own password and second factor. */
   const TABS = [
     ['tab-general', 'p-general', null],
-    ['tab-packages', 'p-packages', 'settings.write'],
     ['tab-account', 'p-account', null],
     ['tab-people', 'p-people', 'admins.manage'],
     ['tab-audit', 'p-audit', 'audit.read']
@@ -614,40 +610,6 @@
       AD.qs('#g-ok').classList.add('show');
       AD.toast('Platform configuration saved');
     } catch (e) { AD.toast(e.message, 'error'); }
-  });
-
-  /* ---------------- Plans on sale ---------------- */
-  /* The panel is gone entirely for a level without settings.write, so this
-     whole block has to be skipped rather than merely hidden — writing into
-     a node that was removed is a null dereference that stops every later
-     line on the page, including the ones that level DOES need. */
-  if (AD.qs('#p-packages')) AD.qs('#p-packages').innerHTML =
-    '<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">' + S.packages.map(p =>
-      '<article class="card p-6" data-pkg="' + AD.esc(p.id) + '">' +
-        '<div class="flex items-center gap-2">' +
-          '<h3 class="font-extrabold text-[17px] tracking-tight">' + AD.esc(p.name) + '</h3>' +
-          (p.featured ? '<span class="badge badge-hl ms-auto">Featured</span>' : '') +
-        '</div>' +
-        '<p class="text-muted text-[13px] leading-relaxed mt-2 min-h-[42px]">' + AD.esc(p.description) + '</p>' +
-        '<label class="label mt-4" for="pk-' + AD.esc(p.id) + '">Price (VND)</label>' +
-        '<input class="input" id="pk-' + AD.esc(p.id) + '" type="number" min="0" step="1000" value="' + p.price + '" data-price>' +
-        '<label class="flex items-center gap-2.5 text-[14px] font-medium text-muted mt-3.5">' +
-          '<input type="checkbox" class="w-4 h-4 rounded accent-[color:var(--color-accent)]" data-active ' + (p.active ? 'checked' : '') + '>' +
-          'On sale</label>' +
-        '<button type="button" class="btn btn-soft btn-md w-full mt-4" data-save>Save plan</button>' +
-      '</article>').join('') + '</div>';
-
-  AD.qsa('[data-pkg]').forEach(card => {
-    card.querySelector('[data-save]').addEventListener('click', async () => {
-      const id = card.getAttribute('data-pkg');
-      try {
-        await AD.put('/admin/packages/' + encodeURIComponent(id), {
-          price: +card.querySelector('[data-price]').value || 0,
-          active: card.querySelector('[data-active]').checked
-        });
-        AD.toast('Plan saved');
-      } catch (e) { AD.toast(e.message, 'error'); }
-    });
   });
 
   /* ---------------- Admin account ---------------- */

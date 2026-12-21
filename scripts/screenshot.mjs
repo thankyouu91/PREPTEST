@@ -42,7 +42,7 @@ const LOCAL_OVERLAY = {
 };
 
 const PAGES = [
-  { slug: 'landing',        url: '/prep/landing/',              auth: false, full: true },
+  { slug: 'landing',        url: '/',              auth: false, full: true },
   { slug: 'tai-lieu',       url: '/prep/tai-lieu/',             auth: false, full: true },
   { slug: 'rieng-tu',       url: '/prep/rieng-tu/',             auth: false, full: true },
   { slug: 'dieu-khoan',     url: '/prep/dieu-khoan/',           auth: false, full: true },
@@ -91,8 +91,8 @@ const PAGES = [
   { slug: 'xep-lop',         url: '/prep/xep-lop/',              auth: 'fresh', full: true },
   { slug: 'on-tap-luyen',    url: '/prep/on-tap/',               auth: true, full: true },
   { slug: 'dashboard-dark',  url: '/prep/',                      auth: true, dark: true },
-  { slug: 'landing-dark',    url: '/prep/landing/',              auth: false, dark: true },
-  { slug: 'landing-tenant',  url: '/prep/landing/',              auth: false, tenant: 'evergreen' }
+  { slug: 'landing-dark',    url: '/',              auth: false, dark: true },
+  { slug: 'landing-tenant',  url: '/',              auth: false, tenant: 'evergreen' }
 ];
 
 /** Sign in through the API — the session cookie lands in the context's own jar */

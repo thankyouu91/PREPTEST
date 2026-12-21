@@ -65,20 +65,12 @@ const PrepRunner = {
   showNone(err) {
     PREP.qs('#loading').setAttribute('hidden', '');
     PREP.qs('#none').removeAttribute('hidden');
-    const why = PREP.qs('#none-why');
-    const alt = PREP.qs('#none-alt');
-    /* When the server says why it refused, show exactly that reason and a way
-       forward - "no tests" with no reason is a useless answer. */
-    if (err.need === 'plan') {
-      why.textContent = err.error || 'You have no plan in force.';
-      alt.href = '/prep/mua-code/'; alt.textContent = 'See the price list';
-    } else if (err.need === 'attempts') {
-      why.textContent = err.error || 'You have used every sitting your plan allows.';
-      alt.href = '/prep/mua-code/?locked=attempts'; alt.textContent = 'Move up a plan';
-    } else if (err.error) {
-      why.textContent = err.error;
-    }
+    /* When the server says why it refused, show exactly that reason. */
+    if (err.error) PREP.qs('#none-why').textContent = err.error;
   },
+
+  /** The printable report for a sitting opened by code (see /prep/ket-qua/). */
+  reportUrl(tin) { return '/prep/ket-qua/?tin=' + encodeURIComponent(tin); },
 
   /** Another test is unfinished: say so, and offer both ways out. */
   showBusy(att) {
@@ -89,6 +81,7 @@ const PrepRunner = {
     PREP.qs('#none-why').textContent =
       '"' + att.testTitle + '" has not been handed in. Only one test can be open at a time, so carry on with it or hand it in first.';
     const alt = PREP.qs('#none-alt');
+    alt.removeAttribute('hidden');
     alt.href = '/prep/lam-bai/';
     alt.textContent = 'Carry on with it';
     /* The primary button becomes "hand in the unfinished one" - that is the
@@ -119,7 +112,7 @@ const PrepRunner = {
     /* Once it is handed in the next thing wanted is the result, so the primary
        button goes straight there instead of dumping them in the library. */
     const link = PREP.qs('#done-result');
-    if (link && this.attempt) link.href = '/prep/ket-qua/' + this.attempt.id + '/';
+    if (link && this.attempt) link.href = this.attempt.tin ? this.reportUrl(this.attempt.tin) : '/prep/ket-qua/' + this.attempt.id + '/';
     this.stopClock();
   },
 
@@ -976,6 +969,9 @@ const PrepRunner = {
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/submit');
     PREP.qs('#submit-modal').classList.remove('show');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
+    /* Code sittings go straight to their report; without a TIN keep the old screen */
+    const tin = r.data.tin || this.attempt.tin;
+    if (tin) { location.href = this.reportUrl(tin); return; }
     this.showDone(r.data);
   }
 };

@@ -36,20 +36,16 @@ const ok = (c, name, detail) => {
 };
 const head = t => console.log('\n\x1b[1m== ' + t + ' ==\x1b[0m');
 
-const GUEST = [
-  '/prep/landing/', '/prep/tai-lieu/', '/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/hoan-tien/',
-  '/prep/bao-mat/', '/prep/dang-ky/', '/prep/dang-nhap/', '/prep/quen-mat-khau/',
-  '/prep/xac-thuc-email/', '/prep/dat-lai-mat-khau/', '/prep/offline/'
+/* The product is one public page plus the exam runner and the report. Every
+   learner page that used to exist now redirects to / (see GONE in server.js). */
+const GONE = [
+  '/prep/landing/', '/prep/tai-lieu/', '/prep/hoan-tien/', '/prep/dang-ky/', '/prep/dang-nhap/',
+  '/prep/quen-mat-khau/', '/prep/xac-thuc-email/', '/prep/dat-lai-mat-khau/', '/prep/', '/prep/luyen/',
+  '/prep/on-tap/', '/prep/xep-lop/', '/prep/mua-code/', '/prep/nhap-code/', '/prep/code-cua-toi/',
+  '/prep/tai-khoan/', '/prep/bai-thi/vpet-b1-01/', '/prep/hoc/on-tap/', '/prep/hoc/tu-noi/'
 ];
-const LEARNER = [
-  '/prep/', '/prep/luyen/', '/prep/on-tap/', '/prep/xep-lop/', '/prep/mua-code/', '/prep/nhap-code/',
-  '/prep/code-cua-toi/', '/prep/tai-khoan/', '/prep/bai-thi/vpet-b1-01/', '/prep/lam-bai/',
-  '/prep/ket-qua/:done/',
-  '/prep/hoc/on-tap/', '/prep/hoc/dong-tu-bat-quy-tac/', '/prep/hoc/tu-noi/', '/prep/hoc/thi/',
-  '/prep/hoc/danh-tu/', '/prep/hoc/tinh-tu/', '/prep/hoc/khuyet-thieu/', '/prep/hoc/dieu-kien/',
-  '/prep/hoc/bi-dong/', '/prep/hoc/menh-de/', '/prep/hoc/nhan-manh/', '/prep/hoc/sac-thai/',
-  '/prep/hoc/gioi-tu/'
-];
+const GUEST = ['/', '/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/bao-mat/', '/prep/offline/'];
+const LEARNER = ['/prep/lam-bai/', '/prep/ket-qua/:done/'];
 const ADMIN = [
   '/admin/', '/admin/de-thi/', '/admin/de-thi/vpet-b1-01/', '/admin/format/', '/admin/ngan-hang/',
   '/admin/hoc-vien/', '/admin/code/', '/admin/quan-tri/'
@@ -57,8 +53,8 @@ const ADMIN = [
 
 /* Redirects that are the design, not a broken link. */
 const KNOWN_REDIRECTS = new Map([
-  ['/', '/prep/landing/'],
-  ['/prep/thu-vien/', '/prep/']
+  ['/prep/thu-vien/', '/'],
+  ...GONE.map(p => [p, '/'])
 ]);
 const SIGN_IN = /^\/prep\/dang-nhap\/|^\/admin\/dang-nhap\//;
 
@@ -71,6 +67,7 @@ const SNAPSHOT = () => {
   const navKeys = typeof PrepChrome !== 'undefined' ? PrepChrome.NAV.map(n => n.key)
     : typeof AD !== 'undefined' ? AD.NAV.flatMap(n => [n.key].concat((n.tabs || []).map(t => t.key), n.activeFor || []))
     : null;
+  const hasNav = !!document.querySelector('aside nav, nav[aria-label="Bottom navigation"], nav[aria-label="Navigation"]');
   const lit = document.querySelectorAll('aside [aria-current="page"], nav[aria-label="Bottom navigation"] [aria-current="page"], nav[aria-label="Navigation"] [aria-pressed="true"]').length;
   /* Only what a person can see. A hidden block — the Google button while
      OAuth is switched off — is not a promise the page is making. */
@@ -83,7 +80,7 @@ const SNAPSHOT = () => {
     .map(l => l.href);
   const text = document.body ? document.body.innerText : '';
   const tell = (text.match(/\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b/g) || []).slice(0, 5);
-  return { active, navKeys, lit, links, missingAnchors, tell, title: document.title };
+  return { active, navKeys, hasNav, lit, links, missingAnchors, tell, title: document.title };
 };
 
 const browser = await launchChromium();
@@ -131,7 +128,9 @@ async function crawl(who, paths) {
 
     /* The chrome: one lit entry, and a key the chrome recognises. Guest pages
        carry no #app and no chrome, which is right for them. */
-    if (snap.navKeys && snap.active) {
+    /* The exam screens mount a bare header (no learner area to navigate), so
+       only a page that actually drew a navigation is held to lighting one. */
+    if (snap.navKeys && snap.active && snap.hasNav) {
       ok(snap.navKeys.includes(snap.active),
         p + ' declares a navigation key the chrome knows', String(snap.active));
       ok(snap.lit >= 1, p + ' lights a navigation entry', 'lit=' + snap.lit + ' active=' + snap.active);
@@ -193,78 +192,18 @@ try {
   const learnerPages = LEARNER.map(p => p.includes(':done') ? (done ? p.replace(':done', done) : null) : p).filter(Boolean);
   if (!done) console.log('   (no handed-in sitting on the demo account: the result screen is skipped)');
 
+  head('Removed learner pages redirect to /');
+  for (const p of GONE) {
+    const r = await fetch(BASE + p, { redirect: 'manual' });
+    ok(r.status === 302 || r.status === 301 ? new URL(r.headers.get('location'), ORIGIN).pathname === '/' : false,
+      p + ' → /', r.status + ' ' + r.headers.get('location'));
+  }
   await crawl('guest', GUEST);
   await crawl('learner', learnerPages);
   await crawl('admin', ADMIN);
 
-  /* ---- The plan's links land on the thing they name ----
-     server/plan.js says "Practise Part A" and "Revise <topic>"; the address it
-     hands over has to open that part, that topic, not the page's picker. */
-  head('Deep links from the plan');
-  const ctx = await contextFor('learner');
-  const page = await ctx.newPage();
-
-  const parts = await (await ctx.request.get(BASE + '/api/drills/parts')).json();
-  const drillable = (parts.parts || []).find(x => x.drillable && x.mode === 'instant');
-  if (drillable) {
-    await page.goto(BASE + '/prep/luyen/?part=' + drillable.part, { waitUntil: 'networkidle' });
-    await page.waitForSelector('#run:not([hidden])', { timeout: 15000 }).catch(() => {});
-    const runShown = await page.evaluate(() => !document.querySelector('#run').hasAttribute('hidden'));
-    ok(runShown, '/prep/luyen/?part=' + drillable.part + ' opens straight into a drill of that part');
-    ok(new RegExp('Part ' + drillable.part).test(await page.textContent('#r-part') || ''),
-      'And it is the part that was asked for', await page.textContent('#r-part'));
-    await page.click('#r-quit');
-    await page.waitForSelector('#pick:not([hidden])', { timeout: 15000 }).catch(() => {});
-    ok(await page.evaluate(() => !document.querySelector('#pick').hasAttribute('hidden')),
-      'Leaving the drill shows the grid, not the same drill again');
-  } else {
-    ok(false, 'There is an instantly-markable part to open by link', JSON.stringify((parts.parts || []).map(x => x.part + ':' + x.mode)));
-  }
-
-  const topics = await (await ctx.request.get(BASE + '/api/revision/topics')).json();
-  const topic = (topics.topics || [])[0];
-  if (topic) {
-    await page.goto(BASE + '/prep/on-tap/?topic=' + encodeURIComponent(topic.slug) + '&level=' + topics.level, { waitUntil: 'networkidle' });
-    await page.waitForSelector('#run:not([hidden])', { timeout: 15000 }).catch(() => {});
-    ok(await page.evaluate(() => !document.querySelector('#run').hasAttribute('hidden')),
-      '/prep/on-tap/?topic=' + topic.slug + ' opens straight into that set');
-    ok((await page.textContent('#k-topic') || '').includes(topics.level),
-      'At the level the link named', await page.textContent('#k-topic'));
-    await page.goto(BASE + '/prep/on-tap/?topic=no-such-topic', { waitUntil: 'networkidle' });
-    await page.waitForSelector('#pick:not([hidden])', { timeout: 15000 }).catch(() => {});
-    ok(await page.evaluate(() => !document.querySelector('#pick').hasAttribute('hidden')),
-      'An unknown topic falls back to the picker rather than a blank screen');
-    /* The picker points at the lesson for the topics that have one — the same
-       pairing the plan makes — so the loop runs both ways. */
-    const lessonLinks = await page.evaluate(() => [...document.querySelectorAll('#k-list a[href^="/prep/hoc/"]')].map(a => a.getAttribute('href')));
-    ok(lessonLinks.length > 0, 'The revision picker offers the lesson beside the topics that have one', JSON.stringify(lessonLinks.slice(0, 3)));
-    for (const href of [...new Set(lessonLinks)]) {
-      const r = await probe(ctx, ORIGIN + href);
-      ok(r.status === 200, 'And the lesson ' + href + ' opens', String(r.status));
-    }
-  } else {
-    ok(false, 'There is a revision topic to open by link');
-  }
-
-  /* And from a lesson back to practice: a grammar point, once opened, offers
-     the revision set of exactly that topic. */
-  await page.goto(BASE + '/prep/hoc/thi/', { waitUntil: 'networkidle' });
-  await page.waitForSelector('[data-toggle]', { timeout: 15000 });
-  await page.click('[data-toggle]');
-  await page.waitForSelector('a[href^="/prep/on-tap/?topic="]', { timeout: 15000 }).catch(() => {});
-  const practiseHref = await page.evaluate(() => {
-    const a = document.querySelector('a[href^="/prep/on-tap/?topic="]');
-    return a ? a.getAttribute('href') : null;
-  });
-  ok(!!practiseHref, 'An opened grammar point links to practising it in sentences', String(practiseHref));
-  if (practiseHref) {
-    await page.goto(BASE + practiseHref, { waitUntil: 'networkidle' });
-    await page.waitForSelector('#run:not([hidden]), #pick:not([hidden])', { timeout: 15000 }).catch(() => {});
-    const where = await page.evaluate(() => !document.querySelector('#run').hasAttribute('hidden') ? 'run'
-      : !document.querySelector('#pick').hasAttribute('hidden') ? 'pick' : 'nothing');
-    ok(where === 'run', 'And that link opens the set for the topic', where);
-  }
-  await ctx.close();
+  /* The plan's deep links (drills, revision, lessons) went with the learner
+     area; those pages now redirect to / and are checked as GONE above. */
 } catch (e) {
   fail++;
   console.log('\n✗ The suite threw: ' + (e && e.stack ? e.stack : e));

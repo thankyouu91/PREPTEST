@@ -6,6 +6,7 @@ import { postWithCsrf } from './_csrf.mjs';
 import { pool, isFailure, JOBS } from './_pool.mjs';
 import { launchChromium } from './_browser.mjs';
 import { DEMO_PASSWORD, ADMIN_USER, ADMIN_PASSWORD } from './_demo.mjs';
+import { issueCode, enterCode } from './_code.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 /* A real cookie session as the demo account + a local overlay for client-side codes */
@@ -26,10 +27,7 @@ const LOCAL_OVERLAY = {
 
 /* Guest pages (signed out) — the server bounces these to /prep/ when a session
    exists, so they have to be visited from a SIGNED-OUT context. */
-const GUEST_URLS = ['/prep/landing/', '/prep/tai-lieu/', '/prep/tai-lieu/?level=2',
-  '/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/hoan-tien/', '/prep/bao-mat/',
-  '/prep/dang-ky/', '/prep/dang-nhap/', '/prep/quen-mat-khau/',
-  '/prep/xac-thuc-email/', '/prep/dat-lai-mat-khau/'];
+const GUEST_URLS = ['/', '/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/bao-mat/'];
 
 /* The admin area, and it had NEVER been audited.
  *
@@ -46,17 +44,11 @@ const ADMIN_URLS = [
   '/admin/hoc-vien/', '/admin/code/', '/admin/quan-tri/'
 ];
 
-const URLS = GUEST_URLS.concat([
-  '/prep/', '/prep/mua-code/', '/prep/nhap-code/',
-  '/prep/code-cua-toi/', '/prep/bai-thi/vpet-b1-01/', '/prep/bai-thi/khong-co-that/', '/prep/tai-khoan/',
-  '/prep/lam-bai/', '/prep/ket-qua/:done/',
-  /* Blocks 3.5 to 6. These were in neither this list nor the screenshot list,
-     which is how four pages shipped with their static headings rendering blank
-     and nothing went red: no audit ever opened them. Note /prep/on-tap/ is the
-     revision area and is a different page from /prep/hoc/on-tap/ below. */
-  '/prep/luyen/', '/prep/xep-lop/', '/prep/on-tap/',
-  '/prep/hoc/on-tap/', '/prep/hoc/dong-tu-bat-quy-tac/', '/prep/hoc/tu-noi/', '/prep/hoc/thi/', '/prep/hoc/danh-tu/', '/prep/hoc/tinh-tu/', '/prep/hoc/khuyet-thieu/', '/prep/hoc/dieu-kien/', '/prep/hoc/bi-dong/', '/prep/hoc/menh-de/', '/prep/hoc/nhan-manh/', '/prep/hoc/sac-thai/'
-]).concat(ADMIN_URLS);
+/* The candidate's two screens, opened the way a candidate opens them: with an
+   exam code (see CODE_FOR below). The old plan-paid result page is still served
+   and is reached as the demo learner. The learner area it once sat in is gone. */
+const URLS = GUEST_URLS.concat(['/prep/lam-bai/', '/prep/ket-qua/?tin=:tin', '/prep/ket-qua/:done/'])
+  .concat(ADMIN_URLS);
 const WIDTHS = [360, 390, 768, 1024, 1440];
 
 /* WCAG contrast */
@@ -101,7 +93,21 @@ const run = async () => {
     }
     await probe.close();
   }
+  /* Two codes: one left in progress for the exam screen, one handed in for the
+     report. Every context enters its code again, which resumes rather than
+     opening a second sitting — that is the single-use rule doing its job. */
+  const sitting = await issueCode(BASE, { name: 'Audit đang làm bài' });
+  const reported = await issueCode(BASE, { name: 'Nguyễn Thị Kiểm Tra Bố Cục Dài Tên', dob: '01/02/2000' });
+  {
+    const probe = await browser.newContext();
+    const entered = await enterCode(probe, BASE, reported.code);
+    await postWithCsrf(probe, BASE, '/api/attempts/' + entered.attemptId + '/submit', {});
+    await probe.close();
+  }
+  const CODE_FOR = new Map([['/prep/lam-bai/', sitting.code], ['/prep/ket-qua/?tin=' + reported.tin, reported.code]]);
+
   const urls = URLS
+    .map(u => u.replace(':tin', reported.tin))
     .map(u => (u.includes(':done') ? (doneAttempt ? u.replace(':done', doneAttempt) : null) : u))
     .filter(Boolean);
   if (!doneAttempt) console.log('   (skipping the result screen: the demo account has submitted no sitting)');
@@ -144,6 +150,8 @@ const run = async () => {
         const r = await postWithCsrf(ctx, BASE, '/api/admin/login',
           { username: ADMIN_USER, password: ADMIN_PASSWORD });
         if (!r.ok()) mine.push(`[sign-in] ${url}: HTTP ${r.status()}`);
+      } else if (CODE_FOR.has(url)) {
+        await enterCode(ctx, BASE, CODE_FOR.get(url));
       } else if (!guest) {
         const r = await postWithCsrf(ctx, BASE, '/api/auth/login', { username: DEMO.id, password: DEMO.pw });
         if (!r.ok()) mine.push(`[sign-in] ${url}: HTTP ${r.status()}`);

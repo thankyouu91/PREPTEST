@@ -225,6 +225,26 @@ try {
                 WHERE status='active' GROUP BY family_id, skill, level) b
         LIMIT 5`), r => Array.isArray(r));
 
+  /* ---- Exam codes: single use must hold with REAL concurrency ----
+     The pool runs these entries on separate connections at once; the guarded
+     UPDATE … WHERE status='unused' is what keeps it to one sitting. */
+  head('Exam codes on PostgreSQL');
+  const codeApi = require_('../server/code-api.js');
+  const issued = await call('issue a Level 2 code with a TIN',
+    () => codeApi.issueCodes({ level: 2, candidates: [{ name: 'PG Race', dob: '' }] }),
+    r => r && /^\d{12}$/.test(r.codes[0].tin));
+  if (issued) {
+    const one = issued.codes[0];
+    const raced = await Promise.all([1, 2, 3, 4].map(() => codeApi.enterCode(one.code)));
+    ok(raced.every(r => r && r.attemptId === raced[0].attemptId), 'four simultaneous entries → one attempt id', JSON.stringify(raced));
+    ok(Number(await db.q.val('SELECT COUNT(*) c FROM attempts a JOIN codes c ON c.id=a.code_id WHERE c.code=?', one.code)) === 1,
+      'exactly one attempt row for the code');
+    await call('report for the TIN', () => codeApi.reportOf(one.tin),
+      r => r && r.status === 'pending' && r.level === 2 && r.skills.length === 4);
+    await call('admin list fields', () => codeApi.scoresOf({ id: raced[0].attemptId, status: 'in_progress' }, 'C1'),
+      r => r && r.overall === null);
+  }
+
   /* ---- A schema that is present but BEHIND must stop the boot ----
    *
    * addColumnIfMissing() alters the SQLite handle, which on Postgres is a

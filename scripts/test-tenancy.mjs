@@ -44,6 +44,8 @@ const check = (n, ok, extra) => out.push({ n, ok: !!ok, extra });
 const GLOBAL_BY_DESIGN = {
   'codes.code': 'An activation code is a bearer credential. Two accounts holding'
     + ' the same code is exactly what "one code, one account" forbids.',
+  'codes.tin': 'The Test Identification Number printed on a report. It is how a'
+    + ' result is looked up, so it must name one sitting platform-wide.',
   'orders.ref': 'The payment reference is what the gateway calls this order in'
     + ' its own books. It has to mean one order platform-wide.',
   'user_sessions.token_hash': 'The token IS the identity — it is looked up before'

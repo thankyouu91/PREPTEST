@@ -157,7 +157,7 @@ function client() {
   return {
     jar,
     async req(method, path, body, extraHeaders) {
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.get('/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.get('/');
       const headers = Object.assign({ Accept: 'application/json' }, extraHeaders || {});
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (jar.has('prep_csrf') && !('X-CSRF-Token' in headers)) headers['X-CSRF-Token'] = jar.get('prep_csrf');

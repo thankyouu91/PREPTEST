@@ -122,7 +122,7 @@
 <script src="/prep/_chrome.js"></script>
 <script>
   PREP.boot({ auth: true }).then(async () => {
-    PrepChrome.mount({ title: 'Test result' });
+    PrepChrome.mount({ title: 'Test result', bare: true });
 
     /* The attempt id comes from the path /prep/ket-qua/:id/ */
     const id = (location.pathname.match(/\/prep\/ket-qua\/(\d+)\//) || [])[1];

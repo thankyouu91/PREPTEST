@@ -20,6 +20,7 @@ const PLANS = require('./data/plans');
 const { entitlementOf } = require('./entitlements');
 const classroom = require('./classroom');
 const LINKING = require('./data/linking-words');
+const codeApi = require('./code-api');
 
 const router = asyncRoutes(express.Router());
 router.use(express.json({ limit: '1mb' }));
@@ -37,6 +38,10 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const slug = s => str(s, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const daysAgoISO = n => new Date(Date.now() - n * 86400000).toISOString();
+
+/* Candidates who entered an exam code get a hidden account (code-<id>,
+   @codes.invalid). They are not students to manage, so lists and counts skip them. */
+const REAL_USER = "email NOT LIKE '%@codes.invalid'";
 
 async function familyExists(id) { return !!await q.val('SELECT 1 FROM families WHERE id=?', id); }
 
@@ -169,7 +174,7 @@ router.get('/admin/reports', roles.requireCap('reports.read'), async (req, res) 
   };
 
   const kpi = {
-    users: await kpiOf('SELECT COUNT(*) c FROM users WHERE created_at >= ? AND created_at < ?'),
+    users: await kpiOf(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND created_at >= ? AND created_at < ?`),
     redeems: await kpiOf('SELECT COUNT(*) c FROM codes WHERE redeemed_at >= ? AND redeemed_at < ?'),
     revenue: await kpiOf("SELECT COALESCE(SUM(amount),0) s FROM orders WHERE status='paid' AND created_at >= ? AND created_at < ?"),
     orders: await kpiOf("SELECT COUNT(*) c FROM orders WHERE status='paid' AND created_at >= ? AND created_at < ?")
@@ -182,14 +187,14 @@ router.get('/admin/reports', roles.requireCap('reports.read'), async (req, res) 
      funnel shape stops meaning anything. That is why the last step is "activated a
      code AND signed in recently" rather than everyone who signed in recently — people
      with no code can sign in too, so that figure does not sit under step three. */
-  const fTong = await q.val('SELECT COUNT(*) c FROM users');
-  const fXacThuc = await q.val('SELECT COUNT(*) c FROM users WHERE verified=1');
+  const fTong = await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER}`);
+  const fXacThuc = await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND verified=1`);
   const fKichHoat = await q.val(
     "SELECT COUNT(DISTINCT c.user_id) c FROM codes c JOIN users u ON u.id = c.user_id" +
-    " WHERE c.status='redeemed' AND u.verified=1");
+    " WHERE c.status='redeemed' AND u.verified=1 AND u." + REAL_USER);
   const fHoatDong = await q.val(
     "SELECT COUNT(DISTINCT c.user_id) c FROM codes c JOIN users u ON u.id = c.user_id" +
-    " WHERE c.status='redeemed' AND u.verified=1 AND u.last_login_at >= ?", daysAgoISO(30));
+    " WHERE c.status='redeemed' AND u.verified=1 AND u." + REAL_USER + " AND u.last_login_at >= ?", daysAgoISO(30));
   const funnel = [
     { key: 'registered', label: 'Registered', value: fTong },
     { key: 'verified', label: 'Email verified', value: fXacThuc },
@@ -200,11 +205,11 @@ router.get('/admin/reports', roles.requireCap('reports.read'), async (req, res) 
   const d7 = daysAgoISO(7), d30 = daysAgoISO(30);
 
   const users = {
-    total: await q.val('SELECT COUNT(*) c FROM users'),
-    new7: await q.val('SELECT COUNT(*) c FROM users WHERE created_at >= ?', d7),
-    new30: await q.val('SELECT COUNT(*) c FROM users WHERE created_at >= ?', d30),
-    verified: await q.val('SELECT COUNT(*) c FROM users WHERE verified=1'),
-    locked: await q.val("SELECT COUNT(*) c FROM users WHERE status='locked'")
+    total: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER}`),
+    new7: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND created_at >= ?`, d7),
+    new30: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND created_at >= ?`, d30),
+    verified: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND verified=1`),
+    locked: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND status='locked'`)
   };
   const codes = {
     total: await q.val('SELECT COUNT(*) c FROM codes'),
@@ -236,7 +241,7 @@ router.get('/admin/reports', roles.requireCap('reports.read'), async (req, res) 
   const perDay = (rows, key) => new Map(rows.map(r => [r.day, Number(r[key]) || 0]));
   const usersByDay = perDay(await q.all(
     `SELECT substr(created_at,1,10) AS day, COUNT(*) c FROM users
-      WHERE substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, firstDay), 'c');
+      WHERE ${REAL_USER} AND substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, firstDay), 'c');
   const redeemsByDay = perDay(await q.all(
     `SELECT substr(redeemed_at,1,10) AS day, COUNT(*) c FROM codes
       WHERE redeemed_at IS NOT NULL AND substr(redeemed_at,1,10) >= ? GROUP BY substr(redeemed_at,1,10)`, firstDay), 'c');
@@ -1782,7 +1787,7 @@ router.post('/admin/sections/:sid/reshuffle', roles.requireCap('tests.write'), a
 
 /* ============================= USER ============================= */
 router.get('/admin/users', roles.requireCap('users.read'), async (req, res) => {
-  const where = [];
+  const where = [REAL_USER];
   const args = [];
   if (req.query.status) { where.push('status = ?'); args.push(str(req.query.status, 20)); }
   if (req.query.verified === '1') where.push('verified = 1');
@@ -2092,14 +2097,19 @@ router.get('/admin/codes', roles.requireCap('codes.read'), async (req, res) => {
   if (req.query.status) { where.push('c.status = ?'); args.push(str(req.query.status, 20)); }
   if (req.query.type) { where.push('c.unlock_type = ?'); args.push(str(req.query.type, 20)); }
   if (req.query.batch) { where.push('c.batch_id = ?'); args.push(int(req.query.batch, 0)); }
-  if (req.query.q) { where.push('c.code LIKE ?'); args.push('%' + str(req.query.q, 40).toUpperCase() + '%'); }
+  if (req.query.q) {
+    const term = str(req.query.q, 60);
+    where.push('(c.code LIKE ? OR c.tin LIKE ? OR lower(c.candidate_name) LIKE ?)');
+    args.push('%' + term.toUpperCase() + '%', '%' + term + '%', '%' + term.toLowerCase() + '%');
+  }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const limit = clamp(int(req.query.limit, 30), 1, 500);
   const offset = clamp(int(req.query.offset, 0), 0, 1e6);
   const total = await q.val('SELECT COUNT(*) c FROM codes c ' + w, ...args);
   const rows = await q.all(`
-    SELECT c.*, u.name user_name, u.email user_email, b.name batch_name
+    SELECT c.*, u.name user_name, u.email user_email, b.name batch_name, t.level test_level
       FROM codes c LEFT JOIN users u ON u.id=c.user_id LEFT JOIN batches b ON b.id=c.batch_id
+      LEFT JOIN tests t ON t.id=c.unlock_ref
       ${w} ORDER BY c.id DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
   res.json({
     total, limit, offset,
@@ -2117,7 +2127,17 @@ router.get('/admin/codes', roles.requireCap('codes.read'), async (req, res) => {
         redeemedAt: c.redeemed_at, note: c.note,
         batchId: c.batch_id, batchName: c.batch_name,
         user: c.user_id ? { id: c.user_id, name: c.user_name, email: c.user_email } : null,
-        createdAt: c.created_at
+        createdAt: c.created_at,
+        /* The exam-code fields: who the code is for, its TIN, and how far the
+           one sitting it opens has got. */
+        tin: c.tin || null, candidateName: c.candidate_name || '', candidateDob: c.candidate_dob || '',
+        level: c.unlock_type === 'test' ? (c.unlock_ref === codeApi.LEVEL_TEST[2] ? 2 : 1) : null,
+        ...await (async () => {
+          const att = await q.get('SELECT id, status FROM attempts WHERE code_id=? ORDER BY id DESC LIMIT 1', c.id);
+          if (!att) return { attemptStatus: 'none', overall: null };
+          const sc = await codeApi.scoresOf(att, c.test_level);
+          return { attemptStatus: sc.overall ? 'marked' : att.status, overall: sc.overall };
+        })()
       };
     }))
   });

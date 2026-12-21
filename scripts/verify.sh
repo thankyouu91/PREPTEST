@@ -176,10 +176,10 @@ cleanup() { kill "$SERVER_PID" 2>/dev/null || true; }
 trap cleanup EXIT
 
 for i in $(seq 1 30); do
-  if curl -fsS -o /dev/null "http://localhost:$PORT/prep/landing/"; then break; fi
+  if curl -fsS -o /dev/null "http://localhost:$PORT/"; then break; fi
   sleep 0.5
 done
-if ! curl -fsS -o /dev/null "http://localhost:$PORT/prep/landing/"; then
+if ! curl -fsS -o /dev/null "http://localhost:$PORT/"; then
   echo "Server would not start. Log:"; tail -20 /tmp/prep-verify-server.log; exit 1
 fi
 note "server ready on port $PORT"
@@ -199,14 +199,12 @@ node scripts/test-builder.mjs || fail=1
 step "Service worker (a deploy reaches the browser; the shell still opens offline)"
 node scripts/test-sw.mjs || fail=1
 
-step "Student journey"
+step "Candidate entry (a code typed on the home page) and the PWA shell"
 node scripts/test-auth.mjs || fail=1
 
-step "Student catalogue (/api/catalog)"
+step "Public catalogue (/api/catalog) and the one-page site"
 node scripts/test-catalog.mjs || fail=1
 
-step "Placement (the gate is a URL rule, and eighteen answers must reach skill_events)"
-node scripts/test-placement.mjs || fail=1
 
 step "Ability isolation (one learner's work is never filed under another)"
 node scripts/test-ability-isolation.mjs || fail=1
@@ -220,11 +218,7 @@ node scripts/test-part-skill.mjs || fail=1
 step "Exam recordings (every mp3 decodes, and runs at a speaking pace)"
 node scripts/test-audio.mjs || fail=1
 
-step "Placement audio (listening items must be audible)"
-node scripts/test-placement-audio.mjs || fail=1
 
-step "Answer buttons (choosing must look chosen, in both themes)"
-node scripts/test-pick-contrast.mjs || fail=1
 
 step "Placement scope (only the items it dealt may be marked)"
 node scripts/test-placement-scope.mjs || fail=1
@@ -259,6 +253,12 @@ node scripts/test-chain.mjs || fail=1
 step "Student account API"
 node scripts/test-user-api.mjs || fail=1
 
+step "Exam codes (issue, single use under a race, TIN, the report)"
+node scripts/test-code-entry.mjs || fail=1
+
+step "Candidate list from Excel (.xlsx read with no dependency)"
+node scripts/test-xlsx.mjs || fail=1
+
 step "Exam engine (sittings, timers, replays, quotas)"
 node scripts/test-exam.mjs || fail=1
 
@@ -282,13 +282,9 @@ node scripts/test-exam-play.mjs || fail=1
 step "Links and navigation (every page, every session, the plan's deep links)"
 node scripts/test-links.mjs || fail=1
 
-step "The new learner's journey (register, placement, what it says, practising it)"
-node scripts/test-journey.mjs || fail=1
 
 # Also a browser, and for the same reason: whether the chip rail can be dragged
 # is invisible to every request the server sees.
-step "The self-study chip rail (arrows, dragging, and not opening a lesson by accident)"
-node scripts/test-navscroll.mjs || fail=1
 
 step "VPET item bank (blueprint match, per-item quality)"
 node scripts/test-items.mjs || fail=1

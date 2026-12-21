@@ -72,7 +72,7 @@ function client() {
   };
   return {
     async req(method, p, body) {
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/');
       const headers = { Accept: 'application/json' };
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (method !== 'GET' && jar.get('prep_csrf')) headers['X-CSRF-Token'] = jar.get('prep_csrf');
@@ -327,70 +327,8 @@ try {
   const nocache = await me.req('GET', '/api/me/ability');
   ok(nocache.status === 200, 'It answers repeatedly');
 
-  head('And the dashboard shows ability rather than inventory');
-
-  /* A browser is not optional for this. The panel is built by JavaScript from a
-     second request, so the server returns the same bytes whether the ring reads
-     "your ability" or "tests you have bought" — which is exactly the bug this
-     block exists to remove, and it survived a screenshot pass for months. */
-  const { launchChromium } = await import('./_browser.mjs');
-  const browser = await launchChromium();
-  try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
-    const page = await ctx.newPage();
-    const errs = [];
-    page.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
-    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-
-    await page.goto(BASE + '/prep/dang-nhap/', { waitUntil: 'networkidle' });
-    await page.fill('#email', DEMO_USER);
-    await page.fill('#password', DEMO_PASSWORD);
-    await page.click('button[type="submit"]');
-    await page.waitForTimeout(1500);
-    await page.goto(BASE + '/prep/', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(1200);
-
-    /* The two "this is not a shopping basket" checks stay pinned to #tien-do,
-       because that panel specifically must never go back to counting what has
-       been bought. */
-    const panel = await page.locator('#tien-do').innerText();
-    ok(!/tests unlocked|bài đã mở/i.test(panel),
-      'The ring no longer counts tests bought', panel.slice(0, 160).replace(/\n/g, ' | '));
-    ok(!/Skills with practice available|kỹ năng có bài/i.test(panel),
-      'Nor do the bars count which papers happen to contain a skill');
-
-    /* The skill bars are asked of the whole page rather than of #tien-do.
-       They used to live inside that card; when the Progress tab was folded
-       into the home page they moved to a panel of their own, and this check
-       went red for a change of address rather than a change of behaviour. The
-       property it is defending is that the bars are about ABILITY, and where
-       on the page they sit is not part of that. */
-    const whole = await page.locator('#main').innerText();
-    ok(/Ability by skill|Năng lực theo kỹ năng|Năng lực từng kỹ năng/i.test(whole),
-      'The bars are about ability now', whole.slice(0, 200).replace(/\n/g, ' | '));
-
-    const cap = (await page.locator('#ring-cap').innerText()).trim();
-    const num = (await page.locator('#ring-num').innerText()).trim();
-    /* Either an honest refusal or a real number — never "5/8". Both dash
-       characters are allowed: the placeholder was an em dash and is now a
-       hyphen, since the em dash is gone from the interface copy. */
-    ok(/^([-—]|\d+(\.\d)?)$/.test(num), 'The ring shows a score or a dash, never a fraction', num);
-    /* The allow-list is the full CEFR set now, not the three VSTEP bands it
-       was written for. A Level 1 learner can legitimately be told A1, A2, A2+
-       or "dưới A1" — those are real results on a paper that measures from A1,
-       and the old list treated everything below B1 as a single "below B1". */
-    ok(/not measured|chưa đo|provisional|tạm tính|A1|A2|B1|B2|C1|C2|below|dưới/i.test(cap),
-      'And the caption says what that number is', cap);
-
-    const note = (await page.locator('#progress-note').innerText()).trim();
-    ok(note.length > 20 && !/tests available|bài thi hiện có/i.test(note),
-      'The note explains the estimate rather than the basket', note.slice(0, 140));
-
-    ok(errs.length === 0, 'No console errors on the dashboard', JSON.stringify(errs).slice(0, 300));
-  } finally {
-    await browser.close();
-  }
-
+  /* The learner dashboard that drew this as a ring is gone (the product is
+     code-entry only); the model and its endpoint above are what remain. */
 } catch (e) {
   fail++;
   console.log('\n✗ The suite threw: ' + (e && e.stack ? e.stack : e));

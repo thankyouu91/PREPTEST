@@ -193,15 +193,6 @@
             : '') + '</td>' +
       '</tr>').join('');
 
-    const goi = d.revenueByPackage.length
-      ? '<ul class="grid gap-2.5">' + d.revenueByPackage.map(g =>
-          '<li class="flex items-center gap-3 text-[14px]">' +
-            '<span class="min-w-0 flex-1 truncate font-semibold">' + AD.esc(g.name) + '</span>' +
-            '<span class="text-muted font-semibold shrink-0">' + AD.t(g.orders + ' orders', g.orders + ' đơn') + '</span>' +
-            '<b class="shrink-0 w-24 text-right">' + AD.vnd(g.amount) + '</b>' +
-          '</li>').join('') + '</ul>'
-      : '<p class="text-[14px] text-muted">' + AD.t('No orders in the last ' + nhan + '.', 'Không có đơn nào trong ' + nhan + ' qua.') + '</p>';
-
     const recent = d.recent.length
       ? '<ul class="grid gap-3">' + d.recent.map(r =>
           '<li class="flex gap-3 text-[13px]">' +
@@ -218,13 +209,11 @@
     const soKhan = d.todo.filter(t => t.sev === 'cao').length;
 
     AD.qs('#content').innerHTML =
-      '<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-5">' +
+      '<div class="grid sm:grid-cols-3 gap-5">' +
         stat(AD.t('New students','Học viên mới'), AD.num(d.kpi.users.value), d.kpi.users,
           AD.num(d.users.total) + AD.t(' in total · ', ' tổng · ') + d.users.verified + AD.t(' verified', ' đã xác thực'), 'users') +
         stat(AD.t('Codes activated','Mã đã kích hoạt'), AD.num(d.kpi.redeems.value), d.kpi.redeems,
           d.codes.unused + AD.t(' unused', ' chưa dùng'), 'ticket', 'accent') +
-        stat(AD.t('Revenue','Doanh thu'), AD.vnd(d.kpi.revenue.value), d.kpi.revenue,
-          d.kpi.orders.value + AD.t(' orders this period', ' đơn trong kỳ'), 'wallet', 'accent') +
         stat(AD.t('Content','Nội dung'), AD.num(d.content.published), null,
           AD.t('published · ', 'đã xuất bản · ') + d.content.draft + AD.t(' draft · ', ' nháp · ') + AD.num(d.content.questions) + AD.t(' questions', ' câu hỏi'), 'fileText') +
       '</div>' +
@@ -253,12 +242,6 @@
             funnelBlock(d.funnel) +
           '</section>' +
 
-          '<section class="card p-6" aria-labelledby="h-pkg">' +
-            '<div class="flex items-baseline gap-3 mb-4">' +
-              '<h2 id="h-pkg" class="text-lg font-extrabold tracking-tight">Revenue by plan</h2>' +
-              '<a href="/admin/quan-tri/" class="ms-auto text-[13px] font-bold text-brand-strong hover:underline">Edit prices</a>' +
-            '</div>' + goi +
-          '</section>' +
 
         '</div>' +
 
@@ -271,7 +254,6 @@
               '<div class="ms-auto flex gap-1.5" role="group" aria-label="Choose a metric">' +
                 '<button type="button" class="chip" data-metric="users" aria-pressed="true">' + AD.t('Students', 'Học viên') + ' (' + tongUsers + ')</button>' +
                 '<button type="button" class="chip" data-metric="redeems" aria-pressed="false">' + AD.t('Codes', 'Mã') + ' (' + tongRedeems + ')</button>' +
-                '<button type="button" class="chip" data-metric="revenue" aria-pressed="false">' + AD.t('Revenue', 'Doanh thu') + '</button>' +
               '</div>' +
             '</div>' +
             '<div id="chart" class="mt-5"></div>' +
@@ -306,7 +288,7 @@
     // The funnel bar width goes through a CSS custom property, never style="" (blocked by CSP)
     AD.qsa('.funnel-bar').forEach(b => b.style.setProperty('--w', b.getAttribute('data-w') + '%'));
 
-    const mau = { users: 'var(--color-primary)', redeems: 'var(--color-accent)', revenue: 'var(--color-primary)' };
+    const mau = { users: 'var(--color-primary)', redeems: 'var(--color-accent)' };
     const ve = key => { AD.qs('#chart').innerHTML = chart(d.series, key, mau[key]); };
     ve('users');
     AD.qsa('[data-metric]').forEach(b => b.addEventListener('click', () => {
