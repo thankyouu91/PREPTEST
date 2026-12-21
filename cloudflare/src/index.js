@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const PORT = 3000; // must match ENV PORT in the Dockerfile
-const INSTANCE = "basic"; // 1/4 vCPU, 1 GiB — no browser in this image
+const INSTANCE = "standard-1"; // 1/2 vCPU, 4 GiB
 const IDLE_MS = 60 * 60 * 1000; // cron pings every 5 min, so this never elapses
 
 // Every string var/secret of the Worker becomes a container env var.
@@ -42,9 +42,9 @@ export class App extends DurableObject {
   async boot() {
     const c = this.ctx.container;
     const env = containerEnv(this.env);
-    // A running container keeps its startup image + env across deploys and
-    // `wrangler secret put`; restart it when either changed.
-    const sig = await sha256(c.images.app + JSON.stringify(env));
+    // A running container keeps its startup image, size and env across deploys
+    // and `wrangler secret put`; restart it when any of them changed.
+    const sig = await sha256(c.images.app + INSTANCE + JSON.stringify(env));
     if (c.running && (await this.ctx.storage.get("sig")) !== sig) await c.destroy();
     if (!c.running) {
       c.start({
