@@ -72,7 +72,7 @@
     return '<span class="badge badge-muted">Chưa dùng</span>';
   }
   const score = c => c.overall && c.overall.gse != null
-    ? '<b>' + AD.esc(c.overall.gse) + '</b>' + (c.overall.cefr ? ' <span class="text-muted">· ' + AD.esc(c.overall.cefr) + '</span>' : '')
+    ? '<b>' + AD.esc(c.overall.gse) + '</b>' + (c.overall.cefr ? ' <span class="text-muted">· ' + AD.esc(String(c.overall.cefr).replace(/^below A1$/i, 'Dưới A1')) + '</span>' : '')
     : '<span class="text-muted">-</span>';
 
   async function load() {
