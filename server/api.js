@@ -235,13 +235,13 @@ router.get('/admin/reports', roles.requireCap('reports.read'), async (req, res) 
   const firstDay = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
   const perDay = (rows, key) => new Map(rows.map(r => [r.day, Number(r[key]) || 0]));
   const usersByDay = perDay(await q.all(
-    `SELECT substr(created_at,1,10) day, COUNT(*) c FROM users
+    `SELECT substr(created_at,1,10) AS day, COUNT(*) c FROM users
       WHERE substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, firstDay), 'c');
   const redeemsByDay = perDay(await q.all(
-    `SELECT substr(redeemed_at,1,10) day, COUNT(*) c FROM codes
+    `SELECT substr(redeemed_at,1,10) AS day, COUNT(*) c FROM codes
       WHERE redeemed_at IS NOT NULL AND substr(redeemed_at,1,10) >= ? GROUP BY substr(redeemed_at,1,10)`, firstDay), 'c');
   const revenueByDay = perDay(await q.all(
-    `SELECT substr(created_at,1,10) day, COALESCE(SUM(amount),0) s FROM orders
+    `SELECT substr(created_at,1,10) AS day, COALESCE(SUM(amount),0) s FROM orders
       WHERE status='paid' AND substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, firstDay), 's');
   const series = [];
   for (let i = days - 1; i >= 0; i--) {
