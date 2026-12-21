@@ -213,6 +213,11 @@ try {
          JOIN questions qs ON qs.id = si.question_id
         WHERE a.status = 'submitted' AND qs.type IN ('essay','speaking')
         GROUP BY a.id ORDER BY a.submitted_at LIMIT 5`), r => Array.isArray(r));
+  await call('the daily series — `day` is a keyword in Postgres, so the alias needs AS',
+    () => db.q.all(
+      `SELECT substr(created_at,1,10) AS day, COUNT(*) c FROM users
+        WHERE substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, '2000-01-01'),
+    r => Array.isArray(r));
   await call('the bank gap report — a grouped subquery joined back',
     () => db.q.all(
       `SELECT b.family_id, b.skill, b.level, b.have
