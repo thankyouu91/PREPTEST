@@ -1,0 +1,12 @@
+{
+  "name": "vpet-prep-cloudflare-worker",
+  "private": true,
+  "description": "Cloudflare Worker that fronts the CDIMEX app container (deploy package, not the app).",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.175.0"
+  }
+}

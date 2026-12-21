@@ -1,0 +1,33 @@
+// Cloudflare Worker + Container for testprep.cdimexedu.site (VPET Prep).
+// The Worker forwards every request to ONE always-warm container that runs the
+// repo's Dockerfile (Express app). All state lives in Supabase (DATABASE_URL);
+// the container disk is ephemeral. Secrets: `npx wrangler secret put NAME`
+// (every string secret/var is passed into the container as an env var).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vpet-prep",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "testprep.cdimexedu.site", "custom_domain": true }
+  ],
+  // Pings the container every 5 min so it never idles out (keeps it warm).
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "containers": [
+    {
+      "class_name": "App",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "app": { "dockerfile": "../Dockerfile", "build_context": ".." }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "APP", "class_name": "App" }]
+  },
+  "exports": {
+    "App": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

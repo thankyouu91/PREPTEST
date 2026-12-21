@@ -1,0 +1,28 @@
+name: Deploy to Cloudflare
+
+# Every merge into the production branch is deployed. Pull requests are
+# verified first by verify.yml (which skips this branch itself).
+on:
+  push:
+    branches: [claude/prep-test-platform-design-fpiuqn]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest # has Docker, which wrangler needs to build the image
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: cloudflare/package-lock.json }
+      - working-directory: cloudflare
+        run: npm ci && npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
