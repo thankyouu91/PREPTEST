@@ -23,7 +23,7 @@
  * Run: node scripts/test-preview-session.mjs   (needs the server up)
  */
 import { launchChromium } from './_browser.mjs';
-import { DEMO_PASSWORD } from './_demo.mjs';
+import { issueCode, enterCode } from './_code.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 const out = [];
@@ -37,11 +37,9 @@ const cookie = async name =>
   (await ctx.cookies()).find(c => c.name === name) || null;
 
 try {
-  await page.goto(BASE + '/prep/dang-nhap/?lang=en', { waitUntil: 'networkidle' });
-  await page.fill('#email', 'student');
-  await page.fill('#password', DEMO_PASSWORD);
-  await page.click('#submit');
-  await page.waitForURL(u => !u.pathname.includes('dang-nhap'), { timeout: 10000 });
+  /* The ordinary sign-in is now a candidate entering an exam code. */
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await enterCode(ctx, BASE, (await issueCode(BASE, { name: 'Preview test' })).code);
 
   const session = await cookie('prep_user');
   const flag = await cookie('prep_preview');
@@ -95,19 +93,10 @@ try {
       pv && ps && Math.abs(pv.expires - ps.expires) < 120,
       pv && ps ? Math.round(Math.abs(pv.expires - ps.expires)) + 's apart' : 'missing');
 
-    /* And signing in as an ordinary learner in that same browser takes the
-       banner down — the second half of the bug. Posted rather than typed: the
-       sign-in PAGE redirects away when a session is already present, which is
-       exactly the state this half is about. */
-    const signedIn = await adm.evaluate(async pw => {
-      const csrf = decodeURIComponent((document.cookie.match(/(?:^|;\s*)prep_csrf=([^;]*)/) || [])[1] || '');
-      const r = await fetch('/api/auth/login', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-        body: JSON.stringify({ username: 'student', password: pw })
-      });
-      return r.status;
-    }, DEMO_PASSWORD);
+    /* And an ordinary sign-in in that same browser — a candidate entering a
+       code — takes the banner down, the second half of the bug. */
+    const signedIn = await enterCode(admCtx, BASE, (await issueCode(BASE, { name: 'Preview test 2' })).code)
+      .then(() => 200, e => String(e.message));
     check('An ordinary sign-in succeeds in that browser', signedIn === 200, 'status ' + signedIn);
     const after = (await admCtx.cookies()).find(c => c.name === 'prep_preview');
     check('Signing in afterwards takes the banner down',

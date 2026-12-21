@@ -47,7 +47,7 @@ function client() {
   };
   return {
     async req(method, path, body) {
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/');
       const headers = { Accept: 'application/json' };
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (method !== 'GET') {
@@ -64,7 +64,7 @@ function client() {
     /* A spoken answer goes up as raw bytes, not JSON - so it needs its own way
        through the same cookie jar. */
     async raw(path, buf, contentType) {
-      if (!jar.has('prep_csrf')) await this.req('GET', '/prep/landing/');
+      if (!jar.has('prep_csrf')) await this.req('GET', '/');
       const headers = {
         Accept: 'application/json',
         'Content-Type': contentType,

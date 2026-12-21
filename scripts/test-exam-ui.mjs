@@ -15,7 +15,7 @@
  * shows at each step.
  */
 import { launchChromium } from './_browser.mjs';
-import { DEMO_USER, DEMO_PASSWORD } from './_demo.mjs';
+import { issueCode, enterCode } from './_code.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 let pass = 0, fail = 0;
@@ -35,31 +35,12 @@ page.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
 try {
   head('Part B: the passage goes away');
 
-  await page.goto(BASE + '/prep/dang-nhap/', { waitUntil: 'networkidle' });
-  await page.fill('#email', DEMO_USER);
-  await page.fill('#password', DEMO_PASSWORD);
-  await page.click('button[type="submit"]');
-  await page.waitForURL(/\/prep\/(\?|$)/, { timeout: 15000 }).catch(() => {});
-
-  /* A sitting of its own, through the same API the page uses. Reusing whatever
-     sitting happens to be open would make this test depend on how the suite
-     before it left the database. */
-  const made = await page.evaluate(async () => {
-    const csrf = decodeURIComponent((document.cookie.match(/prep_csrf=([^;]+)/) || [])[1] || '');
-    const cur = await fetch('/api/attempts/current', { headers: { Accept: 'application/json' } })
-      .then(r => r.json()).catch(() => null);
-    if (cur && cur.attempt) {
-      await fetch('/api/attempts/' + cur.attempt.id + '/submit',
-        { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
-    }
-    const r = await fetch('/api/attempts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ testId: 'vpet-b1-01' })
-    });
-    return r.json();
-  });
-  ok(!!(made && made.attempt), 'A sitting opens', JSON.stringify(made).slice(0, 140));
+  /* A sitting of its own, opened the way a candidate opens one: a fresh Level 1
+     code (paper vpet-b1-01) entered on the home page. Reusing whatever sitting
+     happens to be open would make this test depend on the suite before it. */
+  const { code } = await issueCode(BASE, { level: 1, name: 'Exam UI test' });
+  const made = await enterCode(ctx, BASE, code);
+  ok(!!(made && made.attemptId), 'A sitting opens', JSON.stringify(made).slice(0, 140));
 
   await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
   await page.locator('button', { hasText: /Part B/ }).first().click();

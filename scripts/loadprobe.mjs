@@ -66,7 +66,7 @@ const SECONDS = Number(process.env.PROBE_SECONDS || 5);
 const ROUTES = [
   { name: '/healthz            (1 indexed SELECT)', path: '/healthz' },
   { name: 'tailwind-built.css   (static file)', path: '/tailwind-built.css' },
-  { name: '/prep/landing/       (HTML render + nonce)', path: '/prep/landing/' },
+  { name: '/                    (HTML render + nonce)', path: '/' },
   { name: '/api/catalog         (the arrival read)', path: '/api/catalog' }
 ];
 

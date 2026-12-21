@@ -191,6 +191,11 @@ async function markAttempt(attemptId) {
   const events = [];
   const at = nowISO();
 
+  /* A skill where the candidate answered nothing at all has nothing to send to
+     a rubric marker, so it is scored now — zero, the bottom of the paper's range —
+     rather than left pending for a marker that may never be configured. */
+  const answered = new Set(rows.filter(r => (r.given && String(r.given).trim()) || r.audio_key).map(r => r.skill));
+
   await tx(async () => {
     for (const r of rows) {
       const bucket = bySkill.get(r.skill) ||
@@ -208,6 +213,8 @@ async function markAttempt(attemptId) {
       if (!mark && r.earned != null && r.max_score) {
         mark = { earned: r.earned, max: r.max_score, note: null, alreadyStored: true };
       }
+
+      if (!mark && !answered.has(r.skill)) mark = { earned: 0, max: 1, note: 'Left blank' };
 
       if (!mark) {
         /* Writing and Speaking: waiting on a rubric. Counted separately so we know the skill is unfinished. */

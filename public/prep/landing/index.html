@@ -1,654 +1,172 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VPET Prep · Mock tests for the VPET exam</title>
-  <meta name="description" content="Mock-test platform for the VPET exam (Versant Professional English Test): the real paper format, automatic marking, and a per-skill breakdown of what is holding you back.">
+  <title>Thi thử VPET nội bộ</title>
+  <meta name="description" content="Hệ thống thi thử VPET nội bộ của trung tâm. Nhập mã dự thi để vào làm bài.">
+  <meta name="robots" content="noindex">
   <meta name="theme-color" content="#1c3d8f">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="preload" href="/fonts/pjs-800-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/pjs-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/tailwind-built.css">
-  <style>body{font-family:'Plus Jakarta Sans',system-ui,sans-serif}</style>
-  <script>
-    /* Boot: dark mode + tenant before paint, so the colours do not flash */
-    (function(){try{
-      var t=localStorage.getItem('prep.theme');
-      if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
-      var tn=localStorage.getItem('prep.tenant');
-      if(tn&&tn!=='default')document.documentElement.setAttribute('data-tenant',tn);
-    }catch(e){}})();
-  </script>
-  <!-- Song ngữ: chạy sớm để đặt ngôn ngữ (mặc định tiếng Việt) trước khi vẽ trang -->
-  <script src="/i18n.js"></script>
 </head>
 <body class="bg-surface text-ink">
 
-<!-- ===================== NAV ===================== -->
-<header class="sticky top-0 z-40 border-b border-line bg-[color:var(--color-surface)]/85 backdrop-blur-md">
-  <div class="max-w-shell mx-auto flex items-center gap-6 h-16 px-4 sm:px-6">
-    <a href="/prep/landing/" class="flex items-center gap-2.5 shrink-0" aria-label="VPET Prep home">
-      <span class="inline-flex items-center justify-center rounded-xl text-white panel-brand w-9 h-9">
-        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.6 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0Z"/><path d="M22 10.5V16"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
-      </span>
-      <b data-brand-name class="font-extrabold tracking-tight text-[17px]">VPET Prep</b>
-    </a>
-    <nav class="hidden md:flex items-center gap-1 mx-auto" aria-label="Main navigation">
-      <a href="#tai-lieu" class="px-3.5 py-2 rounded-full text-sm font-semibold text-muted hover:text-ink transition">Study pack</a>
-      <a href="#cach-hoat-dong" class="px-3.5 py-2 rounded-full text-sm font-semibold text-muted hover:text-ink transition">How it works</a>
-      <!-- Third, because the section it points at is third. A scroll nav whose
-           order disagrees with the page sends people backwards. -->
-      <a href="#luyen-thi" class="px-3.5 py-2 rounded-full text-sm font-semibold text-muted hover:text-ink transition">Practise</a>
-      <a href="#bang-gia" class="px-3.5 py-2 rounded-full text-sm font-semibold text-muted hover:text-ink transition">Pricing</a>
-    </nav>
-    <div class="flex items-center gap-2 ms-auto md:ms-0">
-      <!-- Chuyển ngôn ngữ: tiếng Việt mặc định, đổi sang English và ngược lại -->
-      <span class="lang-switch" role="group" aria-label="Language">
-        <button type="button" data-lang="vi" class="lang-opt">VI</button>
-        <button type="button" data-lang="en" class="lang-opt">EN</button>
-      </span>
-      <!-- Sign in appears from lg up: with four section links the header runs 21px
-           over the viewport at exactly 768px, and the section nav is worth more on a
-           landing page than a second auth button. Start free still carries the CTA. -->
-      <a href="/prep/dang-nhap/" data-when-guest class="btn btn-ghost btn-sm sm:btn-md hidden lg:inline-flex">Sign in</a>
-      <a href="/prep/dang-ky/" data-when-guest class="btn btn-primary btn-sm sm:btn-md">
-        <span class="sm:hidden">Sign up</span><span class="hidden sm:inline">Start free</span>
-      </a>
-      <a href="/prep/" data-when-user hidden class="btn btn-primary btn-sm sm:btn-md">Continue studying</a>
-    </div>
+<header class="border-b border-line bg-card">
+  <div class="max-w-[1040px] mx-auto flex items-center justify-between h-14 px-5">
+    <a href="/" class="font-extrabold tracking-tight text-[16px]">VPET Prep</a>
+    <span class="text-[13px] text-muted font-medium">Hệ thống thi thử nội bộ</span>
   </div>
 </header>
 
-<main>
-  <!-- ===================== HERO (split, deliberately not centred) ===================== -->
-  <section class="halo-brand border-b border-line overflow-hidden">
-    <div class="max-w-shell mx-auto grid lg:grid-cols-12 gap-10 lg:gap-6 items-center px-4 sm:px-6 pt-14 pb-16 lg:pt-20 lg:pb-24">
-      <div class="lg:col-span-6 max-w-xl">
-        <h1 class="text-4xl sm:text-5xl xl:text-[56px] font-extrabold tracking-tight leading-[1.08] text-balance rise">
-          Sit the real thing first, <span class="text-brand-strong whitespace-nowrap">walk in calm</span>
-        </h1>
-        <p class="text-[17px] sm:text-lg text-muted leading-relaxed mt-5 max-w-[52ch] rise rise-1">
-          Practice papers for the VPET exam - the real structure, marked automatically, with each skill scored on its own.
-        </p>
-        <div class="flex flex-wrap items-center gap-3 mt-8 rise rise-2">
-          <a href="/prep/dang-ky/" class="btn btn-primary btn-lg">Start free</a>
-        </div>
-        <ul class="flex flex-wrap gap-x-6 gap-y-2.5 mt-9 rise rise-3" aria-label="Highlights">
-          <li class="inline-flex items-center gap-2 text-sm font-semibold text-muted">
-            <span class="text-accent-strong"><svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-            The real VPET format
-          </li>
-          <li class="inline-flex items-center gap-2 text-sm font-semibold text-muted">
-            <span class="text-accent-strong"><svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-            Marked automatically
-          </li>
-          <li class="inline-flex items-center gap-2 text-sm font-semibold text-muted">
-            <span class="text-accent-strong"><svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-            See the weak spot
-          </li>
-        </ul>
-      </div>
+<main class="max-w-[1040px] mx-auto px-5">
 
-      <!-- The illustration is a mini preview of the real interface, not stock art -->
-      <div class="lg:col-span-6 relative rise rise-2" aria-hidden="true">
-        <div class="relative max-w-[460px] mx-auto lg:ms-auto lg:me-2">
-          <div class="card p-6 sm:p-7 shadow-soft-lg rotate-1 lg:rotate-2">
-            <div class="flex items-center gap-2 mb-6">
-              <span class="exam-chip" data-family="vpet">VPET</span>
-              <span class="badge badge-muted">B1</span>
-              <span class="badge badge-ok ms-auto">Unlocked</span>
-            </div>
-            <div class="flex items-center gap-6">
-              <div class="relative w-[104px] h-[104px] shrink-0">
-                <svg viewBox="0 0 104 104" class="w-full h-full -rotate-90">
-                  <circle cx="52" cy="52" r="45" fill="none" stroke-width="9" class="ring-track"/>
-                  <circle cx="52" cy="52" r="45" fill="none" stroke-width="9" stroke-linecap="round" class="ring-val"
-                          stroke-dasharray="282.7" stroke-dashoffset="76"/>
-                </svg>
-                <span class="absolute inset-0 flex flex-col items-center justify-center">
-                  <b class="text-2xl font-extrabold leading-none">73%</b>
-                  <span class="text-[10px] font-semibold text-muted mt-1">ready</span>
-                </span>
-              </div>
-              <div class="flex-1 grid gap-3">
-                <div>
-                  <div class="flex justify-between text-[12px] font-bold mb-1"><span class="text-muted">Listening</span><span>82%</span></div>
-                  <div class="meter"><i data-w="82"></i></div>
-                </div>
-                <div>
-                  <div class="flex justify-between text-[12px] font-bold mb-1"><span class="text-muted">Reading</span><span>74%</span></div>
-                  <div class="meter"><i data-w="74"></i></div>
-                </div>
-                <div>
-                  <div class="flex justify-between text-[12px] font-bold mb-1"><span class="text-muted">Writing</span><span>58%</span></div>
-                  <div class="meter"><i data-w="58"></i></div>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center justify-between mt-6 pt-5 border-t border-line">
-              <p class="text-[13px] font-semibold text-muted">Suggested: more Writing practice</p>
-              <span class="btn btn-primary btn-sm pointer-events-none">Practise now</span>
-            </div>
-          </div>
-          <div class="card px-4 py-3.5 shadow-soft-lg absolute -left-2 sm:-left-8 -bottom-8 -rotate-2 flex items-center gap-3">
-            <span class="w-9 h-9 rounded-full bg-accent-soft text-accent-strong inline-flex items-center justify-center">
-              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.8 10.1A10 10 0 1 1 14 2.2"/><path d="m9 11 3 3L22 4"/></svg>
-            </span>
-            <span class="leading-tight">
-              <b class="block text-sm font-extrabold">Paper submitted</b>
-              <span class="block text-xs text-muted font-medium">Results come straight back</span>
-            </span>
-          </div>
-        </div>
-        <p class="text-center lg:text-right text-[12px] font-medium text-muted/70 mt-12 lg:me-4">Interface mock-up</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===================== STUDY MATERIAL (two framed packs) =====================
-       Both the interactive page at /prep/tai-lieu/ and the PDFs come out of one
-       source: scripts/make-vpet-docs.mjs writes guide.json for the page and renders
-       the PDFs beside it at build time, so nothing is assembled at runtime and the
-       two can never drift apart. Both packs are Vietnamese whichever interface
-       language is on: they are study material for Vietnamese learners, not
-       interface copy. -->
-  <section id="tai-lieu" class="scroll-mt-20">
-    <div class="max-w-shell mx-auto px-4 sm:px-6 py-16 lg:py-24">
-      <div class="max-w-[52ch]">
-        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-balance">The study pack</h2>
-        <p class="text-muted text-[15px] leading-relaxed mt-3">
-          Everything the exam asks of you, part by part, in Vietnamese. Two packs, one for each VPET level. Read them right here, or take the PDF. No account needed.
-        </p>
-      </div>
-
-      <div class="grid md:grid-cols-2 gap-5 md:gap-6 mt-10">
-
-        <article class="card p-7 sm:p-8 flex flex-col" data-reveal>
-          <div class="flex items-center gap-2.5">
-            <span class="badge badge-ok">Level 1</span>
-            <span class="text-[13px] font-bold text-muted">CEFR A1-B1+ · GSE 10-58</span>
-          </div>
-          <h3 class="font-extrabold text-[19px] tracking-tight mt-4">Nền tảng vững, thi lấy chứng chỉ cơ bản</h3>
-          <p class="text-muted text-[14px] leading-relaxed mt-2">
-            For a learner from beginner to intermediate, proving everyday working English.
-          </p>
-          <ul class="grid gap-2.5 mt-6 text-[14px] font-medium text-muted flex-1">
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Toàn cảnh 10 phần A-J, kèm số câu và thời gian</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Mẹo làm bài cho từng phần, viết cho người mới</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Lộ trình ôn 8 tuần</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Danh sách kiểm tra trước ngày thi</span></li>
-          </ul>
-          <a href="/prep/tai-lieu/?level=1" class="btn btn-primary btn-md mt-7 w-full">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-            Open the Level 1 pack
-          </a>
-          <a href="/tai-lieu/vpet-level-1.pdf" download class="btn btn-ghost btn-md mt-2.5 w-full">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-            Download as PDF
-          </a>
-          <p class="text-[13px] text-muted/80 font-medium mt-2.5 text-center">Read it here, or take the PDF · tiếng Việt</p>
-        </article>
-
-        <article class="card p-7 sm:p-8 flex flex-col" data-reveal>
-          <div class="flex items-center gap-2.5">
-            <span class="badge badge-hl">Level 2</span>
-            <span class="text-[13px] font-bold text-muted">CEFR B1-C2 · GSE 51-90</span>
-          </div>
-          <h3 class="font-extrabold text-[19px] tracking-tight mt-4">Đẩy điểm lên mức chuyên môn</h3>
-          <p class="text-muted text-[14px] leading-relaxed mt-2">
-            For a learner already past B1, aiming at a professional or international role.
-          </p>
-          <ul class="grid gap-2.5 mt-6 text-[14px] font-medium text-muted flex-1">
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Cùng bộ khung 10 phần, chiến thuật ở mức B2 trở lên</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Các bẫy hay gặp: đảo ngữ, sắc thái, ý suy ra</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Lộ trình ôn 8 tuần theo điểm từng kỹ năng</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Danh sách kiểm tra trước ngày thi</span></li>
-          </ul>
-          <a href="/prep/tai-lieu/?level=2" class="btn btn-primary btn-md mt-7 w-full">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-            Open the Level 2 pack
-          </a>
-          <a href="/tai-lieu/vpet-level-2.pdf" download class="btn btn-ghost btn-md mt-2.5 w-full">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-            Download as PDF
-          </a>
-          <p class="text-[13px] text-muted/80 font-medium mt-2.5 text-center">Read it here, or take the PDF · tiếng Việt</p>
-        </article>
-
-      </div>
-
-      <p class="text-[13px] text-muted/80 font-medium mt-6">
-        VPET is published by Pearson. These packs are written for this platform and reproduce no part of a real exam.
+  <section class="grid md:grid-cols-[1fr_400px] gap-10 md:gap-14 pt-12 pb-14 md:pt-16 md:pb-16 items-start">
+    <div>
+      <h1 class="text-[32px] sm:text-[40px] font-extrabold tracking-tight leading-[1.15]">Thi thử VPET nội bộ</h1>
+      <p class="text-[16.5px] text-muted leading-relaxed mt-4 max-w-[54ch]">
+        Đây là hệ thống thi thử dành cho học viên của trung tâm. Bài thi có đủ bốn kỹ năng Nghe, Nói, Đọc, Viết và làm trực tiếp trên máy tính.
+        Bạn chỉ cần mã dự thi do trung tâm cấp, không phải tạo tài khoản.
+      </p>
+      <p class="text-[15px] leading-relaxed mt-4 max-w-[54ch]">
+        Mỗi mã dùng cho đúng một lần thi. Làm xong, bạn nhận báo cáo điểm từng kỹ năng kèm mã TIN để trung tâm tra cứu.
       </p>
     </div>
+
+    <div class="grid gap-5">
+    <form id="code-form" class="card p-6 sm:p-7" novalidate>
+      <label for="code" class="label">Mã dự thi</label>
+      <input id="code" name="code" class="code-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14" aria-describedby="code-err code-help" required>
+      <p id="code-err" class="field-error" role="alert"></p>
+      <button id="code-go" type="submit" class="btn btn-primary btn-lg w-full mt-4">Làm Bài</button>
+      <p id="code-help" class="text-[13px] text-muted leading-relaxed mt-4">
+        Mã gồm 12 ký tự, in trên phiếu trung tâm gửi bạn. Nếu đang làm dở mà mất mạng, nhập lại đúng mã này để làm tiếp.
+        Đã nộp bài thì mã sẽ mở báo cáo kết quả.
+      </p>
+    </form>
+
+    <form id="tra-cuu" class="card p-6 scroll-mt-6" novalidate>
+      <h2 class="text-[15px] font-extrabold tracking-tight">Tra cứu kết quả</h2>
+      <p class="text-[13px] text-muted leading-relaxed mt-1">Mã kết quả (TIN) gồm 12 chữ số, in ở góc trên bên phải báo cáo.</p>
+      <label for="lk-tin" class="label mt-4">Mã kết quả (TIN)</label>
+      <input id="lk-tin" class="input tabular-nums tracking-wider" type="text" inputmode="numeric" autocomplete="off" placeholder="12 chữ số" aria-describedby="lk-err">
+      <p id="lk-err" class="field-error" role="alert"></p>
+      <button id="lk-go" type="submit" class="btn btn-ghost btn-md w-full mt-4">Xem kết quả</button>
+    </form>
+    </div>
   </section>
 
-  <!-- ===================== HOW IT WORKS (timeline, not three cards) ===================== -->
-  <section id="cach-hoat-dong" class="border-y border-line bg-[color:var(--color-card)] scroll-mt-20">
-    <!-- Two balanced columns split by one centre rule: the pitch on the left, the
-         three steps on the right, each inset evenly from the divider. -->
-    <div class="max-w-shell mx-auto grid lg:grid-cols-2 gap-10 lg:gap-0 px-4 sm:px-6 py-16 lg:py-24">
-      <div class="flex flex-col justify-center lg:pr-16">
+  <section class="grid md:grid-cols-[220px_1fr] gap-3 md:gap-10 border-t border-line py-10">
+    <h2 class="text-[17px] font-extrabold tracking-tight">Cách làm bài</h2>
+    <ol class="grid gap-4 text-[15px] leading-relaxed list-decimal ps-5 marker:font-bold marker:text-muted max-w-[62ch]">
+      <li>Nhận mã dự thi từ trung tâm. Cấp độ bài thi đã gắn sẵn trong mã.</li>
+      <li>Nhập mã vào ô phía trên rồi bấm Làm Bài. Bài thi mở ngay.</li>
+      <li>Làm lần lượt 10 phần. Mỗi phần có thời gian riêng, đồng hồ hiện ở đầu màn hình.</li>
+      <li>Nộp bài. Sau khi nộp, mã hết hiệu lực và không làm lại được.</li>
+      <li>Xem báo cáo kết quả, có thể in hoặc lưu thành PDF. Phần Nói và Viết được chấm sau phần trắc nghiệm, nên đôi khi phải chờ thêm ít phút mới đủ điểm.</li>
+    </ol>
+  </section>
+
+  <section class="grid md:grid-cols-[220px_1fr] gap-3 md:gap-10 border-t border-line py-10">
+    <h2 class="text-[17px] font-extrabold tracking-tight">Hai cấp độ</h2>
+    <div class="max-w-[62ch]">
+      <dl class="grid sm:grid-cols-2 gap-6 text-[15px] leading-relaxed">
         <div>
-          <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-balance">Three steps and you are practising</h2>
-          <p class="text-muted text-[15px] leading-relaxed mt-3 max-w-[44ch]">
-            No card needed to start. The account is free; you only pay for the practice you actually use.
-          </p>
-          <a href="/prep/dang-ky/" class="btn btn-soft btn-md mt-7" data-reveal>Start free</a>
+          <dt class="font-bold">Level 1 <span class="text-muted font-semibold">(A1 đến B1+)</span></dt>
+          <dd class="mt-1">Dành cho học viên từ sơ cấp đến trung cấp. Kết quả báo được cao nhất là B1+.</dd>
         </div>
-      </div>
-      <ol class="relative grid gap-2 content-center lg:pl-16 lg:border-l lg:border-line">
-        <li class="relative flex gap-6 p-4 rounded-2xl transition" data-reveal>
-          <span class="relative z-10 w-14 h-14 shrink-0 rounded-2xl bg-brand-soft text-brand-strong inline-flex items-center justify-center font-extrabold text-xl">1</span>
-          <div class="pt-1.5">
-            <h3 class="font-extrabold text-[17px] tracking-tight">Create an account</h3>
-            <p class="text-muted text-[15px] leading-relaxed mt-1.5 max-w-[52ch]">A minute with a school or personal email; verify it and you are in.</p>
-          </div>
-        </li>
-        <li class="relative flex gap-6 p-4 rounded-2xl transition" data-reveal>
-          <span class="relative z-10 w-14 h-14 shrink-0 rounded-2xl bg-brand-soft text-brand-strong inline-flex items-center justify-center font-extrabold text-xl">2</span>
-          <div class="pt-1.5">
-            <h3 class="font-extrabold text-[17px] tracking-tight">Buy or enter a code</h3>
-            <p class="text-muted text-[15px] leading-relaxed mt-1.5 max-w-[52ch]">A code opens the plan you chose. Got one from your school or class? Type it in and it unlocks.</p>
-          </div>
-        </li>
-        <li class="relative flex gap-6 p-4 rounded-2xl transition" data-reveal>
-          <span class="relative z-10 w-14 h-14 shrink-0 rounded-2xl bg-brand-soft text-brand-strong inline-flex items-center justify-center font-extrabold text-xl">3</span>
-          <div class="pt-1.5">
-            <h3 class="font-extrabold text-[17px] tracking-tight">Practise like the real sitting</h3>
-            <p class="text-muted text-[15px] leading-relaxed mt-1.5 max-w-[52ch]">The same clock, structure and scale. Hand it in and the per-skill breakdown is there.</p>
-          </div>
-        </li>
-      </ol>
+        <div>
+          <dt class="font-bold">Level 2 <span class="text-muted font-semibold">(B2 đến C2)</span></dt>
+          <dd class="mt-1">Dành cho học viên đã dùng tiếng Anh khá vững. Đề khó hơn và đo được đến C2.</dd>
+        </div>
+      </dl>
+      <p class="text-[14px] text-muted leading-relaxed mt-5">Trung tâm chọn cấp độ khi cấp mã, bạn không phải chọn. Nếu thấy đề quá dễ hay quá khó, hãy báo giáo viên để đổi cấp cho lần sau.</p>
     </div>
   </section>
 
-  <!-- ===================== WHY THIS ONE (asymmetric bento) =====================
-       Carries the "Practise" anchor. This section was always the one about
-       practising and had no id, so nothing could link to it; the nav pointed
-       instead at a catalogue of one exam family, which is the part that was
-       removed. Same tab, a destination that says something. -->
-  <section id="luyen-thi" class="scroll-mt-20">
-    <div class="max-w-shell mx-auto px-4 sm:px-6 py-16 lg:py-24">
-      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight max-w-[24ch]">Practise the weak spot, not everything at random</h2>
-
-      <div class="grid md:grid-cols-12 gap-5 mt-10">
-        <!-- Large tile: automatic marking -->
-        <article class="md:col-span-7 tile bg-accent-soft p-7 sm:p-9 flex flex-col justify-between min-h-[260px]" data-reveal>
-          <div>
-            <h3 class="text-xl sm:text-2xl font-extrabold tracking-tight">Marked automatically, results right away</h3>
-            <p class="text-muted text-[15px] leading-relaxed mt-2 max-w-[48ch]">
-              Hand it in and every part is scored, with a note on what went wrong. No waiting for a teacher, no guessing.
-            </p>
-          </div>
-          <div class="card p-4 mt-7 max-w-sm">
-            <div class="flex items-center justify-between text-[13px] font-bold mb-2">
-              <span class="inline-flex items-center gap-2 text-muted">
-                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9Z"/></svg>
-                Listening · Part 3
-              </span>
-              <span class="text-accent-strong">18/20 correct</span>
-            </div>
-            <div class="meter"><i data-w="90"></i></div>
-          </div>
-        </article>
-
-        <!-- Tall tile: the four skills -->
-        <article class="md:col-span-5 tile bg-brand-soft p-7 sm:p-9" data-reveal>
-          <h3 class="text-xl font-extrabold tracking-tight">All four skills scored separately</h3>
-          <p class="text-muted text-[15px] leading-relaxed mt-2">Listening, Reading, Writing and Speaking kept apart, so you can see which one is pulling the score down.</p>
-          <ul class="grid grid-cols-2 gap-3 mt-6">
-            <li class="card px-4 py-3.5 flex items-center gap-3 text-sm font-bold">
-              <span class="text-brand-strong"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/></svg></span>Listening
-            </li>
-            <li class="card px-4 py-3.5 flex items-center gap-3 text-sm font-bold">
-              <span class="text-brand-strong"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>Reading
-            </li>
-            <li class="card px-4 py-3.5 flex items-center gap-3 text-sm font-bold">
-              <span class="text-brand-strong"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7.5 18.5 3 20l1.5-4.5Z"/></svg></span>Writing
-            </li>
-            <li class="card px-4 py-3.5 flex items-center gap-3 text-sm font-bold">
-              <span class="text-brand-strong"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg></span>Speaking
-            </li>
-          </ul>
-        </article>
-
-        <!-- Three small tiles -->
-        <article class="md:col-span-4 tile tile-tint bg-card shadow-soft p-7" data-tint="color-mix(in srgb, var(--color-accent) 20%, transparent)" data-reveal>
-          <span class="w-11 h-11 rounded-xl bg-accent-soft text-accent-strong inline-flex items-center justify-center mb-4">
-            <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 17H8"/></svg>
-          </span>
-          <h3 class="font-extrabold text-[17px] tracking-tight">Topics drawn from recent papers</h3>
-          <p class="text-muted text-[14px] leading-relaxed mt-1.5">Topics written to match the most recent sittings of each certificate.</p>
-        </article>
-        <article class="md:col-span-4 tile tile-tint bg-card shadow-soft p-7" data-tint="color-mix(in srgb, var(--color-primary) 18%, transparent)" data-reveal>
-          <span class="w-11 h-11 rounded-xl bg-accent-soft text-accent-strong inline-flex items-center justify-center mb-4">
-            <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.5 12.9 17 22l-5-3-5 3 1.5-9.1"/></svg>
-          </span>
-          <h3 class="font-extrabold text-[17px] tracking-tight">Aligned to CEFR A1-C2</h3>
-          <p class="text-muted text-[14px] leading-relaxed mt-1.5">Start at the level you are on and step the difficulty up as you go.</p>
-        </article>
-        <article class="md:col-span-4 tile tile-tint panel-brand text-white p-7" data-tint="rgba(255,255,255,.16)" data-reveal>
-          <span class="w-11 h-11 rounded-xl bg-white/15 inline-flex items-center justify-center mb-4">
-            <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-          </span>
-          <h3 class="font-extrabold text-[17px] tracking-tight">Practise anywhere, on any device</h3>
-          <p class="text-white/80 text-[14px] leading-relaxed mt-1.5">Smooth on a phone or a laptop, with progress following your account.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===================== PRICING ===================== -->
-  <section id="bang-gia" class="border-y border-line bg-[color:var(--color-card)] scroll-mt-20">
-    <div class="max-w-shell mx-auto px-4 sm:px-6 py-16 lg:py-24">
-      <div class="max-w-[62ch]">
-        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Choose how long you practise, not which papers</h2>
-        <p class="text-muted text-[15px] leading-relaxed mt-3">
-          One code, one account. Pay once for the whole term - no monthly subscription, no hidden charges.
-        </p>
-      </div>
-
-      <!-- items-stretch (the grid default) keeps all three boxes the same height, so
-           the row reads as an even set rather than three columns of different lengths. -->
-      <div class="grid md:grid-cols-3 gap-5 md:gap-6 mt-12" role="group" aria-label="Pricing">
-        <button type="button" class="plan" data-plan="starter-3m" aria-pressed="false"
-                data-tint="color-mix(in srgb, var(--color-primary) 28%, transparent)" data-edge="color-mix(in srgb, var(--color-primary) 60%, transparent)" data-reveal>
-
-          <h3 class="font-extrabold text-lg tracking-tight">Starter</h3>
-          <p class="text-muted text-sm leading-relaxed mt-1 max-w-[34ch]">Ten full sittings, enough to see where you stand.</p>
-          <p class="mt-5 leading-none"><span class="line-through text-muted/70 text-[15px] font-semibold" data-plan-list>1.500.000đ</span></p>
-          <p class="mt-1"><b class="text-3xl font-extrabold tracking-tight" data-plan-price>499.000đ</b><span class="text-muted text-sm font-semibold"> / <span data-plan-months>1</span> <span data-plan-unit>month</span></span></p>
-          <ul class="grid gap-2.5 mt-6 text-[14px] font-medium text-muted">
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>10 full VPET sittings</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Score and CEFR band after every sitting</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>All ten parts A-J, exactly as the real paper</span></li>
-            <li class="flex gap-2.5"><span class="text-muted/70 mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="text-muted/80">Practice stops after the tenth sitting</span></li>
-            <li class="flex gap-2.5"><span class="text-muted/70 mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="text-muted/80">Vocabulary and grammar area stays locked</span></li>
-            <li class="flex gap-2.5"><span class="text-muted/70 mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span class="text-muted/80">Score only, no per-part breakdown</span></li>
-          </ul>
-        </button>
-        <button type="button" class="plan" data-plan="plus-6m" aria-pressed="true"
-                data-tint="color-mix(in srgb, var(--color-accent) 32%, transparent)" data-edge="color-mix(in srgb, var(--color-accent) 65%, transparent)" data-reveal>
-          <span class="badge badge-hl absolute top-5 end-5">Most popular</span>
-          <h3 class="font-extrabold text-lg tracking-tight">Plus</h3>
-          <p class="text-muted text-sm leading-relaxed mt-1 max-w-[34ch]">Practise without counting, and have something to study between sittings.</p>
-          <p class="mt-5 leading-none"><span class="line-through text-muted/70 text-[15px] font-semibold" data-plan-list>2.200.000đ</span></p>
-          <p class="mt-1"><b class="text-3xl font-extrabold tracking-tight" data-plan-price>799.000đ</b><span class="text-muted text-sm font-semibold"> / <span data-plan-months>3</span> <span data-plan-unit>months</span></span></p>
-          <ul class="grid gap-2.5 mt-6 text-[14px] font-medium text-muted">
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Unlimited VPET sittings</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>The whole self-study area: vocabulary, grammar, linking words, pronunciation</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Detailed per-part report with written feedback</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>New papers the day they are published</span></li>
-
-          </ul>
-        </button>
-        <button type="button" class="plan" data-plan="pro-12m" aria-pressed="false"
-                data-tint="color-mix(in srgb, var(--color-primary) 16%, var(--color-accent) 22%)" data-edge="color-mix(in srgb, var(--color-primary) 34%, var(--color-accent) 34%)" data-reveal>
-
-          <h3 class="font-extrabold text-lg tracking-tight">Pro</h3>
-          <p class="text-muted text-sm leading-relaxed mt-1 max-w-[34ch]">Six months, for a test date that is further off.</p>
-          <p class="mt-5 leading-none"><span class="line-through text-muted/70 text-[15px] font-semibold" data-plan-list>3.500.000đ</span></p>
-          <p class="mt-1"><b class="text-3xl font-extrabold tracking-tight" data-plan-price>1.299.000đ</b><span class="text-muted text-sm font-semibold"> / <span data-plan-months>6</span> <span data-plan-unit>months</span></span></p>
-          <ul class="grid gap-2.5 mt-6 text-[14px] font-medium text-muted">
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Unlimited VPET sittings</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>The whole self-study area</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Detailed per-part report with written feedback</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>New papers the day they are published</span></li>
-            <li class="flex gap-2.5"><span class="text-accent-strong mt-0.5"><svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>Best value per month</span></li>
-
-          </ul>
-        </button>
-      </div>
-
-      <!-- One call to action for the whole table: it follows whichever card is chosen.
-           Three identical buttons side by side just make people choose twice. -->
-      <div class="flex flex-wrap items-center gap-4 mt-8">
-        <a id="plan-cta" href="/prep/dang-ky/?plan=plus-6m" class="btn btn-primary btn-lg">
-Sign up for <span id="plan-cta-name">Plus</span></a>
-        <p class="text-[13px] text-muted font-medium" id="plan-cta-note">799.000đ for 3 months of practice</p>
-      </div>
-
-      <p class="text-[13px] text-muted/80 font-medium mt-6">
-        VNPay and MoMo payment open alongside the first paper release. An activation code binds permanently to the first account that uses it.
-      </p>
-    </div>
-  </section>
-
-  <!-- ===================== TESTIMONIALS (illustrative) ===================== -->
-  <section>
-    <div class="max-w-shell mx-auto px-4 sm:px-6 py-16 lg:py-24">
-      <div class="grid lg:grid-cols-12 gap-10">
-        <div class="lg:col-span-4">
-          <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-balance">Built around what students actually need</h2>
-          <p class="text-[13px] text-muted/80 font-medium mt-4">Illustrative quotes for the demo stage.</p>
-        </div>
-        <div class="lg:col-span-8 grid sm:grid-cols-2 gap-5">
-          <figure class="card p-6 sm:translate-y-6" data-reveal>
-            <blockquote class="text-[15px] leading-relaxed font-medium">"I had only ever practised on paper, so the computer-based exam threw me. Sitting the real format first made all the difference."</blockquote>
-            <figcaption class="mt-4 flex items-center gap-3">
-              <span class="w-9 h-9 rounded-full bg-brand-soft text-brand-strong text-[12px] font-extrabold inline-flex items-center justify-center">TH</span>
-              <span class="text-[13px] leading-tight"><b class="block font-bold">Thu Hằng</b><span class="text-muted">Third year, Foreign Trade University</span></span>
-            </figcaption>
-          </figure>
-          <figure class="card p-6" data-reveal>
-            <blockquote class="text-[15px] leading-relaxed font-medium">"My Writing score was low and I had no idea why. The per-skill breakdown showed me exactly which part was weak."</blockquote>
-            <figcaption class="mt-4 flex items-center gap-3">
-              <span class="w-9 h-9 rounded-full bg-brand-soft text-brand-strong text-[12px] font-extrabold inline-flex items-center justify-center">QK</span>
-              <span class="text-[13px] leading-tight"><b class="block font-bold">Quốc Khánh</b><span class="text-muted">Second year, HCMC University of Technology</span></span>
-            </figcaption>
-          </figure>
-          <figure class="card p-6 sm:translate-y-6" data-reveal>
-            <blockquote class="text-[15px] leading-relaxed font-medium">"Our class got codes from the university. I typed mine in and the papers were there. Nothing to install."</blockquote>
-            <figcaption class="mt-4 flex items-center gap-3">
-              <span class="w-9 h-9 rounded-full bg-brand-soft text-brand-strong text-[12px] font-extrabold inline-flex items-center justify-center">ML</span>
-              <span class="text-[13px] leading-tight"><b class="block font-bold">Mai Linh</b><span class="text-muted">First year, HUTECH</span></span>
-            </figcaption>
-          </figure>
-          <div class="tile bg-brand-soft p-6 flex flex-col justify-center" data-reveal>
-            <p class="grid gap-4">
-              <span class="flex items-baseline gap-3"><b class="text-3xl font-extrabold tracking-tight">58</b><span class="text-sm font-semibold text-muted">items per paper, parts A to J</span></span>
-              <span class="flex items-baseline gap-3"><b class="text-3xl font-extrabold tracking-tight">4</b><span class="text-sm font-semibold text-muted">skills scored separately</span></span>
-              <span class="flex items-baseline gap-3"><b class="text-3xl font-extrabold tracking-tight">2'</b><span class="text-sm font-semibold text-muted">from entering a code to practising</span></span>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===================== CLOSING CALL TO ACTION ===================== -->
-  <section class="px-4 sm:px-6 pb-16 lg:pb-24">
-    <div class="max-w-shell mx-auto panel-brand rounded-2xl text-white px-6 sm:px-12 py-12 sm:py-16 relative overflow-hidden" data-reveal>
-      <span class="absolute -right-10 -top-14 opacity-10 pointer-events-none" aria-hidden="true">
-        <svg viewBox="0 0 24 24" class="w-72 h-72" fill="none" stroke="currentColor" stroke-width="1"><path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.6 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0Z"/><path d="M22 10.5V16"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
-      </span>
-      <div class="max-w-xl">
-        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-balance">The exam date will not wait. Start today.</h2>
-        <p class="text-white/85 text-[15px] leading-relaxed mt-3">Create a free account, look through the library, and unlock when you are ready.</p>
-        <div class="flex flex-wrap gap-3 mt-8">
-          <a href="/prep/dang-ky/" class="btn btn-on-brand btn-lg">Start free</a>
-          <a href="/prep/dang-nhap/" class="btn btn-outline-brand btn-lg">Sign in</a>
-        </div>
-      </div>
-    </div>
+  <section class="grid md:grid-cols-[220px_1fr] gap-3 md:gap-10 border-t border-line py-10">
+    <h2 class="text-[17px] font-extrabold tracking-tight">Cần chuẩn bị</h2>
+    <ul class="grid gap-3 text-[15px] leading-relaxed list-disc ps-5 marker:text-muted max-w-[62ch]">
+      <li>Máy tính hoặc laptop, dùng Chrome hoặc Edge bản mới. Điện thoại vẫn mở được bài, nhưng phần Viết gõ trên máy tính dễ hơn nhiều.</li>
+      <li>Tai nghe có micro. Phần Nói cần ghi âm, nên khi trình duyệt hỏi quyền dùng micro thì bấm Cho phép.</li>
+      <li>Khoảng 60 phút không bị gián đoạn. Bài có 10 phần, tổng thời gian làm bài là 56 phút.</li>
+      <li>Chỗ ngồi yên tĩnh và mạng ổn định.</li>
+    </ul>
   </section>
 </main>
 
-<!-- ===================== FOOTER ===================== -->
-<footer class="border-t border-line bg-[color:var(--color-card)]">
-  <div class="max-w-shell mx-auto grid sm:grid-cols-2 lg:grid-cols-4 gap-10 px-4 sm:px-6 py-14">
-    <div class="lg:col-span-2 max-w-sm">
-      <p class="flex items-center gap-2.5">
-        <span class="inline-flex items-center justify-center rounded-xl text-white panel-brand w-9 h-9">
-          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 10.9a1 1 0 0 0 0-1.8L12.8 5.2a2 2 0 0 0-1.6 0L2.6 9.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0Z"/><path d="M22 10.5V16"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
-        </span>
-        <b data-brand-name class="font-extrabold tracking-tight text-[17px]">VPET Prep</b>
-      </p>
-      <p class="text-muted text-[14px] leading-relaxed mt-4">
-        An independent mock-test platform for Vietnamese students. Not affiliated with any examination board.
-      </p>
-    </div>
-    <nav aria-label="Platform">
-      <h3 class="text-sm font-extrabold tracking-tight mb-3.5">Platform</h3>
-      <ul class="grid gap-2.5 text-[14px] font-medium text-muted">
-        <li><a class="hover:text-ink transition" href="#tai-lieu">Study pack</a></li>
-        <li><a class="hover:text-ink transition" href="#luyen-thi">Practise</a></li>
-        <li><a class="hover:text-ink transition" href="#bang-gia">Pricing</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/dang-nhap/">Sign in</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/dang-ky/">Start free</a></li>
-      </ul>
+<footer class="border-t border-line bg-card mt-6">
+  <div class="max-w-[1040px] mx-auto px-5 py-7 grid sm:flex sm:items-center sm:justify-between gap-3 text-[13px] text-muted">
+    <p>Kết quả thi thử chỉ dùng để tham khảo trong trung tâm.</p>
+    <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Thông tin">
+      <a href="/prep/dieu-khoan/" class="hover:text-ink underline-offset-2 hover:underline">Điều khoản sử dụng</a>
+      <a href="/prep/rieng-tu/" class="hover:text-ink underline-offset-2 hover:underline">Quyền riêng tư</a>
+      <a href="mailto:Learning@cdimex.com.vn" class="hover:text-ink underline-offset-2 hover:underline">Hỗ trợ: Learning@cdimex.com.vn</a>
     </nav>
-    <nav aria-label="Support">
-      <h3 class="text-sm font-extrabold tracking-tight mb-3.5">Support</h3>
-      <ul class="grid gap-2.5 text-[14px] font-medium text-muted">
-        <li><a class="hover:text-ink transition" href="mailto:Learning@cdimex.com.vn">Learning@cdimex.com.vn</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/landing/#bang-gia">How codes work</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/dieu-khoan/">Terms</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/hoan-tien/">Refunds</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/rieng-tu/">Privacy</a></li>
-        <li><a class="hover:text-ink transition" href="/prep/bao-mat/">Security</a></li>
-      </ul>
-    </nav>
-  </div>
-  <div class="border-t border-line">
-    <p class="max-w-shell mx-auto px-4 sm:px-6 py-5 text-[13px] text-muted">© 2026 VPET Prep. For practice only, not an official examination.</p>
   </div>
 </footer>
 
 <script src="/prep/_mock.js"></script>
 <script>
-  /* Brand slot: the displayed name follows the selected tenant (white-label) */
   (function () {
-    const t = PREP.tenants.find(x => x.id === PrepTheme.tenant()) || PREP.tenants[0];
-    PREP.qsa('[data-brand-name]').forEach(el => { el.textContent = t.name; });
-    document.title = t.name + ' · Mock tests for the VPET exam';
+    const form = PREP.qs('#code-form');
+    const input = PREP.qs('#code');
+    const err = PREP.qs('#code-err');
+    const btn = PREP.qs('#code-go');
+
+    const showErr = msg => {
+      err.textContent = msg;
+      err.classList.add('show');
+      input.classList.add('input-invalid');
+      input.focus();
+    };
+    const clearErr = () => { err.classList.remove('show'); input.classList.remove('input-invalid'); };
+
+    /* Same XXXX-XXXX-XXXX shape the server mints (server/db.js makeCode) */
+    const tidy = v => (v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).match(/.{1,4}/g) || []).join('-');
+    input.addEventListener('input', () => { input.value = tidy(input.value); clearErr(); });
+    const pre = new URLSearchParams(location.search).get('code');
+    if (pre) input.value = tidy(pre);
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      clearErr();
+      const code = input.value.trim();
+      if (code.replace(/-/g, '').length !== 12) return showErr('Mã dự thi có 12 ký tự. Bạn kiểm tra lại giúp.');
+      btn.disabled = true;
+      btn.textContent = 'Đang mở bài…';
+      const r = await PrepApi.post('/api/code/enter', { code });
+      if (r.ok && r.data && r.data.redirect) { location.href = r.data.redirect; return; }
+      btn.disabled = false;
+      btn.textContent = 'Làm Bài';
+      if (r.status === 0) return showErr('Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.');
+      showErr((r.data && r.data.error) || 'Không mở được bài với mã này. Bạn thử lại sau ít phút.');
+    });
   })();
 
-  /* Public page: boot() needs no session. It is still called with the exam
-     section gone, because it is what reads /api/me — the header has to know
-     whether to offer "Sign in" or "Keep studying", and that is the whole job
-     it has left here. The catalogue it also loads is now unused on this page
-     and is left to the library, which is where somebody choosing a paper goes. */
-  PREP.boot().then(() => {
-    /* The nav follows the sign-in state (real session from /api/me) */
-    if (PrepState.user()) {
-      PREP.qsa('[data-when-guest]').forEach(el => el.setAttribute('hidden', ''));
-      PREP.qsa('[data-when-user]').forEach(el => el.removeAttribute('hidden'));
-    }
-  });
-
-  /* Illustrative meters in the hero and bento tiles */
-  PREP.qsa('.meter > i[data-w]').forEach(el => {
-    requestAnimationFrame(() => el.style.setProperty('--w', el.getAttribute('data-w') + '%'));
-  });
-
-  /* ---- A colour of its own for each card ----
-     Each card declares its colour in data-tint; it is bound to a CSS variable here so the
-     markup carries no style attribute, while each tile still washes a different shade
-     on hover. */
-  PREP.qsa('[data-tint]').forEach(el => {
-    el.style.setProperty('--plan-tint', el.getAttribute('data-tint'));
-    const edge = el.getAttribute('data-edge');
-    if (edge) el.style.setProperty('--plan-edge', edge);
-  });
-
-  /* ---- A price table you can actually choose from ----
-     Three identical "sign up" buttons side by side make the reader choose twice:
-     once for the plan, once for the button. Now picking a card is enough, and one
-     button below follows that choice. */
-  {
-    const allPlans = PREP.qsa('.plan');
-    const cta = PREP.qs('#plan-cta');
-    const ctaName = PREP.qs('#plan-cta-name');
-    const ctaNote = PREP.qs('#plan-cta-note');
-
-    /* A hidden card (plan withdrawn from the price list) drops out of the selection. */
-    const shown = () => allPlans.filter(p => !p.hasAttribute('hidden'));
-
-    /* The note under the button is rebuilt from the number showing on the card, so it
-       can never disagree with it, whether the price came from the server or the fallback. */
-    function noteOf(btn) {
-      const price = PREP.qs('[data-plan-price]', btn);
-      const months = PREP.qs('[data-plan-months]', btn);
-      if (!price || !months) return '';
-      const m = months.textContent.trim();
-      /* Built from pieces, so no single dictionary entry can match it - the
-         sentence is assembled in whichever language the page is showing. */
-      const vi = window.PREP_I18N && window.PREP_I18N.lang === 'vi';
-      if (vi) return price.textContent.trim() + ' cho ' + m + ' tháng luyện tập';
-      return price.textContent.trim() + ' for ' + m + (m === '1' ? ' month' : ' months') + ' of practice';
-    }
-
-    function choose(btn) {
-      allPlans.forEach(p => p.setAttribute('aria-pressed', String(p === btn)));
-      cta.href = '/prep/dang-ky/?plan=' + encodeURIComponent(btn.getAttribute('data-plan'));
-      ctaName.textContent = btn.querySelector('h3').textContent.trim();
-      ctaNote.textContent = noteOf(btn);
-    }
-
-    allPlans.forEach(btn => btn.addEventListener('click', () => choose(btn)));
-
-    /* Left and right arrows move between plans: the price table is one group of
-       choices, so the keyboard should treat it as one, not tab through and guess. */
-    allPlans.forEach(btn => btn.addEventListener('keydown', ev => {
-      const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
-      if (!step) return;
-      ev.preventDefault();
-      const list = shown();
-      const i = list.indexOf(btn);
-      if (i < 0) return;
-      const next = list[(i + step + list.length) % list.length];
-      next.focus();
-      choose(next);
-    }));
-
-    /* ---- Prices come from the price list the server publishes ----
-       A price is data, not writing on a wall. Every other screen reads it from
-       server/data/plans.js; if the shop window is typed by hand, the next price
-       change leaves one page lying. The typed numbers stay as the fallback: if the
-       API is silent, an old price beats an empty space where someone needs to read one. */
-    PREP.boot().then(() => {
-      const list = PrepState.plans();
-      if (!list.length) return;
-      allPlans.forEach(card => {
-        const p = list.find(x => x.id === card.getAttribute('data-plan'));
-        if (!p) {
-          /* A plan that is no longer sold loses its card entirely: leaving a clickable card
-             that leads to a plan which does not exist is worse than a missing column. */
-          card.setAttribute('hidden', '');
-          return;
-        }
-        const price = PREP.qs('[data-plan-price]', card);
-        const months = PREP.qs('[data-plan-months]', card);
-        const unit = PREP.qs('[data-plan-unit]', card);
-        const listEl = PREP.qs('[data-plan-list]', card);
-        if (price) price.textContent = PREP.vnd(p.price);
-        if (months) months.textContent = String(p.months);
-        if (unit) unit.textContent = p.months === 1 ? 'month' : 'months';
-        /* The list price is the pre-discount figure, struck through. It shows only
-           when the server sends one that is genuinely higher than what is charged. */
-        if (listEl) {
-          if (p.listPrice && p.listPrice > p.price) { listEl.textContent = PREP.vnd(p.listPrice); listEl.parentElement.removeAttribute('hidden'); }
-          else if (listEl.parentElement) listEl.parentElement.setAttribute('hidden', '');
-        }
-      });
-      /* If the selected card has just been removed, fall back to the first one still
-         showing: the call to action must not point at nothing. */
-      const list2 = shown();
-      if (!list2.length) return;
-      const current = list2.find(p => p.getAttribute('aria-pressed') === 'true');
-      choose(current || list2[0]);
+  /* Result lookup by TIN alone (client decision) */
+  (function () {
+    const form = PREP.qs('#tra-cuu'), tin = PREP.qs('#lk-tin'), err = PREP.qs('#lk-err'), btn = PREP.qs('#lk-go');
+    const showErr = msg => { err.textContent = msg; err.classList.add('show'); tin.classList.add('input-invalid'); tin.focus(); };
+    tin.addEventListener('input', () => {
+      tin.value = tin.value.replace(/\D/g, '').slice(0, 12);
+      err.classList.remove('show'); tin.classList.remove('input-invalid');
     });
-  }
-
-  /* Subtle reveal on scroll (switched off by prefers-reduced-motion in the CSS) */
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { e.target.classList.add('rise'); io.unobserve(e.target); }
-  }), { threshold: 0.18 });
-  PREP.qsa('[data-reveal]').forEach(el => io.observe(el));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const t = tin.value.trim();
+      if (!/^\d{12}$/.test(t)) return showErr('Mã kết quả có đúng 12 chữ số.');
+      btn.disabled = true;
+      const r = await PrepApi.post('/api/report/lookup', { tin: t });
+      btn.disabled = false;
+      if (r.ok) { location.href = '/prep/ket-qua/?tin=' + encodeURIComponent(t); return; }
+      if (r.status === 0) return showErr('Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.');
+      showErr((r.data && r.data.error) || 'Không tìm thấy kết quả với mã này.');
+    });
+  })();
 </script>
 </body>
 </html>

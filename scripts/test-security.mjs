@@ -34,7 +34,7 @@ let tmp = '';
 try {
   head('Headers on every response');
 
-  const html = await fetch(BASE + '/prep/landing/');
+  const html = await fetch(BASE + '/');
   const api = await fetch(BASE + '/api/catalog');
   const asset = await fetch(BASE + '/prep/learn/_tts.js');
 
@@ -90,7 +90,7 @@ try {
   /* A cookie this server never set, holding a stray percent sign. The jar is
      shared with whatever else lives on the domain, and decodeURIComponent
      throws on it — which used to take every page down for that browser. */
-  const badJar = await fetch(BASE + '/prep/landing/', { headers: { Cookie: 'other_app=%E0%A4%A; prep_lang=vi' } });
+  const badJar = await fetch(BASE + '/', { headers: { Cookie: 'other_app=%E0%A4%A; prep_lang=vi' } });
   ok(badJar.status === 200, 'A malformed cookie from another application is skipped, not a 500', String(badJar.status));
   const badApi = await fetch(BASE + '/api/catalog', { headers: { Cookie: 'x=%zz' } });
   ok(badApi.status === 200, 'And the API answers the same request', String(badApi.status));
@@ -179,7 +179,7 @@ try {
   const probeCookie = 'prep_user=' + 'q'.repeat(20);
   const probeKey = security.readKey(readReq('GET', probeCookie));
   await sq.run('DELETE FROM throttle_hits WHERE bucket=?', probeKey);
-  for (const p of ['/prep/landing/', '/tailwind-built.css', '/prep/hoc/', '/fonts/x.woff2', '/']) {
+  for (const p of ['/', '/tailwind-built.css', '/prep/hoc/', '/fonts/x.woff2', '/']) {
     await security.readLimit(readReq('GET', probeCookie, p), fakeRes(), () => {});
   }
   const spentOnPages = await sq.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=?', probeKey);

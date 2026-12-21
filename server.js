@@ -25,14 +25,12 @@ const examApi = require('./server/exam-api');
 const googleAuth = require('./server/google-auth');
 const paymentApi = require('./server/payment-api');
 const A = require('./server/auth');
-const placement = require('./server/placement');
 const security = require('./server/security');
 const lifecycle = require('./server/lifecycle');
 const clustering = require('./server/cluster');
 const analytics = require('./server/analytics');
 const db = require('./server/db');
 const { q, attachBankAudio } = db;
-const { entitlementOf } = require('./server/entitlements');
 const { asyncRoutes } = require('./server/async-route');
 const secrets = require('./server/secrets');
 
@@ -220,6 +218,7 @@ function serveHtmlWithNonce(relFile) {
 app.use(googleAuth.router);      // đăng nhập Google: /auth/google, /auth/google/callback
 app.use(paymentApi);             // thanh toán: /api/checkout, /payments/:provider/…
 app.use('/api', userApi);        // tài khoản học viên: /api/auth/…, /api/me
+app.use('/api', require('./server/code-api')); // mã thi: /api/code/enter, /api/report/:tin, phát mã
 app.use('/api', examApi);        // engine làm bài: /api/attempts/…
 app.use('/api', api);            // danh mục công khai + /api/admin/…
 
@@ -249,161 +248,43 @@ app.get('/admin/code/', adminPage('admin/codes.html'));
 app.get('/admin/quan-tri/', adminPage('admin/settings.html'));
 
 /* ---------------- Trang công khai ----------------
-   Đã đăng nhập rồi thì vào thẳng khu học viên, không bắt đăng nhập lại. */
-function guestPage(file) {
-  const serve = serveHtmlWithNonce(file);
-  return async (req, res) => {
-    if (await A.currentUser(req)) {
-      if (!req.path.endsWith('/')) return res.redirect(301, req.path + '/');
-      const next = new URLSearchParams(req.originalUrl.split('?')[1] || '').get('next');
-      return res.redirect(302, next && next.startsWith('/prep/') ? next : '/prep/');
-    }
-    serve(req, res);
-  };
-}
-
-app.get('/', (req, res) => res.redirect('/prep/landing/'));
-app.get('/prep/landing/', serveHtmlWithNonce('prep/landing/index.html'));
-/* Bộ tài liệu VPET, đọc trực tiếp trên web. Công khai có chủ đích: trang đích
-   hứa "tải miễn phí, không cần tài khoản", nên bắt đăng nhập ở đây là nuốt lời. */
-app.get('/prep/tai-lieu/', serveHtmlWithNonce('prep/tai-lieu/index.html'));
-/* Chính sách quyền riêng tư. Công khai, và phải công khai: nó nói bài viết cùng
-   bản ghi âm được gửi ra ngoài để chấm, mà người cần biết điều đó nhất là người
-   đang cân nhắc có đăng ký hay không — tức là người chưa có tài khoản. */
+   Sản phẩm giờ là một trang duy nhất: thí sinh nhập mã thi và vào thẳng bài.
+   Không còn đăng ký, đăng nhập học viên, bảng giá hay khu tự học. */
+app.get('/', serveHtmlWithNonce('prep/landing/index.html'));
+app.get('/prep/landing/', (req, res) => res.redirect(301, '/'));
+/* Pháp lý: công khai, vì người cần đọc chúng là người chưa có tài khoản. */
 app.get('/prep/rieng-tu/', serveHtmlWithNonce('prep/rieng-tu/index.html'));
-/* Điều khoản và chính sách hoàn tiền, cùng lý do công khai như trang trên: người
-   cần đọc chúng nhất là người đang cân nhắc trả tiền, và người đó chưa đăng nhập.
-   Bắt đăng nhập ở đây là giấu điều khoản bán hàng khỏi chính người sắp mua. */
 app.get('/prep/dieu-khoan/', serveHtmlWithNonce('prep/dieu-khoan/index.html'));
-app.get('/prep/hoan-tien/', serveHtmlWithNonce('prep/hoan-tien/index.html'));
-/* Bảo vệ dữ liệu bằng cách nào — phần bù cho trang quyền riêng tư, vốn chỉ nói
-   giữ gì và gửi đi đâu. Công khai vì nó là thứ một trung tâm đọc trước khi giao
-   danh sách học viên cho nền tảng. */
 app.get('/prep/bao-mat/', serveHtmlWithNonce('prep/bao-mat/index.html'));
-/* Shown by the service worker when a navigation cannot reach the network.
-   Public: the point of it is to work with no session and no radio. */
+/* Shown by the service worker when a navigation cannot reach the network. */
 app.get('/prep/offline/', serveHtmlWithNonce('prep/offline.html'));
-app.get('/prep/dang-ky/', guestPage('prep/auth/dang-ky.html'));
-app.get('/prep/dang-nhap/', guestPage('prep/auth/dang-nhap.html'));
-app.get('/prep/quen-mat-khau/', guestPage('prep/auth/quen-mat-khau.html'));
-// Hai màn dưới mở cho cả khách lẫn người đã đăng nhập: liên kết trong email có
-// thể được mở ở trình duyệt bất kỳ.
-app.get('/prep/xac-thuc-email/', serveHtmlWithNonce('prep/auth/xac-thuc-email.html'));
-app.get('/prep/dat-lai-mat-khau/', serveHtmlWithNonce('prep/auth/dat-lai-mat-khau.html'));
+/* Báo cáo kết quả theo TIN. Trang công khai; quyền xem do /api/report/:tin
+   quyết định (đúng thí sinh của mã, hoặc quản trị viên). */
+app.get('/prep/ket-qua/', serveHtmlWithNonce('prep/ket-qua/index.html'));
 
-/* ------------- Trang cần đăng nhập -------------
-   Guard ở server: chưa có phiên thì đá về màn đăng nhập ngay từ HTTP, không
-   để lộ khung trang rồi mới kiểm ở client. */
-/**
- * Pages a learner may reach before they have been placed.
- *
- * The placement test is compulsory, and "compulsory" enforced in browser
- * JavaScript is a suggestion — anybody who types a URL walks past it. So the
- * guard is here, on the server, in the one function every learner page goes
- * through.
- *
- * These three are the exceptions, and each is a way OUT rather than a way in.
- * A gate with no exits is a trap: somebody who cannot finish the test — a
- * broken microphone, a bank with no items at their level, simply changing their
- * mind — must still be able to reach their account, sign out, or read what the
- * platform is. Trapping them would turn a first bad five minutes into a support
- * ticket and a refund.
- */
-const OPEN_BEFORE_PLACEMENT = [
-  /* The gate cannot gate itself, or it redirects for ever. */
-  '/prep/xep-lop/',
-  /* Somewhere to go: change a detail, sign out, ask for help. */
-  '/prep/tai-khoan/',
-  '/prep/offline/',
-  /* And buying. This one is a product decision rather than a technicality: the
-     gate exists to make teaching effective, not to stand between somebody and
-     paying. A new learner who has just registered and wants a plan must be able
-     to buy one; making them sit a test first is a self-inflicted wound at
-     exactly the moment they were most willing. */
-  '/prep/mua-code/', '/prep/nhap-code/', '/prep/code-cua-toi/'
-];
-
+/* Màn làm bài: cần phiên học viên — phiên do /api/code/enter tạo khi nhập mã.
+   Chưa có phiên thì về trang chủ để nhập mã. */
 function studentPage(file) {
   const serve = serveHtmlWithNonce(file);
   return async (req, res) => {
-    const user = await A.currentUser(req);
-    if (!user) {
+    if (!await A.currentUser(req)) {
       if (!req.path.endsWith('/')) return res.redirect(301, req.path + '/');
-      return res.redirect(302, '/prep/dang-nhap/?next=' + encodeURIComponent(req.originalUrl));
-    }
-    /* One indexed read on a table with one row per learner. It runs on every
-       learner page view, so if it ever stops being cheap it belongs in the
-       session rather than here. */
-    if (!OPEN_BEFORE_PLACEMENT.includes(req.path) && await placement.needed(user.id)) {
-      if (!req.path.endsWith('/')) return res.redirect(301, req.path + '/');
-      /* Carrying `next` so the test hands them back to whatever they were
-         actually trying to open, rather than dumping everyone on the dashboard. */
-      return res.redirect(302, '/prep/xep-lop/?next=' + encodeURIComponent(req.originalUrl));
+      return res.redirect(302, '/');
     }
     serve(req, res);
   };
 }
-
-app.get('/prep/', studentPage('prep/index.html'));
-/* The library page is gone: it was a filtered catalogue for six exam
-   families and the platform ships one paper, so the papers are listed on
-   the home page instead. Redirected rather than removed, because a dead
-   bookmark is not the learner's fault. */
-app.get('/prep/thu-vien/', (req, res) => res.redirect(301, '/prep/'));
-app.get('/prep/mua-code/', studentPage('prep/codes/mua-code.html'));
-app.get('/prep/nhap-code/', studentPage('prep/codes/nhap-code.html'));
-app.get('/prep/code-cua-toi/', studentPage('prep/codes/code-cua-toi.html'));
-app.get('/prep/bai-thi/:id/', studentPage('prep/test/index.html'));
-/* Màn làm bài. Guard đăng nhập ở đây; quyền (còn gói, còn lượt) do
-   /api/attempts quyết định, và trang hiện đúng lý do máy chủ trả về. */
 app.get('/prep/lam-bai/', studentPage('prep/exam/index.html'));
-/* Kết quả một lượt thi. Mã lượt nằm trên đường dẫn; quyền xem do
-   /api/attempts/:id/result quyết định — lượt của người khác trả 404. */
 app.get('/prep/ket-qua/:id/', studentPage('prep/exam/ket-qua.html'));
-app.get('/prep/tai-khoan/', studentPage('prep/account/index.html'));
-/* The placement screen itself. studentPage still requires a session — it is
-   only the placement CHECK that this path is exempt from, or the gate would
-   redirect the gate. */
-app.get('/prep/xep-lop/', studentPage('prep/placement/index.html'));
-app.get('/prep/luyen/', studentPage('prep/practise/index.html'));
-app.get('/prep/on-tap/', studentPage('prep/revision/index.html'));
 
-/* ------------- Khu tự học: cần gói có quyền -------------
-   Từ vựng, ngữ pháp và phát âm chỉ mở từ gói Plus trở lên. Chặn ngay ở HTTP
-   chứ không chỉ làm mờ ở giao diện: làm mờ là chuyện trình bày, ai xem mã
-   nguồn trang cũng gỡ được. Ai chưa có quyền thì đá về trang bảng giá, kèm
-   lý do để màn đó nói đúng chuyện vừa xảy ra. */
-function studyPage(file) {
-  const serve = serveHtmlWithNonce(file);
-  return async (req, res) => {
-    const user = await A.currentUser(req);
-    if (!user) {
-      if (!req.path.endsWith('/')) return res.redirect(301, req.path + '/');
-      return res.redirect(302, '/prep/dang-nhap/?next=' + encodeURIComponent(req.originalUrl));
-    }
-    const ent = await entitlementOf(user.id);
-    if (!ent || !ent.features.selfStudy) {
-      if (!req.path.endsWith('/')) return res.redirect(301, req.path + '/');
-      return res.redirect(302, '/prep/mua-code/?locked=self-study&from=' + encodeURIComponent(req.path));
-    }
-    serve(req, res);
-  };
-}
-
-/* Khu tự học */
-app.get('/prep/hoc/on-tap/', studyPage('prep/learn/on-tap.html'));
-app.get('/prep/hoc/dong-tu-bat-quy-tac/', studyPage('prep/learn/dong-tu-bat-quy-tac.html'));
-app.get('/prep/hoc/tu-noi/', studyPage('prep/learn/tu-noi.html'));
-app.get('/prep/hoc/thi/', studyPage('prep/learn/thi.html'));
-app.get('/prep/hoc/danh-tu/', studyPage('prep/learn/danh-tu.html'));
-app.get('/prep/hoc/tinh-tu/', studyPage('prep/learn/tinh-tu.html'));
-app.get('/prep/hoc/khuyet-thieu/', studyPage('prep/learn/khuyet-thieu.html'));
-app.get('/prep/hoc/dieu-kien/', studyPage('prep/learn/dieu-kien.html'));
-app.get('/prep/hoc/bi-dong/', studyPage('prep/learn/bi-dong.html'));
-app.get('/prep/hoc/menh-de/', studyPage('prep/learn/menh-de.html'));
-app.get('/prep/hoc/nhan-manh/', studyPage('prep/learn/nhan-manh.html'));
-app.get('/prep/hoc/sac-thai/', studyPage('prep/learn/sac-thai.html'));
-app.get('/prep/hoc/gioi-tu/', studyPage('prep/learn/gioi-tu.html'));
+/* Những trang không còn trong sản phẩm: về trang chủ, không 404 —
+   một dấu trang cũ không phải lỗi của người dùng. */
+const GONE = ['/prep/', '/prep/thu-vien/', '/prep/tai-lieu/', '/prep/hoan-tien/',
+  '/prep/dang-ky/', '/prep/dang-nhap/', '/prep/quen-mat-khau/', '/prep/xac-thuc-email/',
+  '/prep/dat-lai-mat-khau/', '/prep/tai-khoan/', '/prep/mua-code/', '/prep/nhap-code/',
+  '/prep/code-cua-toi/', '/prep/bai-thi/:id/', '/prep/xep-lop/', '/prep/luyen/', '/prep/on-tap/',
+  '/prep/hoc/', '/prep/hoc/:page/', '/prep/bang-gia/'];
+for (const p of GONE) app.get(p, (req, res) => res.redirect(302, '/'));
 
 /* ---------------- PWA ----------------
    The worker is served from the root so its scope covers the whole site, and
@@ -435,7 +316,7 @@ app.use((req, res) => {
      error handler below — so an unknown /api path must not be the one reply a
      client is handed as text/plain and a Vietnamese sentence to JSON.parse. */
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
-  res.status(404).type('text').send('404 - không tìm thấy. Về trang chủ: /prep/landing/');
+  res.status(404).type('text').send('404 - không tìm thấy. Về trang chủ: /');
 });
 
 /* The end of the chain, and the reason server/async-route.js has somewhere to
@@ -567,7 +448,7 @@ function startBackgroundJobs() {
      — including four passes over the admin table to print the same warning. */
   async function announce() {
     console.log(`VPET Prep chạy tại http://localhost:${PORT}`);
-    console.log(`  · Học viên:  http://localhost:${PORT}/prep/landing/`);
+    console.log(`  · Thí sinh:  http://localhost:${PORT}/`);
     console.log(`  · Quản trị:  http://localhost:${PORT}/admin/`);
     try { await A.reportAdminAccounts(); } catch (e) { console.error(e && e.message); }
   }

@@ -8,6 +8,7 @@
  * clock, the replay count, the sitting quota, and answers never going out.
  */
 import { launchChromium } from './_browser.mjs';
+import { signInStudent, issueCode } from './_code.mjs';
 import { DEMO_PASSWORD, ADMIN_PASSWORD } from './_demo.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
@@ -41,7 +42,7 @@ function client() {
          call site remember — forget one and you get a baffling 403. It is also
          exactly what a browser does: load a page before you can submit a form.
          The landing page is used because it carries no redirect guard. */
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/');
       const headers = Object.assign({ Accept: 'application/json' }, extra || {});
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (method !== 'GET') {
@@ -496,11 +497,10 @@ try {
     const uiErrors = [];
     ctx.on('weberror', e => uiErrors.push(String(e.error())));
     const page = await ctx.newPage();
-    await page.goto(BASE + '/prep/dang-nhap/', { waitUntil: 'networkidle' });
-    await page.fill('#email', 'student');
-    await page.fill('#password', DEMO_PASSWORD);
-    await page.click('#submit');
-    await page.waitForTimeout(1200);
+    /* The fixture paper is not one an exam code opens, so the demo learner signs
+       in through the API (the sign-in page is gone) and opens it by plan. The
+       code path a real candidate takes is checked further down. */
+    await signInStudent(ctx, BASE, 'student', DEMO_PASSWORD);
 
     await page.goto(BASE + '/prep/lam-bai/?test=' + encodeURIComponent(testId), { waitUntil: 'networkidle' });
     await page.waitForTimeout(900);
@@ -557,12 +557,13 @@ try {
     ok(await page.locator('#report').isVisible(), 'The result screen opens');
     ok(await page.locator('#r-skills article').count() > 0, 'Per-skill scores are shown');
     ok(await page.locator('#r-parts article').count() > 0, 'The per-part breakdown is shown');
-    /* With fewer than four skills marked the overall must be a dash, not a
-       half-computed number that reads as a final result. */
-    ok((await page.locator('#r-overall').textContent()).trim() === '–',
-      'Unfinished marking leaves the overall blank rather than inventing a number',
+    /* The speaking item was left untouched, so there is nothing for a marker to
+       wait on: a wholly blank skill is scored zero at hand-in (server/marking.js)
+       and the overall is a real number, with no "still to be marked" notice. */
+    ok(/^\d/.test((await page.locator('#r-overall').textContent()).trim()),
+      'A wholly blank skill is scored at once, so the overall is a number',
       (await page.locator('#r-overall').textContent()).trim());
-    ok(await page.locator('#r-pending').isVisible(), 'It says Writing and Speaking are still to be marked');
+    ok(!(await page.locator('#r-pending').isVisible()), 'and nothing claims to be awaiting marking');
     ok(!(await page.locator('#r-upgrade').isVisible()), 'A Plus plan sees no upgrade panel');
     const body = await page.locator('#r-parts').innerText();
     ok(/Correct|Wrong|Left blank/.test(body), 'Every item is marked correct / wrong / blank');
@@ -588,11 +589,7 @@ try {
        becomes visible to a user, so it has to be checked on the screen itself. */
     const ctx2 = await browser.newContext();
     const page2 = await ctx2.newPage();
-    await page2.goto(BASE + '/prep/dang-nhap/', { waitUntil: 'networkidle' });
-    await page2.fill('#email', cappedEmail);
-    await page2.fill('#password', 'Matkhau12345');
-    await page2.click('#submit');
-    await page2.waitForTimeout(1200);
+    await signInStudent(ctx2, BASE, cappedEmail, 'Matkhau12345');
     const cappedDone = (await (await page2.request.get(BASE + '/api/attempts')).json())
       .items.find(a => a.status === 'submitted');
     await page2.goto(BASE + '/prep/ket-qua/' + cappedDone.id + '/', { waitUntil: 'networkidle' });
@@ -601,6 +598,41 @@ try {
     ok(await page2.locator('#r-upgrade').isVisible(), 'A Starter plan sees the panel explaining why the report is short');
     ok(!(await page2.locator('#r-parts-box').isVisible()), 'A Starter plan gets no per-item breakdown');
     await ctx2.close();
+
+    /* ---- The way in for a real candidate: a code typed on the home page ---- */
+    head('Entering an exam code');
+    const issued = await issueCode(BASE, { level: 1, name: 'Engine test candidate' });
+    const ctx3 = await browser.newContext();
+    const errs3 = [];
+    ctx3.on('weberror', e => errs3.push(String(e.error())));
+    const page3 = await ctx3.newPage();
+    await page3.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await page3.fill('#code', 'ZZZZ-ZZZZ-ZZZZ');
+    await page3.click('#code-go');
+    await page3.waitForTimeout(800);
+    ok(/không đúng/i.test(await page3.locator('#code-err').innerText()), 'A wrong code is refused on the page, in words',
+      await page3.locator('#code-err').innerText());
+    await page3.fill('#code', issued.code.toLowerCase());
+    await page3.click('#code-go');
+    await page3.waitForURL(u => u.pathname === '/prep/lam-bai/', { timeout: 10000 }).catch(() => {});
+    await page3.waitForTimeout(900);
+    ok(new URL(page3.url()).pathname === '/prep/lam-bai/', 'A good code goes straight into the exam', page3.url());
+    ok(await page3.locator('#runner').isVisible(), 'and the runner opens the Level 1 paper');
+    await page3.click('#ex-submit');
+    await page3.waitForTimeout(400);
+    await page3.click('#sm-go');
+    await page3.waitForURL(u => u.pathname === '/prep/ket-qua/', { timeout: 10000 }).catch(() => {});
+    ok(page3.url().includes('/prep/ket-qua/?tin=' + issued.tin), 'Handing in lands on the report for its TIN', page3.url());
+    await page3.waitForTimeout(800);
+    ok(await page3.locator('#report').innerText().then(t => t.includes(issued.tin)), 'and the report shows the TIN');
+    /* Single use: entering the same code again shows the result, never a new sitting. */
+    await page3.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await page3.fill('#code', issued.code);
+    await page3.click('#code-go');
+    await page3.waitForURL(u => u.pathname === '/prep/ket-qua/', { timeout: 10000 }).catch(() => {});
+    ok(page3.url().includes('tin=' + issued.tin), 'The same code again opens the report, not a second sitting', page3.url());
+    ok(errs3.length === 0, 'No JavaScript errors on the way in', errs3.join(' | '));
+    await ctx3.close();
   } finally {
     await browser.close();
   }

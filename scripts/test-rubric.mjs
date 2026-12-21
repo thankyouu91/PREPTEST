@@ -92,7 +92,7 @@ function client() {
     jar,
     async req(method, path, body) {
       if (method !== 'GET' && !jar.has('prep_csrf') && !jar.has('admin_csrf')) {
-        await this.req('GET', '/prep/landing/');
+        await this.req('GET', '/');
       }
       const headers = { Accept: 'application/json' };
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');

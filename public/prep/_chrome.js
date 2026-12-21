@@ -58,6 +58,19 @@ const PrepChrome = {
     const app = PREP.qs('#app');
     const main = PREP.qs('#main');
     if (!app || !main) return;
+    /* Code-only sitting (no learner account to navigate): brand and title, nothing else */
+    if (opts.bare) {
+      main.insertAdjacentHTML('afterbegin',
+        '<header class="sticky top-0 z-30 border-b border-line bg-card">' +
+          '<div class="flex items-center gap-3 h-16 px-4 sm:px-6 lg:px-10">' +
+            '<b data-brand-name class="font-extrabold tracking-tight text-[16px] shrink-0">' + PREP.esc(this.tenantName()) + '</b>' +
+            '<span class="text-line">|</span>' +
+            '<h1 class="text-[15px] font-semibold text-muted truncate">' + PREP.esc(opts.title || '') + '</h1>' +
+          '</div>' +
+        '</header>');
+      main.classList.add('min-h-[100dvh]', 'pb-12');
+      return;
+    }
     const active = app.getAttribute('data-active') || 'home';
     const user = PrepState.user() || { name: 'Student', email: '' };
     const initials = user.name.trim().split(/\s+/).map(w => w[0]).slice(-2).join('').toUpperCase() || 'HV';

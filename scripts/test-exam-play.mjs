@@ -19,6 +19,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { launchChromium } from './_browser.mjs';
+import { signInStudent } from './_code.mjs';
 import { DEMO_USER, DEMO_PASSWORD, ADMIN_PASSWORD } from './_demo.mjs';
 
 const BASE = process.env.BASE_URL || process.env.BASE || 'http://127.0.0.1:3000';
@@ -44,7 +45,7 @@ function client() {
   };
   return {
     async req(method, path, body, extra) {
-      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/prep/landing/');
+      if (method !== 'GET' && !jar.has('prep_csrf')) await this.req('GET', '/');
       const headers = Object.assign({ Accept: 'application/json' }, extra || {});
       if (jar.size) headers.Cookie = [...jar].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('; ');
       if (method !== 'GET' && jar.get('prep_csrf')) headers['X-CSRF-Token'] = jar.get('prep_csrf');
@@ -125,11 +126,10 @@ try {
     };
   });
 
-  await page.goto(BASE + '/prep/dang-nhap/', { waitUntil: 'networkidle' });
-  await page.fill('#email', DEMO_USER);
-  await page.fill('#password', DEMO_PASSWORD);
-  await page.click('button[type="submit"]');
-  await page.waitForURL(/\/prep\/(\?|$)/, { timeout: 15000 }).catch(() => {});
+  /* The fixture paper is not one an exam code opens, so the demo learner (who
+     holds a plan) signs in through the API and opens a sitting of it. */
+  await signInStudent(ctx, BASE, DEMO_USER, DEMO_PASSWORD);
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
 
   /* A sitting of this paper, opened through the same API the page uses, after
      handing in whatever sitting the suite before this one left open. */

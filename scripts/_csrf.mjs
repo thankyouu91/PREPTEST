@@ -15,7 +15,7 @@
 import { retry } from './_retry.mjs';
 
 /** The page used to obtain the cookie: public, and never redirects. */
-const WARM_PATH = '/prep/landing/';
+const WARM_PATH = '/';
 
 /**
  * The warm-up is the single most-called request in the suite — every audit job

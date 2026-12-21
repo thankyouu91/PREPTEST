@@ -193,6 +193,7 @@ async function attemptState(att) {
     status: att.status,
     startedAt: att.started_at,
     submittedAt: att.submitted_at,
+    tin: att.code_id ? await q.val('SELECT tin FROM codes WHERE id=?', att.code_id) : null,
     /* Promise.all rather than a bare map: the callback reads each part's
        items, so mapping it alone would put promises on the response. */
     parts: await Promise.all(parts.map(async p => {
@@ -256,6 +257,49 @@ async function attemptState(att) {
   };
 }
 
+/**
+ * The paper a sitting would open, or why it cannot be opened.
+ * `{ test, sections }` or `{ error: { status, body } }`.
+ */
+async function paperFor(testId) {
+  const test = await q.get("SELECT * FROM tests WHERE id=? AND status='published'", testId);
+  if (!test) return { error: { status: 404, body: { error: 'No such published test.' } } };
+  const fam = await q.get('SELECT status FROM families WHERE id=?', test.family_id);
+  if (fam && fam.status === 'coming_soon') return { error: { status: 400, body: { error: 'This exam is not open yet.' } } };
+  const sections = await q.all('SELECT * FROM sections WHERE test_id=? ORDER BY sort, id', test.id);
+  if (!sections.length) return { error: { status: 400, body: { error: 'This paper has no parts yet.' } } };
+  const itemCount = await q.val(
+    `SELECT COUNT(*) c FROM section_items si JOIN sections s ON s.id=si.section_id WHERE s.test_id=?`, test.id);
+  if (!itemCount) return { error: { status: 400, body: { error: 'This paper has no questions yet.' } } };
+  return { test, sections };
+}
+
+/**
+ * Open a sitting: the attempt row and one row per part, in one transaction.
+ * Shared by POST /attempts (a plan pays) and the exam-code entry (the code IS
+ * the entitlement). `inTx` runs inside the same transaction — the plan charge,
+ * or the code's single-use claim. Joins the caller's transaction if one is open.
+ * Returns `{ attemptId, test }` or `{ error: { status, body } }`.
+ */
+async function openAttempt(userId, testId, codeId, inTx) {
+  return tx(async () => {
+    const paper = await paperFor(testId);
+    if (paper.error) return paper;
+    const at = nowISO();
+    const r = await q.run(
+      `INSERT INTO attempts (user_id,test_id,code_id,status,started_at,updated_at)
+       VALUES (?,?,?,'in_progress',?,?)`,
+      userId, paper.test.id, codeId || null, at, at);
+    const attemptId = Number(r.lastInsertRowid);
+    for (const s of paper.sections) {
+      await q.run('INSERT INTO attempt_parts (attempt_id,section_id,part) VALUES (?,?,?)',
+        attemptId, s.id, s.part || null);
+    }
+    if (inTx) await inTx(attemptId);
+    return { attemptId, test: paper.test };
+  });
+}
+
 /* ------------------------------------------------------------------ *
  * Start / resume
  * ------------------------------------------------------------------ */
@@ -286,12 +330,10 @@ router.post('/attempts', A.requireUser, A.csrfGuard, async (req, res) => {
     return res.json({ resumed: true, attempt: await attemptState(running) });
   }
 
-  const test = await q.get("SELECT * FROM tests WHERE id=? AND status='published'", testId);
-  if (!test) return res.status(404).json({ error: 'No such published test.' });
-  const fam = await q.get('SELECT status FROM families WHERE id=?', test.family_id);
-  if (fam && fam.status === 'coming_soon') {
-    return bad(res, 'This exam is not open yet.');
-  }
+  /* Refuse an unopenable paper before charging anything. openAttempt() checks
+     again inside its transaction; this is only so the 404/400 comes first. */
+  const paper = await paperFor(testId);
+  if (paper.error) return res.status(paper.error.status).json(paper.error.body);
 
   const ent = await entitlementOf(req.user.id);
   if (!ent) {
@@ -303,12 +345,6 @@ router.post('/attempts', A.requireUser, A.csrfGuard, async (req, res) => {
       need: 'attempts'
     });
   }
-
-  const sections = await q.all('SELECT * FROM sections WHERE test_id=? ORDER BY sort, id', test.id);
-  if (!sections.length) return bad(res, 'This paper has no parts yet.');
-  const itemCount = await q.val(
-    `SELECT COUNT(*) c FROM section_items si JOIN sections s ON s.id=si.section_id WHERE s.test_id=?`, test.id);
-  if (!itemCount) return bad(res, 'This paper has no questions yet.');
 
   /* Charge the code that actually paid for this sitting: the cap belongs to the
   purchase, not to the account. Someone holding two capped codes is charged
@@ -328,27 +364,16 @@ router.post('/attempts', A.requireUser, A.csrfGuard, async (req, res) => {
   has nothing to decrement, but which purchase it belongs to still matters. */
   const chargeCode = (chargeable && chargeable.row) || (liveCodes[0] && liveCodes[0].row) || null;
 
-  const at = nowISO();
-  let attemptId = 0;
-  await tx(async () => {
-    const r = await q.run(
-      `INSERT INTO attempts (user_id,test_id,code_id,status,started_at,updated_at)
-       VALUES (?,?,?,'in_progress',?,?)`,
-      req.user.id, test.id, chargeCode ? chargeCode.id : null, at, at);
-    attemptId = Number(r.lastInsertRowid);
-    for (const s of sections) {
-      await q.run('INSERT INTO attempt_parts (attempt_id,section_id,part) VALUES (?,?,?)',
-        attemptId, s.id, s.part || null);
-    }
+  const opened = await openAttempt(req.user.id, testId, chargeCode ? chargeCode.id : null, async () => {
     /* Only decrement when the plan is capped. An uncapped plan still records how
        many sittings were used, for reporting, but has nothing to run out of. */
     if (ent.attemptsLimit !== null && chargeable) {
       await q.run('UPDATE codes SET attempts_used = attempts_used + 1 WHERE id=?', chargeable.row.id);
     }
   });
-
-  const att = await q.get('SELECT * FROM attempts WHERE id=?', attemptId);
-  analytics.track(req, 'exam_start', { test_id: test.id, family_id: test.family_id });
+  if (opened.error) return res.status(opened.error.status).json(opened.error.body);
+  const att = await q.get('SELECT * FROM attempts WHERE id=?', opened.attemptId);
+  analytics.track(req, 'exam_start', { test_id: opened.test.id, family_id: opened.test.family_id });
   res.status(201).json({ resumed: false, attempt: await attemptState(att) });
 });
 
@@ -591,8 +616,11 @@ router.post('/attempts/:id/items/:questionId/recording',
 router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res) => {
   const att = await ownAttempt(req);
   if (!att) return res.status(404).json({ error: 'No such sitting.' });
+  /* A sitting opened by an exam code has a TIN; the runner sends the candidate
+     to /prep/ket-qua/?tin=… with it. null for a plan-paid sitting. */
+  const tin = att.code_id ? await q.val('SELECT tin FROM codes WHERE id=?', att.code_id) : null;
   if (att.status === 'submitted') {
-    return res.json({ ok: true, alreadySubmitted: true, submittedAt: att.submitted_at });
+    return res.json({ ok: true, alreadySubmitted: true, submittedAt: att.submitted_at, tin });
   }
 
   const at = nowISO();
@@ -614,7 +642,7 @@ router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res)
       WHERE ap.attempt_id=?`, att.id);
 
   analytics.track(req, 'exam_submit', { test_id: att.test_id, answered, total });
-  res.json({ ok: true, submittedAt: at, answered, total });
+  res.json({ ok: true, submittedAt: at, answered, total, tin });
 
   /* Writing and speaking go to the rubric marker AFTER the receipt has gone. A
      dozen model calls is a minute the candidate would otherwise spend on a
@@ -661,3 +689,4 @@ router.get('/attempts', A.requireUser, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.openAttempt = openAttempt;
