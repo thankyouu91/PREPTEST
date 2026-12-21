@@ -79,6 +79,6 @@ export default {
     return env.APP.getByName("app").fetch(request);
   },
   scheduled(_event, env, ctx) {
-    ctx.waitUntil(env.APP.getByName("app").fetch("https://vpetprep.vn/healthz"));
+    ctx.waitUntil(env.APP.getByName("app").fetch("https://testprep.cdimexedu.site/healthz"));
   },
 };
