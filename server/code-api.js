@@ -271,6 +271,9 @@ router.post('/report/lookup', express.json({ limit: '4kb' }), A.csrfGuard, async
 
 const STATUS_VI = { none: 'Chưa dùng', in_progress: 'Đang làm', submitted: 'Đã nộp', marked: 'Có kết quả' };
 
+// The spreadsheet is read by Vietnamese staff; bands keeps the English label for i18n.
+const viCefr = (c) => (c == null ? '' : String(c).replace(/^below A1$/i, 'Dưới A1'));
+
 router.get('/admin/codes/results.csv', A.requireAdmin, roles.requireCap('codes.read'), async (req, res) => {
   const where = ["c.unlock_type='test'", 'c.tin IS NOT NULL'];
   const args = [];
@@ -292,8 +295,8 @@ router.get('/admin/codes/results.csv', A.requireAdmin, roles.requireCap('codes.r
     const st = !att ? 'none' : (sc.overall ? 'marked' : att.status);
     const sk = name => (sc ? sc.skills.find(x => x.skill === name) : null) || {};
     lines.push([c.code, c.tin, c.candidate_name, c.candidate_dob, 'Level ' + levelOfTest(c.unlock_ref), STATUS_VI[st] || st,
-      att && att.submitted_at ? att.submitted_at.slice(0, 10) : '', sc && sc.overall ? sc.overall.gse : '', sc && sc.overall ? sc.overall.cefr : '',
-      ...SKILL_ORDER.map(n => sk(n).gse), ...SKILL_ORDER.map(n => sk(n).cefr)].map(esc).join(','));
+      att && att.submitted_at ? att.submitted_at.slice(0, 10) : '', sc && sc.overall ? sc.overall.gse : '', sc && sc.overall ? viCefr(sc.overall.cefr) : '',
+      ...SKILL_ORDER.map(n => sk(n).gse), ...SKILL_ORDER.map(n => viCefr(sk(n).cefr))].map(esc).join(','));
   }
   await audit(req, 'code.results.export', 'codes', { rows: rows.length });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
