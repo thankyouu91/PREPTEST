@@ -87,7 +87,11 @@ app.get('/healthz', async (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   try {
     if (await q.val('SELECT 1 AS one') !== 1) throw new Error('the database answered, but not with 1');
-    res.json({ ok: true });
+    /* The Worker that starts this container asks as host "container", and needs to
+       know which country it landed in (cloudflare/src/index.js). Nobody outside
+       can send that host. */
+    res.json(req.headers.host === 'container'
+      ? { ok: true, country: process.env.CLOUDFLARE_COUNTRY_A2 } : { ok: true });
   } catch (e) {
     console.error('[healthz] database check failed: ' + (e && e.message));
     res.status(503).json({ ok: false });

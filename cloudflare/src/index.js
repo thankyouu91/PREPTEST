@@ -2,6 +2,9 @@ import { DurableObject } from "cloudflare:workers";
 
 const PORT = 3000; // must match ENV PORT in the Dockerfile
 const INSTANCE = "standard-1"; // 1/2 vCPU, 4 GiB
+// Supabase is in Singapore. Hong Kong is the usual miss, and OpenAI refuses calls from there.
+const COUNTRY = "SG";
+const TRIES = 5; // each miss costs one more start
 const IDLE_MS = 60 * 60 * 1000; // cron pings every 5 min, so this never elapses
 
 // Supabase is in Singapore and every request makes several queries, so the
@@ -44,11 +47,6 @@ export class App extends DurableObject {
     return this.ctx.container.getTcpPort(PORT).fetch(fwd);
   }
 
-  // shortcut: stops the pre-move "app" container; delete once app-sg has booted in production.
-  async retire() {
-    if (this.ctx.container.running) await this.ctx.container.destroy();
-  }
-
   async boot() {
     const c = this.ctx.container;
     const env = containerEnv(this.env);
@@ -56,25 +54,40 @@ export class App extends DurableObject {
     // and `wrangler secret put`; restart it when any of them changed.
     const sig = await sha256(c.images.app + INSTANCE + JSON.stringify(env));
     if (c.running && (await this.ctx.storage.get("sig")) !== sig) await c.destroy();
-    if (!c.running) {
-      await this.env.APP.getByName("app").retire(); // never two sweepers marking the same paper
-      c.start({
-        image: c.images.app,
-        instance: INSTANCE,
-        enableInternet: true, // Supabase, Anthropic, VNPay/MoMo, Chromium download
-        env,
-      });
-      await this.ctx.storage.put("sig", sig);
+    // The location hint places this object, not its container, and a new start may
+    // land elsewhere. Only a container started here is moved: one already running
+    // may have candidates in the middle of a paper.
+    for (let left = c.running ? 1 : TRIES; left; left--) {
+      if (!c.running) await this.start(env, sig);
+      await c.setInactivityTimeout(IDLE_MS);
+      const country = await this.healthy();
+      console.log(`container is in ${country}`);
+      if (!country || country === COUNTRY || left === 1) break;
+      await c.destroy();
     }
-    await c.setInactivityTimeout(IDLE_MS);
+    this.up = true;
+  }
 
-    const port = c.getTcpPort(PORT);
+  async start(env, sig) {
+    const c = this.ctx.container;
+    c.start({
+      image: c.images.app,
+      instance: INSTANCE,
+      enableInternet: true, // Supabase, Anthropic, VNPay/MoMo, Chromium download
+      env,
+    });
+    await this.ctx.storage.put("sig", sig);
+  }
+
+  /** Waits until the app answers; returns the country it runs in. */
+  async healthy() {
+    const port = this.ctx.container.getTcpPort(PORT);
     let lastError;
     for (let i = 0; i < 300; i++) {
       try {
         const res = await port.fetch("http://container/healthz", { signal: AbortSignal.timeout(1000) });
-        await res.body?.cancel();
-        if (res.ok) return void (this.up = true);
+        const body = await res.json();
+        if (res.ok) return body.country;
         lastError = new Error(`health ${res.status}`);
       } catch (e) {
         lastError = e;
