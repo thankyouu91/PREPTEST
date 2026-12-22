@@ -64,8 +64,7 @@ const SNAPSHOT = () => {
   const active = app ? app.getAttribute('data-active') : null;
   /* Bare identifiers, not window.X: the chrome objects are top-level `const`
      bindings of classic scripts, which are globals but not window properties. */
-  const navKeys = typeof PrepChrome !== 'undefined' ? PrepChrome.NAV.map(n => n.key)
-    : typeof AD !== 'undefined' ? AD.NAV.flatMap(n => [n.key].concat((n.tabs || []).map(t => t.key), n.activeFor || []))
+  const navKeys = typeof AD !== 'undefined' ? AD.NAV.flatMap(n => [n.key].concat((n.tabs || []).map(t => t.key), n.activeFor || []))
     : null;
   const hasNav = !!document.querySelector('aside nav, nav[aria-label="Bottom navigation"], nav[aria-label="Navigation"]');
   const lit = document.querySelectorAll('aside [aria-current="page"], nav[aria-label="Bottom navigation"] [aria-current="page"], nav[aria-label="Navigation"] [aria-pressed="true"]').length;

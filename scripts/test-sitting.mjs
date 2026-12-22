@@ -60,9 +60,9 @@ try {
   const A = await candidate(1);
   ok(A.entered === 200 && A.att && A.att.parts.length === 10, 'A Level 1 code opens a ten-part sitting', String(A.entered));
   const drill = await A.c.req('POST', '/api/drills', { part: 'E', level: 'B1' });
-  ok(drill.status === 403, 'A code candidate cannot start a drill (it marks with the same bank and shows the keys)', String(drill.status));
+  ok(drill.status === 404, 'There is no drill to start (it marked with the same bank and showed the keys)', String(drill.status));
   const place = await A.c.req('POST', '/api/placement/start');
-  ok(place.status === 403, 'Nor a placement test', String(place.status));
+  ok(place.status === 404, 'Nor a placement test', String(place.status));
 
   head('A once-only recording plays once');
   const E = partOf(A.att, 'E');

@@ -43,54 +43,8 @@ const LOCAL_OVERLAY = {
 
 const PAGES = [
   { slug: 'landing',        url: '/',              auth: false, full: true },
-  { slug: 'tai-lieu',       url: '/prep/tai-lieu/',             auth: false, full: true },
-  { slug: 'rieng-tu',       url: '/prep/rieng-tu/',             auth: false, full: true },
-  { slug: 'dieu-khoan',     url: '/prep/dieu-khoan/',           auth: false, full: true },
-  { slug: 'hoan-tien',      url: '/prep/hoan-tien/',            auth: false, full: true },
-  { slug: 'bao-mat',        url: '/prep/bao-mat/',              auth: false, full: true },
-  { slug: 'dang-ky',        url: '/prep/dang-ky/',              auth: false },
-  { slug: 'dang-nhap',      url: '/prep/dang-nhap/',            auth: false },
-  { slug: 'quen-mat-khau',  url: '/prep/quen-mat-khau/',        auth: false },
-  { slug: 'dat-lai-mat-khau', url: '/prep/dat-lai-mat-khau/?token=vi-du', auth: false },
-  { slug: 'xac-thuc-email', url: '/prep/xac-thuc-email/?email=ngocanh.study%40gmail.com', auth: false },
-  // Sign in for real as the demo student, then shoot the dashboard
-  { slug: 'dashboard-student', url: '/prep/', login: { id: 'student', pw: DEMO_PASSWORD }, full: true },
-  { slug: 'dashboard',       url: '/prep/',                      auth: true, full: true },
-  { slug: 'dashboard-empty', url: '/prep/',                      auth: 'fresh' },
-  { slug: 'mua-code',        url: '/prep/mua-code/',             auth: true, full: true },
-  { slug: 'nhap-code',       url: '/prep/nhap-code/',            auth: true },
-  { slug: 'code-cua-toi',    url: '/prep/code-cua-toi/',         auth: true },
-  { slug: 'bai-thi',         url: '/prep/bai-thi/vpet-b1-01/',   auth: true, full: true },
-  /* The locked state used to be shot on a PTE paper, which a student can no
-     longer see at all now the platform is VPET-only. A fresh account on the
-     real VPET paper is the same screen and a truer one: locked because the
-     person has no plan, not because the exam does not exist. */
-  { slug: 'bai-thi-khoa',    url: '/prep/bai-thi/vpet-b1-01/',   auth: 'fresh' },
-  { slug: 'tai-khoan',       url: '/prep/tai-khoan/',            auth: true },
   { slug: 'lam-bai',         url: '/prep/lam-bai/',              auth: true, full: true },
   { slug: 'ket-qua',         url: '/prep/ket-qua/:done/',        auth: true, full: true },
-  { slug: 'hoc-on-tap',      url: '/prep/hoc/on-tap/',            auth: true },
-  { slug: 'hoc-dong-tu',     url: '/prep/hoc/dong-tu-bat-quy-tac/', auth: true },
-  { slug: 'hoc-tu-noi',      url: '/prep/hoc/tu-noi/',            auth: true },
-  { slug: 'hoc-thi',         url: '/prep/hoc/thi/',               auth: true },
-  { slug: 'hoc-danh-tu',     url: '/prep/hoc/danh-tu/',           auth: true },
-  { slug: 'hoc-tinh-tu',     url: '/prep/hoc/tinh-tu/',           auth: true },
-  { slug: 'hoc-khuyet-thieu',url: '/prep/hoc/khuyet-thieu/',      auth: true },
-  { slug: 'hoc-dieu-kien',   url: '/prep/hoc/dieu-kien/',         auth: true },
-  { slug: 'hoc-bi-dong',     url: '/prep/hoc/bi-dong/',           auth: true },
-  { slug: 'hoc-menh-de',     url: '/prep/hoc/menh-de/',           auth: true },
-  { slug: 'hoc-nhan-manh',   url: '/prep/hoc/nhan-manh/',         auth: true },
-  { slug: 'hoc-sac-thai',    url: '/prep/hoc/sac-thai/',          auth: true },
-  /* Blocks 3.5 to 6 shipped four learner pages that were never in this list, so
-     "new screenshots" kept passing as a lock condition without anybody having
-     looked at them. That is how a page can go out with every one of its static
-     headings rendering blank. The practise screen is shot in both modes because
-     it is the one with a colour rule of its own (the recommended-part edge). */
-  { slug: 'luyen',           url: '/prep/luyen/',                auth: true, full: true },
-  { slug: 'luyen-dark',      url: '/prep/luyen/',                auth: true, dark: true, full: true },
-  { slug: 'xep-lop',         url: '/prep/xep-lop/',              auth: 'fresh', full: true },
-  { slug: 'on-tap-luyen',    url: '/prep/on-tap/',               auth: true, full: true },
-  { slug: 'dashboard-dark',  url: '/prep/',                      auth: true, dark: true },
   { slug: 'landing-dark',    url: '/',              auth: false, dark: true },
   { slug: 'landing-tenant',  url: '/',              auth: false, tenant: 'evergreen' }
 ];

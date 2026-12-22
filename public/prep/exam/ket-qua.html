@@ -8,8 +8,7 @@
   <meta name="theme-color" content="#1c3d8f">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preload" href="/fonts/pjs-700-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/pjs-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pjs-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/tailwind-built.css">
   <style>body{font-family:'Plus Jakarta Sans',system-ui,sans-serif}</style>
   <script>
@@ -122,7 +121,7 @@
 <script src="/prep/_chrome.js"></script>
 <script>
   PREP.boot({ auth: true }).then(async () => {
-    PrepChrome.mount({ title: 'Test result', bare: true });
+    PrepChrome.mount({ title: 'Test result' });
 
     /* The attempt id comes from the path /prep/ket-qua/:id/ */
     const id = (location.pathname.match(/\/prep\/ket-qua\/(\d+)\//) || [])[1];

@@ -13,6 +13,10 @@
   "routes": [
     { "pattern": "testprep.cdimexedu.site", "custom_domain": true }
   ],
+  // CSS, JS, fonts and images are answered by the edge nearest the visitor and
+  // never reach the container. HTML is left out (public/.assetsignore): it needs
+  // a nonce and the sign-in guards.
+  "assets": { "directory": "../public", "html_handling": "none" },
   // Pings the container every 5 min so it never idles out (keeps it warm).
   "triggers": { "crons": ["*/5 * * * *"] },
   "containers": [

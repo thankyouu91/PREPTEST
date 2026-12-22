@@ -158,8 +158,8 @@ try {
     out.push(html.slice(last)); return out;
   };
   const files = [
-    'public/prep/landing/index.html', 'public/prep/index.html',
-    'public/admin/index.html', 'public/prep/auth/dang-nhap.html'
+    'public/prep/landing/index.html', 'public/prep/ket-qua/index.html',
+    'public/admin/index.html', 'public/admin/dang-nhap.html'
   ].filter(f => fs.existsSync(f));
   ok(files.length >= 3, 'Found real pages to compare against', files.length + '');
   let diff = 0;
