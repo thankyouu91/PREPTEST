@@ -21,9 +21,11 @@
 
 const express = require('express');
 const { asyncRoutes } = require('./async-route');
-const { q, tx, nowISO } = require('./db');
+const { q, nowISO } = require('./db');
 const A = require('./auth');
 const storage = require('./storage');
+const { papers, recording } = require('./paper');
+const errors = require('./error-log');
 const marking = require('./marking');
 
 const router = asyncRoutes(express.Router());
@@ -133,10 +135,32 @@ const answerAudioBody = express.raw({ type: ['audio/*', 'application/octet-strea
 async function ownAttempt(req) {
   const id = int(req.params.id, 0);
   if (!id) return null;
-  return await q.get('SELECT * FROM attempts WHERE id=? AND user_id=?', id, req.user.id) || null;
+  return await q.get(`SELECT a.*, c.tin FROM attempts a LEFT JOIN codes c ON c.id = a.code_id
+                       WHERE a.id=? AND a.user_id=?`, id, req.user.id) || null;
 }
 
-/** Minutes allowed for a section, from the test as built. */
+/* The part a candidate may write in right now. The rule is in the statement that
+   writes, so a request that is fine costs one trip to the database and nothing
+   can change between the check and the write. When it touches no row, whyNot()
+   reads what stood in the way. Parameters: openArgs(). */
+const OPEN = `a.id=? AND a.user_id=? AND a.status='in_progress'
+  AND ap.started_at IS NOT NULL AND ap.closed_at IS NULL AND (ap.ends_at IS NULL OR ap.ends_at > ?)`;
+const openArgs = (req, graceMs) =>
+  [int(req.params.id, 0), req.user.id, new Date(Date.now() - (graceMs || 0)).toISOString()];
+
+/** Why a question could not be written to: { status, body }, or null if it can be. */
+async function whyNot(req, questionId, graceMs) {
+  const att = await ownAttempt(req);
+  if (!att) return { status: 404, body: { error: 'No such sitting.' } };
+  if (att.status !== 'in_progress') return { status: 403, body: { error: 'This sitting has been handed in.' } };
+  const part = await q.get(
+    `SELECT ap.* FROM section_items si JOIN attempt_parts ap ON ap.section_id = si.section_id AND ap.attempt_id=?
+      WHERE si.question_id=?`, att.id, questionId);
+  if (!part) return { status: 404, body: { error: 'That question is not part of this sitting.' } };
+  if (!partOpen(part, graceMs)) return { status: 403, body: { error: 'Time is up for this part.' } };
+  return null;
+}
+
 /** How long after the clock a recording may still arrive: it was spoken in time. */
 const UPLOAD_GRACE_MS = 30e3;
 
@@ -153,9 +177,9 @@ const UPLOAD_GRACE_MS = 30e3;
  * Stop and Next and waits for an upload. Without it the last answer of Part G
  * did not fit.
  */
-function partWindow(s, items) {
+function partWindow(s) {
   const own = s.seconds > 0 ? s.seconds : Math.max(0, (s.minutes || 0) * 60);
-  return own && own + items * (EXAM_FORMATS.BUTTON_SECONDS[s.part] || 0);
+  return own && own + s.items.length * (EXAM_FORMATS.BUTTON_SECONDS[s.part] || 0);
 }
 
 /** Seconds left in a part; null when it has no timer or has not started. */
@@ -178,21 +202,13 @@ function partOpen(row, graceMs) {
  * a multiple-choice item are on screen anyway, the answer is what marks it.
  */
 async function attemptState(att) {
-  const [test, parts, answers, tin, allItems] = await Promise.all([
-    q.get('SELECT * FROM tests WHERE id=?', att.test_id),
-    q.all(
-    `SELECT ap.*, s.name, s.skill, s.type, s.minutes, s.seconds, s.sort, s.part AS section_part
-       FROM attempt_parts ap JOIN sections s ON s.id = ap.section_id
-      WHERE ap.attempt_id=? ORDER BY s.sort, s.id`, att.id),
-    q.all('SELECT * FROM attempt_answers WHERE attempt_id=?', att.id),
-    att.code_id ? q.val('SELECT tin FROM codes WHERE id=?', att.code_id) : null,
-    q.all(
-      `SELECT si.section_id, si.sort, qs.id, qs.prompt, qs.type, qs.options_json, qs.audio_key,
-              qs.question_audio_key
-         FROM attempt_parts ap JOIN section_items si ON si.section_id = ap.section_id
-         JOIN questions qs ON qs.id = si.question_id
-        WHERE ap.attempt_id=? ORDER BY si.sort, si.id`, att.id)
+  const [paper, parts, answers] = await Promise.all([
+    papers(),
+    q.all('SELECT * FROM attempt_parts WHERE attempt_id=?', att.id),
+    q.all('SELECT * FROM attempt_answers WHERE attempt_id=?', att.id)
   ]);
+  const test = paper.tests.get(att.test_id);
+  const mine = new Map(parts.map(p => [Number(p.section_id), p]));
   const byQuestion = new Map(answers.map(a => [a.question_id, a]));
 
   return {
@@ -203,15 +219,16 @@ async function attemptState(att) {
     status: att.status,
     startedAt: att.started_at,
     submittedAt: att.submitted_at,
-    tin,
-    parts: parts.map(p => {
-      const items = allItems.filter(it => it.section_id === p.section_id);
+    tin: att.tin || null,
+    parts: (test ? test.sections : []).filter(s => mine.has(Number(s.id))).map(s => {
+      const p = mine.get(Number(s.id));
+      const items = s.items;
       const open = partOpen(p);
-      const letter = p.part || p.section_part;
-      const plays = playsFor(test ? test.family_id : null, p.part || p.section_part);
+      const letter = p.part || s.part;
+      const plays = playsFor(test.family_id, letter);
       /* The floor the guide sets for this part's writing, so the browser can show
          a word count against it instead of leaving the candidate to guess. */
-      const bp = test && letter ? EXAM_FORMATS.sectionOfPart(test.family_id, letter) : null;
+      const bp = letter ? EXAM_FORMATS.sectionOfPart(test.family_id, letter) : null;
       const minWords = bp && bp.minWords ? bp.minWords : null;
       /* How the exam paces the items INSIDE this part, when it paces them at
          all. Part B is the case that forced this: the guide says the passage
@@ -220,17 +237,17 @@ async function attemptState(att) {
          copying task. Sent as the blueprint's own numbers rather than as a flag,
          so the browser is showing what the exam says instead of a constant
          somebody typed into a script. */
-      const pacing = letter ? pacingFor(test ? test.family_id : null, letter) : null;
+      const pacing = letter ? pacingFor(test.family_id, letter) : null;
       return {
         sectionId: p.section_id,
-        part: p.part || p.section_part || null,
+        part: letter || null,
         plays,
         minWords,
         pacing,
-        name: p.name,
-        skill: p.skill,
-        type: p.type,
-        minutes: Math.round(partWindow({ ...p, part: p.part || p.section_part }, items.length) / 60),
+        name: s.name,
+        skill: s.skill,
+        type: s.type,
+        minutes: Math.round(partWindow(s) / 60),
         startedAt: p.started_at,
         endsAt: p.ends_at,
         closedAt: p.closed_at,
@@ -263,43 +280,30 @@ async function attemptState(att) {
 
 /**
  * The paper a sitting would open, or why it cannot be opened.
- * `{ test, sections }` or `{ error: { status, body } }`.
+ * `{ test }` or `{ error: { status, body } }`.
  */
 async function paperFor(testId) {
-  const test = await q.get("SELECT * FROM tests WHERE id=? AND status='published'", testId);
-  if (!test) return { error: { status: 404, body: { error: 'No such published test.' } } };
-  const fam = await q.get('SELECT status FROM families WHERE id=?', test.family_id);
-  if (fam && fam.status === 'coming_soon') return { error: { status: 400, body: { error: 'This exam is not open yet.' } } };
-  const sections = await q.all('SELECT * FROM sections WHERE test_id=? ORDER BY sort, id', test.id);
-  if (!sections.length) return { error: { status: 400, body: { error: 'This paper has no parts yet.' } } };
-  const itemCount = await q.val(
-    `SELECT COUNT(*) c FROM section_items si JOIN sections s ON s.id=si.section_id WHERE s.test_id=?`, test.id);
-  if (!itemCount) return { error: { status: 400, body: { error: 'This paper has no questions yet.' } } };
-  return { test, sections };
+  const refuse = (status, error) => ({ error: { status, body: { error } } });
+  const test = (await papers()).tests.get(testId);
+  if (!test || test.status !== 'published') return refuse(404, 'No such published test.');
+  if (test.family_status === 'coming_soon') return refuse(400, 'This exam is not open yet.');
+  if (!test.sections.some(s => s.items.length)) return refuse(400, 'This paper has no questions yet.');
+  return { test };
 }
 
-/**
- * Open a sitting: the attempt row and one row per part, in one transaction.
- * `inTx` runs inside the same transaction: the code's single-use claim.
- * Returns `{ attemptId, test }` or `{ error: { status, body } }`.
- */
-async function openAttempt(userId, testId, codeId, inTx) {
-  return tx(async () => {
-    const paper = await paperFor(testId);
-    if (paper.error) return paper;
-    const at = nowISO();
-    const r = await q.run(
-      `INSERT INTO attempts (user_id,test_id,code_id,status,started_at,updated_at)
-       VALUES (?,?,?,'in_progress',?,?)`,
-      userId, paper.test.id, codeId || null, at, at);
-    const attemptId = Number(r.lastInsertRowid);
-    await q.run(
-      `INSERT INTO attempt_parts (attempt_id,section_id,part)
-       SELECT a.id, s.id, NULLIF(s.part, '') FROM attempts a JOIN sections s ON s.test_id=a.test_id
-        WHERE a.id=? ORDER BY s.sort, s.id`, attemptId);
-    if (inTx) await inTx(attemptId);
-    return { attemptId, test: paper.test };
-  });
+/** The attempt row and one row per part. Runs inside the caller's transaction. */
+async function openAttempt(userId, testId, codeId) {
+  const at = nowISO();
+  const r = await q.run(
+    `INSERT INTO attempts (user_id,test_id,code_id,status,started_at,updated_at)
+     VALUES (?,?,?,'in_progress',?,?)`,
+    userId, testId, codeId, at, at);
+  const attemptId = Number(r.lastInsertRowid);
+  await q.run(
+    `INSERT INTO attempt_parts (attempt_id,section_id,part)
+     SELECT a.id, s.id, NULLIF(s.part, '') FROM attempts a JOIN sections s ON s.test_id=a.test_id
+      WHERE a.id=? ORDER BY s.sort, s.id`, attemptId);
+  return attemptId;
 }
 
 /* ------------------------------------------------------------------ *
@@ -309,7 +313,8 @@ async function openAttempt(userId, testId, codeId, inTx) {
 /** The unfinished sitting, if there is one — used to resume after closing the browser. */
 router.get('/attempts/current', A.requireUser, async (req, res) => {
   const att = await q.get(
-    "SELECT * FROM attempts WHERE user_id=? AND status='in_progress' ORDER BY id DESC LIMIT 1",
+    `SELECT a.*, c.tin FROM attempts a LEFT JOIN codes c ON c.id = a.code_id
+      WHERE a.user_id=? AND a.status='in_progress' ORDER BY a.id DESC LIMIT 1`,
     req.user.id);
   if (!att) return res.json({ attempt: null });
   res.set('Cache-Control', 'no-store').json({ attempt: await attemptState(att) });
@@ -332,56 +337,53 @@ router.get('/attempts/:id', A.requireUser, async (req, res) => {
  * entering a part that has already run is not a way to get a fresh clock.
  */
 router.post('/attempts/:id/parts/:sectionId/start', A.requireUser, A.csrfGuard, async (req, res) => {
-  const att = await ownAttempt(req);
-  if (!att) return res.status(404).json({ error: 'No such sitting.' });
-  if (att.status !== 'in_progress') return bad(res, 'This sitting has been handed in.');
-
   const sectionId = int(req.params.sectionId, 0);
-  const row = await q.get('SELECT * FROM attempt_parts WHERE attempt_id=? AND section_id=?', att.id, sectionId);
-  if (!row) return res.status(404).json({ error: 'No such part in this sitting.' });
-  if (row.closed_at) return bad(res, 'This part has finished.');
-  if (row.started_at) {
-    /* Re-entering an open part is perfectly normal (a page reload, a dropped
-       connection); it must never grant a fresh clock. */
-    return res.json({ sectionId, startedAt: row.started_at, endsAt: row.ends_at, secondsLeft: secondsLeft(row) });
-  }
-
+  const section = (await papers()).sections.get(sectionId);
+  const secs = section ? partWindow(section) : 0;
   const at = new Date();
-  const sec = await q.get(`SELECT minutes, seconds, part,
-      (SELECT COUNT(*) FROM section_items WHERE section_id=s.id) items FROM sections s WHERE id=?`, sectionId);
-  const secs = sec ? partWindow(sec, Number(sec.items)) : 0;
   const ends = secs ? new Date(at.getTime() + secs * 1000).toISOString() : null;
-  await q.run('UPDATE attempt_parts SET started_at=?, ends_at=? WHERE id=?', at.toISOString(), ends, row.id);
-  await q.run('UPDATE attempts SET updated_at=? WHERE id=?', at.toISOString(), att.id);
-  res.json({ sectionId, startedAt: at.toISOString(), endsAt: ends, secondsLeft: secs || null });
+  const fresh = await q.get(
+    `UPDATE attempt_parts SET started_at=?, ends_at=?
+      WHERE section_id=? AND started_at IS NULL AND closed_at IS NULL
+        AND attempt_id=(SELECT id FROM attempts WHERE id=? AND user_id=? AND status='in_progress')
+      RETURNING id`, at.toISOString(), ends, sectionId, int(req.params.id, 0), req.user.id);
+  if (fresh) return res.json({ sectionId, startedAt: at.toISOString(), endsAt: ends, secondsLeft: secs || null });
+
+  const { row, refused } = await partOf(req, sectionId);
+  if (refused) return res.status(refused.status).json(refused.body);
+  if (row.closed_at) return bad(res, 'This part has finished.');
+  /* Re-entering an open part is perfectly normal (a page reload, a dropped
+     connection); it must never grant a fresh clock. */
+  res.json({ sectionId, startedAt: row.started_at, endsAt: row.ends_at, secondsLeft: secondsLeft(row) });
 });
 
 /** Finish a part early — no going back, exactly as in the real room. */
 router.post('/attempts/:id/parts/:sectionId/close', A.requireUser, A.csrfGuard, async (req, res) => {
-  const att = await ownAttempt(req);
-  if (!att) return res.status(404).json({ error: 'No such sitting.' });
-  if (att.status !== 'in_progress') return bad(res, 'This sitting has been handed in.');
   const sectionId = int(req.params.sectionId, 0);
-  const row = await q.get('SELECT * FROM attempt_parts WHERE attempt_id=? AND section_id=?', att.id, sectionId);
-  if (!row) return res.status(404).json({ error: 'No such part in this sitting.' });
-  if (row.closed_at) return res.json({ ok: true, closedAt: row.closed_at });
   const at = nowISO();
-  await q.run('UPDATE attempt_parts SET closed_at=? WHERE id=?', at, row.id);
-  await q.run('UPDATE attempts SET updated_at=? WHERE id=?', at, att.id);
-  res.json({ ok: true, closedAt: at });
+  const closed = await q.get(
+    `UPDATE attempt_parts SET closed_at=? WHERE section_id=? AND closed_at IS NULL
+        AND attempt_id=(SELECT id FROM attempts WHERE id=? AND user_id=? AND status='in_progress')
+      RETURNING id`, at, sectionId, int(req.params.id, 0), req.user.id);
+  if (closed) return res.json({ ok: true, closedAt: at });
+
+  const { row, refused } = await partOf(req, sectionId);
+  if (refused) return res.status(refused.status).json(refused.body);
+  res.json({ ok: true, closedAt: row.closed_at });
 });
+
+/** A part of the caller's running sitting, or why it cannot be entered. */
+async function partOf(req, sectionId) {
+  const att = await ownAttempt(req);
+  if (!att) return { refused: { status: 404, body: { error: 'No such sitting.' } } };
+  if (att.status !== 'in_progress') return { refused: { status: 400, body: { error: 'This sitting has been handed in.' } } };
+  const row = await q.get('SELECT * FROM attempt_parts WHERE attempt_id=? AND section_id=?', att.id, sectionId);
+  return row ? { row } : { refused: { status: 404, body: { error: 'No such part in this sitting.' } } };
+}
 
 /* ------------------------------------------------------------------ *
  * Autosave
  * ------------------------------------------------------------------ */
-
-/** Whether a question really belongs to this sitting, and which part it is in */
-async function itemOf(attemptId, questionId) {
-  return await q.get(
-    `SELECT si.section_id, ap.* FROM section_items si
-       JOIN attempt_parts ap ON ap.section_id = si.section_id AND ap.attempt_id=?
-      WHERE si.question_id=?`, attemptId, questionId);
-}
 
 /**
  * Save answers as they are typed.
@@ -392,33 +394,30 @@ async function itemOf(attemptId, questionId) {
  * so the runner can show the candidate the truth instead of a silent loss.
  */
 router.patch('/attempts/:id/answers', express.json({ limit: '256kb' }), A.requireUser, A.csrfGuard, async (req, res) => {
-  const att = await ownAttempt(req);
-  if (!att) return res.status(404).json({ error: 'No such sitting.' });
-  if (att.status !== 'in_progress') return bad(res, 'This sitting has been handed in and cannot be changed.');
+  const list = Array.isArray(req.body && req.body.answers) ? req.body.answers.slice(0, 200) : [];
+  if (!list.length) return bad(res, 'There are no answers to save.');
 
-  const list = Array.isArray(req.body && req.body.answers) ? req.body.answers.slice(0, 200) : null;
-  if (!list || !list.length) return bad(res, 'There are no answers to save.');
-
-  const saved = [];
-  const rejected = [];
+  /* The last answer to a question wins; one statement may not write a row twice. */
+  const answers = new Map(list.map(a => [int(a && a.questionId, 0), str(a && a.answer, 20000)]));
   const at = nowISO();
-  await tx(async () => {
-    for (const raw of list) {
-      const questionId = int(raw && raw.questionId, 0);
-      const answer = str(raw && raw.answer, 20000);
-      const item = await itemOf(att.id, questionId);
-      if (!item) { rejected.push({ questionId, reason: 'not-in-attempt' }); continue; }
-      if (!partOpen(item)) { rejected.push({ questionId, reason: 'part-closed' }); continue; }
-      await q.run(
-        `INSERT INTO attempt_answers (attempt_id,question_id,section_id,answer,updated_at)
-         VALUES (?,?,?,?,?)
-         ON CONFLICT(attempt_id,question_id) DO UPDATE SET answer=excluded.answer, updated_at=excluded.updated_at`,
-        att.id, questionId, item.section_id, answer, at);
-      saved.push(questionId);
-    }
-    await q.run('UPDATE attempts SET updated_at=? WHERE id=?', at, att.id);
-  });
+  const saved = (await q.all(
+    `INSERT INTO attempt_answers (attempt_id,question_id,section_id,answer,updated_at)
+     SELECT ap.attempt_id, si.question_id, ap.section_id, v.column2, ?
+       FROM attempts a JOIN attempt_parts ap ON ap.attempt_id = a.id
+       JOIN section_items si ON si.section_id = ap.section_id
+       JOIN (VALUES ${[...answers].map(() => '(?,?)').join(',')}) v ON CAST(v.column1 AS INTEGER) = si.question_id
+      WHERE ${OPEN}
+     ON CONFLICT(attempt_id,question_id) DO UPDATE SET answer=excluded.answer, updated_at=excluded.updated_at
+     RETURNING question_id`, at, ...[...answers].flat(), ...openArgs(req))).map(r => Number(r.question_id));
 
+  const rejected = [];
+  for (const questionId of answers.keys()) {
+    if (saved.includes(questionId)) continue;
+    const no = await whyNot(req, questionId);
+    if (no && no.body.error === 'No such sitting.') return res.status(404).json(no.body);
+    if (no && no.body.error === 'This sitting has been handed in.') return bad(res, 'This sitting has been handed in and cannot be changed.');
+    rejected.push({ questionId, reason: no && no.status === 404 ? 'not-in-attempt' : 'part-closed' });
+  }
   res.json({ saved, rejected, savedAt: at });
 });
 
@@ -434,33 +433,35 @@ router.patch('/attempts/:id/answers', express.json({ limit: '256kb' }), A.requir
  * a dictation on loop.
  */
 router.get('/attempts/:id/items/:questionId/:slot(audio|question-audio)', A.requireUser, async (req, res) => {
-  const att = await ownAttempt(req);
-  if (!att) return res.status(404).json({ error: 'No such sitting.' });
-  if (att.status !== 'in_progress') return res.status(403).json({ error: 'This sitting has been handed in.' });
-
   const questionId = int(req.params.questionId, 0);
-  const item = await itemOf(att.id, questionId);
-  if (!item) return res.status(404).json({ error: 'That question is not part of this sitting.' });
-  if (!partOpen(item)) return res.status(403).json({ error: 'Time is up for this part.' });
-
   /* Which of the item's two recordings this is. `audio` is the stimulus — the
      sentence, the story, or for Part G the passage the group shares. `question-
      audio` is Part G's own question, asked out loud. They count separately:
      hearing question two must not spend the single play of the passage it is
      asking about. */
   const isQuestion = req.params.slot === 'question-audio';
-  const col = isQuestion ? 'question_audio_key' : 'audio_key';
-  const counter = isQuestion ? 'question_replays_used' : 'replays_used';
+  const paper = await papers();
+  const section = [...paper.sections.values()].find(s => s.items.some(i => Number(i.id) === questionId));
+  const item = section && section.items.find(i => Number(i.id) === questionId);
+  const key = item && (isQuestion ? item.question_audio_key : item.audio_key);
 
-  const qs = await q.get(`SELECT ${col} k FROM questions WHERE id=?`, questionId);
-  if (!qs || !qs.k) return res.status(404).json({ error: 'This item has no audio file.' });
-
-  const row = await q.get('SELECT * FROM attempt_answers WHERE attempt_id=? AND question_id=?', att.id, questionId);
-  const used = row ? (row[counter] || 0) : 0;
-  const test = await q.get('SELECT family_id FROM tests WHERE id=?', att.test_id);
-  const sec = await q.get('SELECT part FROM sections WHERE id=?', item.section_id);
-  const plays = playsFor(test && test.family_id, sec && sec.part);
-  if (used >= plays) {
+  /* Only spend a play once the file has definitely been read: charging for a
+     disk failure costs the candidate a play for the system's mistake. */
+  let body, broken;
+  if (key) {
+    try { body = await recording(key); } catch (e) { broken = e; }
+  }
+  const plays = section ? playsFor((paper.tests.get(section.test_id) || {}).family_id, section.part) : 0;
+  const left = body && await spendPlay(req, questionId, isQuestion, plays);
+  if (left == null) {
+    const no = await whyNot(req, questionId);
+    if (no) return res.status(no.status).json(no.body);
+    if (!key) return res.status(404).json({ error: 'This item has no audio file.' });
+    if (broken) {
+      console.error('[exam] audio read failed', broken);
+      res.locals.why = broken.message;
+      return res.status(502).json({ error: 'The audio file could not be read.' });
+    }
     return res.status(429).json({
       error: plays === 1
         ? 'This recording plays once, and it has been played.'
@@ -469,54 +470,46 @@ router.get('/attempts/:id/items/:questionId/:slot(audio|question-audio)', A.requ
     });
   }
 
-  let file;
-  try {
-    file = await storage.get(qs.k);
-  } catch (e) {
-    console.error('[exam] audio read failed', e);
-    return res.status(502).json({ error: 'The audio file could not be read.' });
-  }
-
-  /* Only spend a replay once the file has definitely been read: charging for a
-  disk failure costs the candidate a replay for the system's mistake.
-  The allowance is re-checked IN the write: the read above happens before an
-  await, so parallel requests all saw the same count and all got the file. */
-  if (!await spendPlay(att.id, questionId, item.section_id, counter, plays)) {
-    return res.status(429).json({ error: 'You have used every replay for this item.', replaysLeft: 0 });
-  }
-
   res.set('Content-Type', 'audio/mpeg')
-    .set('Content-Length', String(file.body.length))
+    .set('Content-Length', String(body.length))
     /* An exam paper carries its own answers: it must not sit in a shared cache, nor
        a private one, because a cached copy is a replay that was never counted. */
     .set('Cache-Control', 'private, no-store')
-    .set('X-Replays-Left', String(Math.max(0, plays - used - 1)))
-    .send(file.body);
+    .set('X-Replays-Left', String(left))
+    .send(body);
 });
 
-/** Count one play if the allowance has room; false when it has none. The check
-    is in the write itself, so parallel requests cannot all pass it. */
-async function spendPlay(attemptId, questionId, sectionId, counter, plays) {
-  const r = await q.run(
+/** Count one play if the part is open and the allowance has room. Returns the
+    plays left, or undefined when it was refused. One statement, so requests
+    racing each other cannot all pass. */
+async function spendPlay(req, questionId, isQuestion, plays) {
+  const counter = isQuestion ? 'question_replays_used' : 'replays_used';
+  const row = await q.get(
     `INSERT INTO attempt_answers (attempt_id,question_id,section_id,${counter},updated_at)
-     VALUES (?,?,?,1,?)
+     SELECT ap.attempt_id, si.question_id, ap.section_id, 1, ?
+       FROM attempts a JOIN attempt_parts ap ON ap.attempt_id = a.id
+       JOIN section_items si ON si.section_id = ap.section_id AND si.question_id=?
+      WHERE ${OPEN}
      ON CONFLICT(attempt_id,question_id) DO UPDATE SET ${counter} = attempt_answers.${counter} + 1, updated_at=excluded.updated_at
-     WHERE attempt_answers.${counter} < ?`,
-    attemptId, questionId, sectionId, nowISO(), plays);
-  return r.changes > 0;
+      WHERE attempt_answers.${counter} < ?
+     RETURNING ${counter} AS used`, nowISO(), questionId, ...openArgs(req), plays);
+  return row && Math.max(0, plays - row.used);
 }
 
 /** A recorded answer (parts H, I, J). Raw bytes, no multipart. */
 router.post('/attempts/:id/items/:questionId/recording',
   A.requireUser, A.csrfGuard, answerAudioBody, async (req, res) => {
-    const att = await ownAttempt(req);
-    if (!att) return res.status(404).json({ error: 'No such sitting.' });
-    if (att.status !== 'in_progress') return bad(res, 'This sitting has been handed in.');
-
     const questionId = int(req.params.questionId, 0);
-    const item = await itemOf(att.id, questionId);
-    if (!item) return res.status(404).json({ error: 'That question is not part of this sitting.' });
-    if (!partOpen(item, UPLOAD_GRACE_MS)) return res.status(403).json({ error: 'Time is up for this part.' });
+    const item = await q.get(
+      `SELECT ap.attempt_id, ap.section_id, aa.audio_key
+         FROM attempts a JOIN attempt_parts ap ON ap.attempt_id = a.id
+         JOIN section_items si ON si.section_id = ap.section_id AND si.question_id=?
+         LEFT JOIN attempt_answers aa ON aa.attempt_id = a.id AND aa.question_id = si.question_id
+        WHERE ${OPEN}`, questionId, ...openArgs(req, UPLOAD_GRACE_MS));
+    if (!item) {
+      const no = await whyNot(req, questionId, UPLOAD_GRACE_MS) || { status: 409, body: { error: 'The recording could not be saved.' } };
+      return res.status(no.status).json(no.body);
+    }
 
     const body = req.body;
     if (!body || !body.length) return bad(res, 'No recording data was received.');
@@ -527,19 +520,18 @@ router.post('/attempts/:id/items/:questionId/recording',
     } catch (e) {
       if (e && e.code === 'INVALID_AUDIO') return bad(res, e.message);
       console.error('[exam] recording save failed', e);
+      res.locals.why = e.message;
       return res.status(502).json({ error: 'The recording could not be saved.' });
     }
 
     const at = nowISO();
-    const prev = await q.get('SELECT audio_key FROM attempt_answers WHERE attempt_id=? AND question_id=?',
-      att.id, questionId);
     await q.run(
       `INSERT INTO attempt_answers (attempt_id,question_id,section_id,audio_key,updated_at)
        VALUES (?,?,?,?,?)
        ON CONFLICT(attempt_id,question_id) DO UPDATE SET audio_key=excluded.audio_key, updated_at=excluded.updated_at`,
-      att.id, questionId, item.section_id, stored.key, at);
+      item.attempt_id, questionId, item.section_id, stored.key, at);
     /* On a re-record nothing points at the old file — delete it rather than letting the store fill with orphans. */
-    if (prev && prev.audio_key) await storage.remove(prev.audio_key).catch(() => {});
+    if (item.audio_key) await storage.remove(item.audio_key).catch(() => {});
 
     res.status(201).json({ ok: true, bytes: body.length, savedAt: at });
   });
@@ -558,31 +550,27 @@ router.post('/attempts/:id/items/:questionId/recording',
 router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res) => {
   const att = await ownAttempt(req);
   if (!att) return res.status(404).json({ error: 'No such sitting.' });
-  /* A sitting opened by an exam code has a TIN; the runner sends the candidate
-     to /prep/ket-qua/?tin=… with it. null for a plan-paid sitting. */
-  const tin = att.code_id ? await q.val('SELECT tin FROM codes WHERE id=?', att.code_id) : null;
-  if (att.status === 'submitted') {
-    return res.json({ ok: true, alreadySubmitted: true, submittedAt: att.submitted_at, tin });
-  }
-
+  const { tin } = att;
+  const run = require('./ai-marking-run');
   const at = nowISO();
-  await tx(async () => {
-    await q.run('UPDATE attempt_parts SET closed_at=? WHERE attempt_id=? AND closed_at IS NULL', at, att.id);
-    await q.run("UPDATE attempts SET status='submitted', submitted_at=?, updated_at=? WHERE id=?", at, at, att.id);
-    await require('./ai-marking-run').enqueue(att.id);
-  });
+  const closed = await q.run(
+    "UPDATE attempts SET status='submitted', submitted_at=?, updated_at=? WHERE id=? AND status='in_progress'", at, at, att.id);
+  /* On the marking list before the receipt goes out. If this process dies in
+     between, adopt() finds the paper at the next start; if only this write
+     fails, the runner asks again and lands here a second time. */
+  if (!closed.changes) {
+    await run.enqueue(att.id);
+    return res.json({ ok: true, alreadySubmitted: true, submittedAt: att.submitted_at || at, tin });
+  }
   /* Mark what a machine can mark straight away (multiple choice, gap fill).
   Writing and Speaking are left pending — marking them zero is a lie wearing
   the costume of a result. Marking re-runs, so fixing the marker never means
   sitting the test again. */
-  await marking.markAttempt(att.id);
-
-  const answered = await q.val(
-    "SELECT COUNT(*) c FROM attempt_answers WHERE attempt_id=? AND (answer <> '' OR audio_key IS NOT NULL)", att.id);
-  const total = await q.val(
-    `SELECT COUNT(*) c FROM section_items si
-       JOIN attempt_parts ap ON ap.section_id = si.section_id
-      WHERE ap.attempt_id=?`, att.id);
+  const [{ answered, total }] = await Promise.all([
+    marking.markAttempt(att.id),
+    run.enqueue(att.id),
+    q.run('UPDATE attempt_parts SET closed_at=? WHERE attempt_id=? AND closed_at IS NULL', at, att.id)
+  ]);
 
   res.json({ ok: true, submittedAt: at, answered, total, tin });
 
@@ -590,9 +578,21 @@ router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res)
      dozen model calls is a minute the candidate would otherwise spend on a
      spinner, and a closed tab would lose the lot. Deliberately not awaited; the
      result screen fills in as the marks land. No-op when no key is configured. */
-  require('./ai-marking-run').kick(att.id);
+  run.kick(att.id);
 });
 
+/** What failed on the candidate's own screen, for the daily report. */
+router.post('/browser-error', express.json({ limit: '4kb' }), A.requireUser, A.csrfGuard, (req, res) => {
+  errors.note('browser', str(req.body && req.body.message, 200));
+  res.json({ ok: true });
+});
+
+/** People inside a part at this moment: what the Worker sizes the servers by. */
+const sitting = async () => Number(await q.val(
+  'SELECT COUNT(*) c FROM attempt_parts WHERE closed_at IS NULL AND ends_at > ?', nowISO()));
+
 module.exports = router;
+module.exports.sitting = sitting;
 module.exports.openAttempt = openAttempt;
+module.exports.paperFor = paperFor;
 module.exports.spendPlay = spendPlay;

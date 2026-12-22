@@ -12,6 +12,14 @@
 /* Loudest sample, 0 to 1, below which a recording holds no speech. */
 const QUIET = 0.01;
 
+/* Tells the daily report what went wrong on this screen. Ten a page is plenty. */
+let reports = 0;
+function report(message) {
+  if (reports++ < 10) PrepApi.post('/api/browser-error', { message }).catch(() => {});
+}
+addEventListener('error', e => { if (e.message) report(e.message + ' · ' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+addEventListener('unhandledrejection', e => report(String((e.reason && e.reason.message) || e.reason)));
+
 const PrepRunner = {
   attempt: null,
   activeSection: null,
@@ -502,7 +510,7 @@ const PrepRunner = {
           st.queue.shift();
           continue;
         }
-        if (!blob) return failed('The recording did not load. Press Play again.');
+        if (!blob) { report('Tải file nghe: ' + (res ? res.status : 'mất mạng')); return failed('The recording did not load. Press Play again.'); }
         st.clip = URL.createObjectURL(blob);
       }
       state.textContent = 'Playing…';
@@ -515,7 +523,7 @@ const PrepRunner = {
       });
       if (this.pace !== st) return;
       st.playing = null;
-      if (!heard) return failed('No sound came out. Check your speakers, then press Play again.');
+      if (!heard) { report('Không phát được file nghe'); return failed('No sound came out. Check your speakers, then press Play again.'); }
       URL.revokeObjectURL(st.clip);
       st.clip = null;
       st.queue.shift();
@@ -754,6 +762,7 @@ const PrepRunner = {
          turn into an answer that is never sent again. */
       for (const a of answers) if (!this._dirty.has(a.questionId)) this._dirty.set(a.questionId, a.answer);
       el.textContent = 'Not saved';
+      report('Lưu câu trả lời: ' + (r.status || 'mất mạng'));
       return;
     }
     const rejected = (r.data.rejected || []).length;
@@ -826,7 +835,7 @@ const PrepRunner = {
       label.textContent = why;
       btn.disabled = false;
     };
-    audio.addEventListener('error', () => failed('Cannot play this'));
+    audio.addEventListener('error', () => { report('Không phát được file nghe'); failed('Cannot play this'); });
     audio.play().catch(e => failed(e && e.name === 'NotAllowedError'
       ? 'The browser blocked autoplay' : 'Cannot play this'));
   },
@@ -847,6 +856,7 @@ const PrepRunner = {
     if (this._unsent && this._unsent.questionId === questionId) return this.uploadRecording(btn, state, limit);
     if (!navigator.mediaDevices || !window.MediaRecorder) {
       state.textContent = 'This browser cannot record';
+      report('Trình duyệt không ghi âm được');
       return;
     }
 
@@ -859,6 +869,7 @@ const PrepRunner = {
          - say what is needed instead of reporting a breakage. */
       btn.disabled = false;
       state.textContent = 'This page has not been given microphone access';
+      report('Micro: ' + (e && e.name));
       return;
     }
     btn.disabled = false;
@@ -947,6 +958,7 @@ const PrepRunner = {
     if (!res || !res.ok) {
       const msg = res ? await res.json().catch(() => ({})) : {};
       state.textContent = msg.error || 'Could not upload the recording';
+      report('Gửi bài ghi âm: ' + (res ? res.status : 'mất mạng'));
       label.textContent = 'Upload again';
       btn.disabled = false;
       return;

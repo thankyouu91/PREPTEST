@@ -179,6 +179,7 @@ async function purgeSessions() {
      merely tidying. The longest window any caller asks for is an hour, so two
      hours is well clear of anything still being counted. */
   await q.run('DELETE FROM throttle_hits WHERE at <= ?', new Date(Date.now() - 2 * 3600e3).toISOString());
+  await require('./error-log').purge();
   await q.run('DELETE FROM throttle_locks WHERE locked_until IS NOT NULL AND locked_until <= ?', nowISO());
 }
 
@@ -194,6 +195,7 @@ async function createUserSession(userId, req, res) {
   const expires = new Date(Date.now() + maxAge * 1000).toISOString();
   await q.run('INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at, ip, ua) VALUES (?,?,?,?,?,?)',
     sha256(token), userId, nowISO(), expires, req.ip || null, (req.headers['user-agent'] || '').slice(0, 200));
+  remember(sha256(token), userId);
   setCookie(res, 'prep_user', token, { maxAge });
   setCookie(res, 'prep_csrf', crypto.randomBytes(24).toString('base64url'), { httpOnly: false, maxAge });
   return token;
@@ -208,23 +210,30 @@ function ensureCsrfCookie(req, res) {
   return true;
 }
 
+/* Who a candidate's cookie belongs to never changes, and every click asks. The
+   sitting itself is checked in the database each time (server/exam-api.js), so a
+   session remembered a few minutes too long opens nothing. Administrators are not
+   remembered: signing one out has to work at once. */
+const REMEMBER_MS = 5 * 60e3;
+const remembered = new Map();                    // token hash → { id, until }
+
 async function currentUser(req) {
   const token = parseCookies(req).prep_user;
   if (!token) return null;
+  const hash = sha256(token);
+  const known = remembered.get(hash);
+  if (known && known.until > Date.now()) return { id: known.id };
   const row = await q.get(
-    `SELECT u.id, u.username, u.email, u.name, u.verified, u.status, u.interests_json, s.expires_at
-       FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ?`, sha256(token));
-  if (!row) return null;
-  if (row.expires_at <= nowISO()) {
-    await q.run('DELETE FROM user_sessions WHERE token_hash=?', sha256(token));
-    return null;
-  }
-  if (row.status !== 'active') return null;        // a locked account voids the session
-  return {
-    id: row.id, username: row.username, email: row.email, name: row.name,
-    verified: !!row.verified, interests: JSON.parse(row.interests_json || '[]')
-  };
+    `SELECT u.id FROM user_sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`, hash, nowISO());
+  if (!row) { remembered.delete(hash); return null; }
+  remember(hash, row.id);
+  return { id: row.id };
+}
+
+function remember(hash, id) {
+  if (remembered.size > 10000) remembered.clear();
+  remembered.set(hash, { id, until: Date.now() + REMEMBER_MS });
 }
 
 async function requireUser(req, res, next) {
@@ -253,10 +262,7 @@ const LOCK_MS = 15 * 60e3;
  * variable the test gate could raise, on the theory that the gate's own
  * deliberate wrong passwords were locking an account a later step needed. They
  * are not: the bucket below is IP × USERNAME, so each throwaway name in the
- * suite carries its own count and none of them touch the demo student. What a
- * raisable ceiling did instead was silently disable
- * scripts/test-user-api.mjs's brute-force checks - the two that exist to prove
- * this constant does anything. A number the gate can turn off is a number the
+ * suite carries its own count. A number the gate can turn off is a number the
  * gate stops testing.
  */
 const MAX_ATTEMPTS = 5;
@@ -301,14 +307,8 @@ async function clearAllLocks() {
    range is race-free between processes in a way that read-modify-write on a
    shared row is not. */
 
-/** Returns 0 while there is room, or the seconds to wait once the cap is hit. Spends one. */
-async function rateLimit(key, max, windowMs) {
-  const wait = await rateLimitPeek(key, max, windowMs);
-  if (!wait) await rateLimitNote(key);
-  return wait;
-}
-
-/** Like rateLimit but spends NOTHING — for when only a successful action should count. */
+/** Returns 0 while there is room, or the seconds to wait once the cap is hit.
+    Spends nothing: the caller calls rateLimitNote() for what should count. */
 async function rateLimitPeek(key, max, windowMs) {
   const now = Date.now();
   const cutoff = new Date(now - windowMs).toISOString();
@@ -319,7 +319,7 @@ async function rateLimitPeek(key, max, windowMs) {
      0.094 ms against a fresh bucket, 0.106 ms with 145,200 rows in it — because
      `idx_throttle_hits (bucket, at)` means aged-out rows are never visited, and
      because a bucket cannot hold more than `max` rows INSIDE the window: at the
-     cap, rateLimit() stops calling rateLimitNote(). The scan is already bounded
+     cap, its callers stop calling rateLimitNote(). The scan is already bounded
      by the cap itself. Left alone. */
   const hits = await q.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=? AND at > ?', key, cutoff);
   if (hits < max) return 0;
@@ -446,8 +446,10 @@ async function ensureSeedAdmin() {
   const username = process.env.ADMIN_USERNAME || 'admin';
   const password = envPw || generatedPassword();
 
-  await q.run('INSERT INTO admins (username,name,pass_hash,role,active,created_at) VALUES (?,?,?,?,1,?)',
+  /* Another server starting at the same moment may have made it already. */
+  const made = await q.run('INSERT OR IGNORE INTO admins (username,name,pass_hash,role,active,created_at) VALUES (?,?,?,?,1,?)',
     username, process.env.ADMIN_NAME || 'Administrator', hashPassword(password), 'owner', nowISO());
+  if (!made.changes) return null;
   await audit(null, 'admin.seed', 'admins/' + username, { source: envPw ? 'env' : 'default-dev' });
 
   if (!envPw) {
@@ -478,7 +480,7 @@ module.exports = {
   createUserSession, currentUser, requireUser, ensureCsrfCookie,
   throttleKey, isLocked, noteFailure, clearFailures, clearAllLocks,
   totpEnabled, verifySecondFactor, issueRecoveryCodes, recoveryCodesLeft,
-  rateLimit, rateLimitPeek, rateLimitNote,
+  rateLimitPeek, rateLimitNote,
   requireAdmin, csrfGuard,
   ensureSeedAdmin, reportAdminAccounts, generatedPassword, passwordProblem
 };

@@ -28,7 +28,7 @@
  */
 'use strict';
 
-const { q, tx, nowISO } = require('./db');
+const { q, nowISO } = require('./db');
 
 /** Item types a machine can mark outright. The rest wait for a rubric (AI or human). */
 const AUTO_TYPES = ['mcq', 'gap'];
@@ -110,9 +110,6 @@ function meanHalf(values) {
  * overwritten, never appended to.
  */
 async function markAttempt(attemptId) {
-  const att = await q.get('SELECT * FROM attempts WHERE id=?', attemptId);
-  if (!att) return;
-
   /* Every item in the paper, with its stored answer if there is one. LEFT JOIN, not
      JOIN: a blank item still belongs in the denominator, or leaving more blank would
      raise the mark. */
@@ -126,89 +123,87 @@ async function markAttempt(attemptId) {
        JOIN questions qs ON qs.id = si.question_id
        LEFT JOIN attempt_answers aa ON aa.attempt_id = ap.attempt_id AND aa.question_id = si.question_id
       WHERE ap.attempt_id = ?`, attemptId);
+  if (!rows.length) return { answered: 0, total: 0 };
 
   const bySkill = new Map();
-  const stored = new Map();             // mark -> the answer rows that got it
+  const marked = [];                    // answer id, earned, max, note
   const at = nowISO();
 
   /* A skill where the candidate answered nothing at all has nothing to send to
      a rubric marker, so it is scored now — zero, the bottom of the paper's range —
      rather than left pending for a marker that may never be configured. */
-  const answered = new Set(rows.filter(r => (r.given && String(r.given).trim()) || r.audio_key).map(r => r.skill));
+  const done = rows.filter(r => (r.given && String(r.given).trim()) || r.audio_key);
+  const answered = new Set(done.map(r => r.skill));
 
-  await tx(async () => {
-    for (const r of rows) {
-      const bucket = bySkill.get(r.skill) ||
-        { earned: 0, max: 0, pending: 0, marked: 0 };
-      bySkill.set(r.skill, bucket);
+  for (const r of rows) {
+    const bucket = bySkill.get(r.skill) ||
+      { earned: 0, max: 0, pending: 0, marked: 0 };
+    bySkill.set(r.skill, bucket);
 
-      let mark = markItem({ type: r.type, answer: r.answer }, r.given);
+    let mark = markItem({ type: r.type, answer: r.answer }, r.given);
 
-      /* Not machine-markable, but somebody - or something - has already marked it
-         against a rubric and written the result on the row. Rubric marks are on
-         the same 0-1 scale per item as everything else, so they join the same
-         bucket and the skill can finish. Before server/ai-marking.js existed
-         nothing ever wrote these, which is why `overall` was null on every paper
-         ever submitted. */
-      if (!mark && r.earned != null && r.max_score) {
-        mark = { earned: r.earned, max: r.max_score, note: null, alreadyStored: true };
-      }
-
-      if (!mark && !answered.has(r.skill)) mark = { earned: 0, max: 1, note: 'Left blank' };
-
-      if (!mark) {
-        /* Writing and Speaking: waiting on a rubric. Counted separately so we know the skill is unfinished. */
-        bucket.pending += 1;
-        continue;
-      }
-      bucket.earned += mark.earned;
-      bucket.max += mark.max;
-      bucket.marked += 1;
-
-      /* Only leave a trail for items that already have an answer row. A wholly blank
-         item has no row at all; it still counts in the denominator above, and there
-         is no reason to create an empty row just to record "0". */
-      if (r.answer_id && !mark.alreadyStored) {
-        const key = JSON.stringify([mark.earned, mark.max, mark.note]);
-        if (!stored.has(key)) stored.set(key, []);
-        stored.get(key).push(r.answer_id);
-      }
+    /* Not machine-markable, but somebody - or something - has already marked it
+       against a rubric and written the result on the row. Rubric marks are on
+       the same 0-1 scale per item as everything else, so they join the same
+       bucket and the skill can finish. Before server/ai-marking.js existed
+       nothing ever wrote these, which is why `overall` was null on every paper
+       ever submitted. */
+    if (!mark && r.earned != null && r.max_score) {
+      mark = { earned: r.earned, max: r.max_score, note: null, alreadyStored: true };
     }
 
-    /* A paper has a handful of distinct marks (right, wrong, blank), so this is a
-       handful of statements. One per item was nine seconds a paper with the
-       database 80 ms away, holding a pooled connection the whole time. */
-    for (const [key, ids] of stored) {
-      await q.run(`UPDATE attempt_answers SET earned=?, max_score=?, mark_note=?, marked_at=?
-                    WHERE id IN (${ids.map(() => '?').join(',')})`, ...JSON.parse(key), at, ...ids);
+    if (!mark && !answered.has(r.skill)) mark = { earned: 0, max: 1, note: 'Left blank' };
+
+    if (!mark) {
+      /* Writing and Speaking: waiting on a rubric. Counted separately so we know the skill is unfinished. */
+      bucket.pending += 1;
+      continue;
     }
+    bucket.earned += mark.earned;
+    bucket.max += mark.max;
+    bucket.marked += 1;
 
-    const scaled = [];
-    const scores = [];
-    for (const [skill, b] of bySkill) {
-      const value = b.pending ? null : linearScale(b.earned, b.max);
-      if (value != null) scaled.push(value);
-      scores.push([attemptId, skill, b.earned, b.max, value, 'linear', b.pending, at]);
+    /* Only leave a trail for items that already have an answer row. A wholly blank
+       item has no row at all; it still counts in the denominator above, and there
+       is no reason to create an empty row just to record "0". */
+    if (r.answer_id && !mark.alreadyStored) {
+      marked.push([r.answer_id, mark.earned, mark.max, mark.note]);
     }
+  }
 
-    /* An overall mark only means anything once everything markable is marked.
-    Averaging half a paper and calling it the total is a wrong number in the
-    costume of a result.
+  const scaled = [];
+  const scores = [];
+  for (const [skill, b] of bySkill) {
+    const value = b.pending ? null : linearScale(b.earned, b.max);
+    if (value != null) scaled.push(value);
+    scores.push([attemptId, skill, b.earned, b.max, value, 'linear', b.pending, at]);
+  }
 
-    Note what this is NOT: it is not a check that the paper has all four skills.
-    The mean of what a paper contains is arithmetic and is always true of that
-    paper. What cannot be read off part of a paper is the BAND — that is a claim
-    about a whole VPET sitting, and it is withheld by the report (server/code-api.js). */
-    const allSkills = [...bySkill.values()];
-    const complete = allSkills.length > 0 && allSkills.every(b => !b.pending);
-    scores.push([attemptId, 'overall', 0, 0, complete ? meanHalf(scaled) : null, 'mean_round_half', complete ? 0 : 1, at]);
-    await q.run(
-      `INSERT INTO attempt_scores (attempt_id,skill,raw_earned,raw_max,scaled,method,pending,at)
-       VALUES ${scores.map(() => '(?,?,?,?,?,?,?,?)').join(',')}
-       ON CONFLICT(attempt_id,skill) DO UPDATE SET
-         raw_earned=excluded.raw_earned, raw_max=excluded.raw_max, scaled=excluded.scaled,
-         method=excluded.method, pending=excluded.pending, at=excluded.at`, ...scores.flat());
-  });
+  /* An overall mark only means anything once everything markable is marked.
+  Averaging half a paper and calling it the total is a wrong number in the
+  costume of a result.
+
+  Note what this is NOT: it is not a check that the paper has all four skills.
+  The mean of what a paper contains is arithmetic and is always true of that
+  paper. What cannot be read off part of a paper is the BAND — that is a claim
+  about a whole VPET sitting, and it is withheld by the report (server/code-api.js). */
+  const allSkills = [...bySkill.values()];
+  const complete = allSkills.length > 0 && allSkills.every(b => !b.pending);
+  scores.push([attemptId, 'overall', 0, 0, complete ? meanHalf(scaled) : null, 'mean_round_half', complete ? 0 : 1, at]);
+  /* Two statements at once, whatever the length of the paper: one per item was
+     nine seconds a paper with the database 80 ms away. */
+  await Promise.all([marked.length && q.run(
+    `UPDATE attempt_answers SET earned=CAST(v.column2 AS DOUBLE PRECISION), max_score=CAST(v.column3 AS DOUBLE PRECISION),
+            mark_note=v.column4, marked_at=?
+       FROM (VALUES ${marked.map(() => '(?,?,?,?)').join(',')}) v
+      WHERE attempt_answers.id = CAST(v.column1 AS INTEGER)`, at, ...marked.flat()),
+  q.run(
+    `INSERT INTO attempt_scores (attempt_id,skill,raw_earned,raw_max,scaled,method,pending,at)
+     VALUES ${scores.map(() => '(?,?,?,?,?,?,?,?)').join(',')}
+     ON CONFLICT(attempt_id,skill) DO UPDATE SET
+       raw_earned=excluded.raw_earned, raw_max=excluded.raw_max, scaled=excluded.scaled,
+       method=excluded.method, pending=excluded.pending, at=excluded.at`, ...scores.flat())]);
+  return { answered: done.length, total: rows.length };
 }
 
 module.exports = { markAttempt, markItem, linearScale, meanHalf, AUTO_TYPES };

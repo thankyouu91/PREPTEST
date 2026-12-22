@@ -53,6 +53,7 @@
 const { q, nowISO } = require('./db');
 const ai = require('./ai-marking');
 const storage = require('./storage');
+const errors = require('./error-log');
 const { markAttempt } = require('./marking');
 const rubric = require('./rubric');
 const repeat = require('./repeat');
@@ -262,6 +263,7 @@ async function words(row, tries, ctx) {
        out the same thing twenty more times. */
     if (e.budget || isBusy(e)) throw e;
     console.warn('[ai] transcription failed: ' + ai.scrub(e && e.message));
+    errors.note('marking', 'Chép lời: ' + ai.scrub(e && e.message));
     return { retry: 'The recording could not be transcribed. It will be tried again.' };
   }
   /* An empty transcript is ambiguous in the one direction that costs a
@@ -408,12 +410,14 @@ async function markRow(attemptId, row, tries, userId) {
             ? 'the marker ran out of room before it finished'
             : 'the marking service refused the request';
         console.warn('[ai] stopping the pass: ' + why + ' — ' + ai.scrub(e.message));
+        errors.note('marking', ai.scrub(e.message));
         await q.run('UPDATE attempt_answers SET mark_note=?, marked_at=? WHERE id=?',
           'Not marked - ' + why + '. An administrator has to look at the settings.', nowISO(), rowId);
         e.fatal = why;
         throw e;
       }
       console.warn('[ai] item ' + row.question_id + ' could not be marked: ' + ai.scrub(e.message));
+      errors.note('marking', ai.scrub(e.message));
       await q.run('UPDATE attempt_answers SET mark_note=?, marked_at=? WHERE id=?',
         'Not marked yet - the marker could not be reached. It will be tried again.', nowISO(), rowId);
       if (isBusy(e)) throw e;
@@ -762,6 +766,7 @@ async function run(attemptId, opts) {
         break;
       }
       console.warn('[ai] item ' + row.question_id + ' threw: ' + ai.scrub(e && e.message));
+      errors.note('marking', ai.scrub(e && e.message));
       r = 'failed';
     }
     if (r === 'marked') marked++;
@@ -803,6 +808,7 @@ async function work(job) {
     job.resolve(await run(job.id, job.opts));
   } catch (e) {
     console.warn('[ai] attempt ' + job.id + ': the marking pass stopped: ' + ai.scrub(e && e.message));
+    errors.note('marking', ai.scrub(e && e.message));
     job.resolve({ marked: 0, failed: 0, skipped: 0, error: ai.scrub(e && e.message) });
   } finally {
     inFlight.delete(job.id);

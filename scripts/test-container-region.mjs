@@ -1,6 +1,7 @@
 /**
  * The container must not stay in Hong Kong: Cloudflare only takes a hint, and the
- * marking services refuse calls from there. And markers start when papers queue up.
+ * marking services refuse calls from there. And markers start when papers queue up,
+ * more servers when many people sit at once.
  *
  * Run: node scripts/test-container-region.mjs
  */
@@ -54,13 +55,34 @@ ok(r.starts === 0 && r.running, 'One already running is never moved under a cand
 /** Which markers one run of the cron keeps going with this many papers waiting. */
 async function markers(papers) {
   const asked = [];
-  const env = { APP: { getByName: name => ({ async status() { asked.push(name); return { papers }; } }) } };
+  const env = { APP: { getByName: name => ({ async status() { asked.push(name); return { papers }; }, setServers() {} }) } };
   await worker.scheduled({}, env);
   return asked.filter(n => n !== 'app-ne').length;
 }
 const sizes = [];
 for (const n of [0, 15, 16, 125, 126, 500, 5000]) sizes.push(await markers(n));
 ok(sizes.join() === '0,0,1,1,2,4,4', 'Markers: none for a class, four for five hundred, never more', sizes.join());
+
+/** The servers in use after one run of the cron, and who answers what. */
+let list;
+const crowd = (sitting, down) => ({ APP: { getByName: name => ({
+  async status() { if (name === down) throw new Error('did not start'); return { sitting }; },
+  setServers(l) { list = l; }, servers: async () => list, fetch: async () => name
+}) } });
+const use = [];
+for (const n of [0, 149, 150, 300, 650, 9000]) { await worker.scheduled({}, crowd(n)); use.push(list.length); }
+ok(use.join() === '1,1,2,3,4,4', 'Servers: one for a class, four for six hundred and fifty, never more', use.join());
+await worker.scheduled({}, crowd(650, 'app-ne-2'));
+ok(list.join() === '0,1,3', 'One that does not start gets no visitors', list.join());
+const env = crowd(650), jobs = [];
+await worker.scheduled({}, env);
+const ask = (path, cookie) => worker.fetch(new Request('https://x' + path, { headers: cookie ? { cookie } : {} }), env, { waitUntil: p => jobs.push(p) });
+await ask('/'); await Promise.all(jobs);
+const got = await Promise.all(Array.from({ length: 200 }, (_, i) => ask('/api/attempts/current', 'a=1; prep_user=tok' + i)));
+const again = await Promise.all(Array.from({ length: 200 }, (_, i) => ask('/api/attempts/1/answers', 'prep_user=tok' + i + '; b=2')));
+ok(new Set(got).size === 4 && got.join() === again.join(), 'Candidates are spread over all four, and each keeps theirs', JSON.stringify([...new Set(got)]));
+const staff = await Promise.all(['/admin/', '/api/admin/codes', '/admin'].map(p => ask(p, 'prep_user=tok1; prep_admin=x')));
+ok(staff.every(n => n === 'app-ne'), 'Administrators always reach the first server', staff.join());
 
 let started;
 const m = new App({

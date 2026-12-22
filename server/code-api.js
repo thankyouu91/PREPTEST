@@ -21,7 +21,8 @@ const roles = require('./roles');
 const bands = require('./bands');
 const content = require('./report-content');
 const xlsx = require('./xlsx');
-const { openAttempt } = require('./exam-api');
+const { openAttempt, paperFor } = require('./exam-api');
+const { papers } = require('./paper');
 const aiMarking = require('./ai-marking');
 
 const router = asyncRoutes(express.Router());
@@ -56,35 +57,36 @@ function makeTin(at) {
 async function issueCodes({ level, candidates, adminId }) {
   const testId = LEVEL_TEST[level];
   const at = nowISO();
-  const out = [];
   let batchId = null;
+  /* One statement for the whole list: a class of 500 took two minutes one by one.
+     Two codes or TINs coming out the same is a one in many millions chance; the
+     unique index then refuses the lot and the person presses the button again. */
+  const out = candidates.map(c => {
+    let tin = makeTin(at);
+    while (tin.startsWith('9300')) tin = makeTin(at);
+    return { code: makeCode(), tin, candidateName: c.name || '', candidateDob: c.dob || '', level };
+  });
   await tx(async () => {
     const b = await q.run('INSERT INTO batches (name,unlock_type,unlock_ref,qty,expires_at,created_at,created_by) VALUES (?,?,?,?,?,?,?)',
       'Level ' + level + ' · ' + at.slice(0, 10) + ' · ' + candidates.length + ' mã', 'test', testId, candidates.length, null, at, adminId || null);
     batchId = Number(b.lastInsertRowid);
-    for (const c of candidates) {
-      let code = makeCode();
-      while (await q.val('SELECT 1 FROM codes WHERE code=?', code)) code = makeCode();
-      let tin = makeTin(at);
-      while (tin.startsWith('9300') || await q.val('SELECT 1 FROM codes WHERE tin=?', tin)) tin = makeTin(at);
-      await q.run(`INSERT INTO codes (code,batch_id,unlock_type,unlock_ref,status,candidate_name,candidate_dob,tin,created_at,created_by)
-                   VALUES (?,?,?,?,'unused',?,?,?,?,?)`,
-        code, batchId, 'test', testId, c.name || null, c.dob || null, tin, at, adminId || null);
-      out.push({ code, tin, candidateName: c.name || '', candidateDob: c.dob || '', level });
-    }
+    await q.run(`INSERT INTO codes (code,batch_id,unlock_type,unlock_ref,status,candidate_name,candidate_dob,tin,created_at,created_by)
+                 VALUES ${out.map(() => "(?,?,'test',?,'unused',?,?,?,?,?)").join(',')}`,
+      ...out.flatMap(c => [c.code, batchId, testId, c.candidateName || null, c.candidateDob || null, c.tin, at, adminId || null]));
   });
   return { batchId, codes: out };
 }
 
-/** The hidden account a code signs its candidate in as; created on first entry. */
-async function codeUser(code) {
-  const username = 'code-' + code.id;
-  const have = await q.val('SELECT id FROM users WHERE username=?', username);
-  if (have) return Number(have);
-  const r = await q.run(`INSERT INTO users (username,email,name,verified,status,created_at)
-                         VALUES (?,?,?,1,'active',?)`,
-    username, username + '@codes.invalid', code.candidate_name || 'Thí sinh', nowISO());
-  return Number(r.lastInsertRowid);
+/** The hidden account an unused code signs its candidate in as. Asked for together
+    with the code itself, so it finds the row by what was typed. */
+async function codeUser(codeStr) {
+  const r = await q.get(
+    `INSERT INTO users (username,email,name,verified,status,created_at)
+     SELECT 'code-' || id, 'code-' || id || '@codes.invalid', COALESCE(candidate_name, 'Thí sinh'), 1, 'active', ?
+       FROM codes WHERE code=? AND status='unused' AND unlock_type='test' AND tin IS NOT NULL
+     ON CONFLICT(username) DO UPDATE SET name=excluded.name
+     RETURNING id`, nowISO(), codeStr);
+  return r && Number(r.id);
 }
 
 /**
@@ -101,38 +103,30 @@ async function codeUser(code) {
 async function enterCode(raw) {
   const codeStr = normalizeCode(raw);
   if (!codeStr) return null;
-  for (let pass = 0; pass < 2; pass++) {
-    const c = await q.get('SELECT * FROM codes WHERE code=?', codeStr);
+  for (let pass = 0; pass < 3; pass++) {
+    const [c, userId] = await Promise.all([q.get('SELECT * FROM codes WHERE code=?', codeStr), codeUser(codeStr)]);
     if (!c || c.status === 'revoked' || c.unlock_type !== 'test' || !c.tin) return null;
     if (c.expires_at && c.expires_at.slice(0, 10) < nowISO().slice(0, 10)) return null;
 
-    if (c.status === 'unused') {
-      let opened = null;
-      const fail = new Error('rollback');
-      try {
-        await tx(async () => {
-          const at = nowISO();
-          const won = await q.run("UPDATE codes SET status='redeemed', redeemed_at=? WHERE id=? AND status='unused'", at, c.id);
-          if (!won.changes) return;                     // somebody else got there first
-          const userId = await codeUser(c);
-          await q.run('UPDATE codes SET user_id=? WHERE id=?', userId, c.id);
-          const r = await openAttempt(userId, c.unlock_ref, c.id);
-          if (r.error) { opened = r; throw fail; }      // undo the claim: the code stays unused
-          opened = { userId, attemptId: r.attemptId };
-        });
-      } catch (e) {
-        if (e !== fail) throw e;
-      }
-      if (opened) return opened;
-      continue;                                         // lost the race: read it again as redeemed
+    if (c.status === 'unused' && userId) {
+      const paper = await paperFor(c.unlock_ref);
+      if (paper.error) return paper;                    // nothing claimed: the code stays unused
+      const attemptId = await tx(async () => {
+        const won = await q.run("UPDATE codes SET status='redeemed', redeemed_at=?, user_id=? WHERE id=? AND status='unused'",
+          nowISO(), userId, c.id);
+        return won.changes ? openAttempt(userId, c.unlock_ref, c.id) : null;
+      });
+      if (attemptId) return { userId, attemptId };
     }
+    if (c.status === 'unused') continue;                // lost the race: read it again as redeemed
 
     /* Redeemed. Only a code redeemed by THIS flow resumes — a legacy code that
        went to a real account must never sign anyone in as that account. */
     if (!c.user_id) return null;
-    const u = await q.get('SELECT id, username FROM users WHERE id=?', c.user_id);
+    const [u, att] = await Promise.all([
+      q.get('SELECT id, username FROM users WHERE id=?', c.user_id),
+      q.get('SELECT id, status FROM attempts WHERE code_id=? AND user_id=? ORDER BY id DESC LIMIT 1', c.id, c.user_id)]);
     if (!u || u.username !== 'code-' + c.id) return null;
-    const att = await q.get('SELECT id, status FROM attempts WHERE code_id=? AND user_id=? ORDER BY id DESC LIMIT 1', c.id, u.id);
     if (!att) return null;
     if (att.status === 'in_progress') return { userId: u.id, attemptId: att.id };
     return { userId: u.id, done: true, tin: c.tin };
@@ -188,8 +182,12 @@ function grade(att, testLevel, rows) {
 async function reportOf(tin) {
   const c = await q.get('SELECT * FROM codes WHERE tin=?', tin);
   if (!c) return null;
-  const att = await q.get('SELECT * FROM attempts WHERE code_id=? ORDER BY id DESC LIMIT 1', c.id);
-  const test = await q.get('SELECT id, title, family_id, level FROM tests WHERE id=?', att ? att.test_id : c.unlock_ref);
+  const [att, paper, brand] = await Promise.all([
+    q.get('SELECT * FROM attempts WHERE code_id=? ORDER BY id DESC LIMIT 1', c.id),
+    papers(),
+    q.val("SELECT value FROM settings WHERE key='brand.name'")
+  ]);
+  const test = paper.tests.get(att ? att.test_id : c.unlock_ref);
   const level = levelOfTest(test ? test.id : c.unlock_ref);
   const { skills, overall, submitted } = await scoresOf(att, test && test.level);
 
@@ -199,8 +197,8 @@ async function reportOf(tin) {
   const waiting = skills.filter(s => s.pending);
   let status = overall ? 'ready' : 'pending';
   if (submitted && !overall) {
-    const modelReady = await aiMarking.ready();
-    const canMark = { writing: modelReady, speaking: modelReady && await aiMarking.canTranscribe() };
+    const [modelReady, sttReady] = await Promise.all([aiMarking.ready(), aiMarking.canTranscribe()]);
+    const canMark = { writing: modelReady, speaking: modelReady && sttReady };
     if (!waiting.some(s => canMark[s.skill])) status = 'ready';
   }
   const NAMES = { speaking: 'Nói', listening: 'Nghe', writing: 'Viết', reading: 'Đọc' };
@@ -227,7 +225,7 @@ async function reportOf(tin) {
     overall,
     skills,
     descriptors,
-    brand: (await q.val("SELECT value FROM settings WHERE key='brand.name'")) || '',
+    brand: brand || '',
     disclaimer: 'Kết quả thi thử nội bộ, dùng để tham khảo. Không phải chứng chỉ chính thức.'
   };
 }
@@ -258,9 +256,8 @@ router.get('/report/:tin', async (req, res) => {
   const tin = String(req.params.tin || '');
   const none = () => res.status(404).json({ error: 'Không tìm thấy báo cáo.' });
   if (!/^\d{12}$/.test(tin)) return none();
-  const owner = await q.val('SELECT user_id FROM codes WHERE tin=?', tin);
+  const [owner, user] = await Promise.all([q.val('SELECT user_id FROM codes WHERE tin=?', tin), A.currentUser(req)]);
   if (owner == null) return none();
-  const user = await A.currentUser(req);
   if (!(user && Number(user.id) === Number(owner)) && !await A.currentAdmin(req)) return none();
   const out = await reportOf(tin);
   if (!out) return none();

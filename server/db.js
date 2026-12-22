@@ -70,6 +70,15 @@ db.exec('PRAGMA busy_timeout = ' + Number(process.env.PREP_BUSY_TIMEOUT_MS || 50
    there is now a second reader: server/schema.js translates this same text into
    PostgreSQL for the move off SQLite. One definition, two dialects — a schema
    copied into a second file is a schema that is wrong within a month. */
+const ERROR_LOG_SQL = `CREATE TABLE IF NOT EXISTS error_log (
+  day     TEXT NOT NULL,
+  source  TEXT NOT NULL,
+  message TEXT NOT NULL,
+  n       INTEGER NOT NULL,
+  last_at TEXT NOT NULL,
+  PRIMARY KEY (day, source, message)
+);`;
+
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS admins (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -326,6 +335,8 @@ CREATE TABLE IF NOT EXISTS ai_marking_backlog (
   last_note  TEXT,
   updated_at TEXT NOT NULL
 );
+
+${ERROR_LOG_SQL}
 
 /* One row per criterion per marked item — the working behind a Writing or
    Speaking mark, kept so a learner can see WHY, and so a disputed score can be
@@ -1191,6 +1202,19 @@ async function connectEngine() {
     "SELECT COUNT(*) c FROM information_schema.tables WHERE table_schema = current_schema()");
   if (Number(n) === 0) {
     throw new Error('PostgreSQL is reachable but empty. Run: PG_URL=… npm run pg:migrate -- --yes');
+  }
+
+  /* Supabase publishes the public schema on an address of its own, open to anybody
+     with the project's public key, unless a table has row security. This program
+     owns the tables, and row security does not apply to the owner.
+     The error log is made here because it is newer than the live database. */
+  try {
+    await pgHandle.pool.query(ERROR_LOG_SQL);
+    await pgHandle.pool.query(`DO $$ DECLARE t regclass; BEGIN
+      FOR t IN SELECT oid FROM pg_class WHERE relnamespace = current_schema()::regnamespace AND relkind = 'r' AND NOT relrowsecurity
+      LOOP EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', t); END LOOP; END $$`);
+  } catch (e) {
+    console.error('[db] row security or the error log could not be set up: ' + (e && e.message));
   }
 
   /* Present is not the same as current.

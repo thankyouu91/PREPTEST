@@ -194,9 +194,12 @@ try {
     const { spendPlay } = require_('../server/exam-api.js');
     const it = await db.q.get(`SELECT si.question_id, si.section_id FROM section_items si
       JOIN attempt_parts ap ON ap.section_id=si.section_id WHERE ap.attempt_id=? LIMIT 1`, raced[0].attemptId);
+    await db.q.run('UPDATE attempt_parts SET started_at=? WHERE attempt_id=? AND section_id=?', new Date().toISOString(), raced[0].attemptId, it.section_id);
     const plays = await Promise.all([1, 2, 3, 4, 5, 6].map(() =>
-      spendPlay(raced[0].attemptId, it.question_id, it.section_id, 'replays_used', 1)));
-    ok(plays.filter(Boolean).length === 1, 'six simultaneous plays of a once-only item → one counted', JSON.stringify(plays));
+      spendPlay({ params: { id: raced[0].attemptId }, user: { id: raced[0].userId } }, it.question_id, false, 1)));
+    ok(plays.filter(p => p != null).length === 1, 'six simultaneous plays of a once-only item → one counted', JSON.stringify(plays));
+    ok(Number(await db.q.val("SELECT COUNT(*) c FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' AND NOT relrowsecurity")) === 0,
+      'every table has row security, so Supabase’s public address shows none of them');
     /* The coordinator dashboard: grouped counts, IN (…) placeholders, EXISTS. */
     const ops = require_('../server/ops-api.js');
     await call('ops.dashboard() — readiness, per-level counts, live list',

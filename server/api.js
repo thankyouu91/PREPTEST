@@ -17,6 +17,7 @@ const EXAM_FORMATS = require('./data/exam-formats');
 const storage = require('./storage');
 const codeApi = require('./code-api');
 const ops = require('./ops-api');
+const { forget: forgetPapers } = require('./paper');
 
 const router = asyncRoutes(express.Router());
 router.use(express.json({ limit: '1mb' }));
@@ -121,6 +122,11 @@ router.get('/admin/me', async (req, res) => {
 
 /* Everything below here needs a signed-in admin + CSRF */
 router.use('/admin', A.requireAdmin, A.csrfGuard);
+/* Any edit may have changed a paper, so the copy in memory goes. */
+router.use('/admin', (req, res, next) => {
+  if (req.method !== 'GET') { forgetPapers(); res.on('finish', forgetPapers); }
+  next();
+});
 
 /* ============================ REPORTS ============================
    The exam coordinator's dashboard (public/admin/index.html): readiness to run
@@ -1651,9 +1657,7 @@ const aiBudget = require('./ai-budget');
 
 /* Everything on this credential - reading its status included, since the key
    hint and the endpoint are its shape - needs `secrets.manage`, which only the
-   top level holds. It used to be `requireOwner`, a direct test of the role;
-   the capability says the same thing and says it in the one place that also
-   answers what a manager and a teacher may do. See server/roles.js. */
+   top level holds. See server/roles.js. */
 
 router.get('/admin/ai', roles.requireCap('secrets.manage'), async (req, res) => {
   const s = await aiMarking.settings();

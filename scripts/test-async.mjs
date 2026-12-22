@@ -38,7 +38,7 @@ const FILES = [
 ];
 
 /* The scripts reach into the same modules, and four of them broke on exactly
-   this during the migration — `A2.rateLimit(…) === 0` compared a Promise to a
+   this during the migration — `A2.rateLimitPeek(…) === 0` compared a Promise to a
    number and reported a rate limit that was not working. A test that lies about
    a rate limit is worse than no test, so they are checked too. */
 const SCRIPTS = [

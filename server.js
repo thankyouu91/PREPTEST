@@ -16,6 +16,7 @@ const A = require('./server/auth');
 const security = require('./server/security');
 const lifecycle = require('./server/lifecycle');
 const db = require('./server/db');
+const errors = require('./server/error-log');
 const { q, attachBankAudio } = db;
 const { asyncRoutes } = require('./server/async-route');
 
@@ -32,9 +33,23 @@ app.set('trust proxy', security.TRUST_PROXY);
    global: a header set per handler is a header the next handler forgets, and a
    rate limit attached per route is a rate limit the next route does without.
    See server/security.js and docs/SECURITY.md. */
+app.use(errorReport);
 app.use(security.baseHeaders);
 app.use(security.writeLimit);
 app.use(security.readLimit);
+
+/* Every answer that failed or took too long goes into the daily report. A recording
+   is not timed: how long it takes is the candidate's own connection. */
+const SLOW_MS = 3000;
+function errorReport(req, res, next) {
+  const from = Date.now();
+  res.on('finish', () => {
+    const what = req.method + ' ' + req.originalUrl.split('?')[0].replace(/\d+/g, '#');
+    if (res.statusCode >= 500) errors.note('server', res.statusCode + ' ' + what + (res.locals.why ? ': ' + res.locals.why : ''));
+    else if (Date.now() - from > SLOW_MS && !what.endsWith('/recording')) errors.note('slow', what);
+  });
+  next();
+}
 
 const PUB = path.join(__dirname, 'public');
 const PORT = process.env.PORT || 3000;
@@ -58,10 +73,12 @@ app.get('/healthz', async (req, res) => {
   try {
     if (await q.val('SELECT 1 AS one') !== 1) throw new Error('the database answered, but not with 1');
     /* The Worker that starts this container asks as host "container", and needs to
-       know which country it landed in and how many papers wait to be marked
+       know which country it landed in, how many papers wait to be marked and how
+       many people are in the middle of one
        (cloudflare/src/index.js). Nobody outside can send that host. */
     res.json(req.headers.host === 'container'
-      ? { ok: true, country: process.env.CLOUDFLARE_COUNTRY_A2, papers: await require('./server/ai-marking-run').load() }
+      ? { ok: true, country: process.env.CLOUDFLARE_COUNTRY_A2, papers: await require('./server/ai-marking-run').load(),
+          sitting: await examApi.sitting() }
       : { ok: true });
   } catch (e) {
     console.error('[healthz] database check failed: ' + (e && e.message));
@@ -290,6 +307,7 @@ app.use((req, res) => {
    request is a free description of the inside of the process. */
 app.use((err, req, res, next) => {
   console.error(`[500] ${req.method} ${req.originalUrl}`, (err && err.stack) || err);
+  res.locals.why = err && err.message;
   if (res.headersSent) return next(err);
   const wantsJson = req.path.startsWith('/api/') ||
     String(req.headers.accept || '').includes('application/json');
@@ -344,6 +362,7 @@ function startBackgroundJobs() {
 
   /* A crash exits non-zero so a supervisor restarts it; SIGTERM drains and exits 0. */
   lifecycle.install(app.listen(PORT, async () => {
+    errors.note('start', 'Máy chủ khởi động');
     console.log(`Test Prep chạy tại http://localhost:${PORT}`);
     console.log(`  · Thí sinh:  http://localhost:${PORT}/`);
     console.log(`  · Quản trị:  http://localhost:${PORT}/admin/`);

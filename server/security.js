@@ -162,6 +162,21 @@ const WRITE_PER_MIN = Math.max(1, parseInt(process.env.WRITE_PER_MIN, 10) || 300
 const WINDOW_MS = 60e3;
 const SAFE = ['GET', 'HEAD', 'OPTIONS'];
 
+/* Counted in memory. A count kept in the database cost two trips to it, 160 ms, on
+   every click of every candidate. The limits that stop guessing (passwords, codes,
+   TINs) stay in the database: see server/auth.js.
+   shortcut: each container counts for itself, so with N of them the ceiling is N
+   times higher; move it to the edge if that ever matters. */
+let counts = new Map();
+let windowEnds = 0;
+function overLimit(key, max) {
+  const now = Date.now();
+  if (now >= windowEnds) { counts = new Map(); windowEnds = now + WINDOW_MS; }
+  const n = (counts.get(key) || 0) + 1;
+  counts.set(key, n);
+  return n > max ? Math.ceil((windowEnds - now) / 1000) : 0;
+}
+
 /* Keyed on the session cookie rather than the resolved account, so the limiter
    costs no database lookup: whoever holds the cookie is who is being counted,
    which is exactly the unit a stolen session is spent in. Hashed because a
@@ -176,12 +191,12 @@ function writeKey(req) {
   return 'write|' + (req.ip || '?') + '|' + who;
 }
 
-async function writeLimit(req, res, next) {
+function writeLimit(req, res, next) {
   if (SAFE.includes(req.method)) return next();
   /* A whole exam room enters its codes from one address in the same minute. This
      route counts its own wrong guesses, per address (ENTER_MISSES). */
   if (req.path === '/api/code/enter') return next();
-  const wait = await A.rateLimit(writeKey(req), WRITE_PER_MIN, WINDOW_MS);
+  const wait = overLimit(writeKey(req), WRITE_PER_MIN);
   if (wait) {
     res.setHeader('Retry-After', String(wait));
     return res.status(429).json({
@@ -203,8 +218,7 @@ async function writeLimit(req, res, next) {
  * that helps and a limit that gets in the way:
  *
  * **Only `/api/`.** Pages, the stylesheet and the fonts go through express's
- * static handler and cost almost nothing; counting them would put a database
- * write in front of every image on the site.
+ * static handler and cost almost nothing.
  *
  * **Only when signed in.** An anonymous caller can reach `/api/catalog` and
  * little else — public catalogue data, the same for everyone. Metering it would
@@ -227,12 +241,12 @@ function readKey(req) {
   return 'read|' + crypto.createHash('sha256').update(session).digest('hex').slice(0, 16);
 }
 
-async function readLimit(req, res, next) {
+function readLimit(req, res, next) {
   if (!SAFE.includes(req.method)) return next();          // writeLimit's business
   if (!req.path.startsWith('/api/')) return next();
   const key = readKey(req);
   if (!key) return next();
-  const wait = await A.rateLimit(key, READ_PER_MIN, WINDOW_MS);
+  const wait = overLimit(key, READ_PER_MIN);
   if (wait) {
     res.setHeader('Retry-After', String(wait));
     return res.status(429).json({
@@ -244,7 +258,7 @@ async function readLimit(req, res, next) {
 
 module.exports = {
   baseHeaders, writeLimit, writeKey, readLimit, readKey,
-  checkDeployment, resetWarnings,
+  checkDeployment, resetWarnings, spent: key => counts.get(key) || 0,
   resolveTrustProxy, TRUST_PROXY,
   PERMISSIONS_POLICY, API_CSP, HSTS, WRITE_PER_MIN, READ_PER_MIN, WINDOW_MS
 };

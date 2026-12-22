@@ -85,6 +85,24 @@ const a2p = (dd) => dd.distribution[1].find(b => b.cefr === 'A2+').n;
 ok(a2p(d) - a2p(before) === 1, 'the marked Level 1 result lands in A2+');
 ok(d.distribution[2].reduce((a, b) => a + b.n, 0) === before.distribution[2].reduce((a, b) => a + b.n, 0), 'an unmarked result is not in the bars');
 
+/* The daily report: the same trouble is one row with a number, secrets do not get in. */
+const errors = require_('../server/error-log.js');
+const quiet = (await ops.daily())[0].errors;
+for (let i = 0; i < 3; i++) errors.note('server', '500 GET /x req_' + i + 'abcdefghijk: broke');
+errors.note('browser', 'mã ABCD-1234-WXYZ');
+errors.note('start', 'Máy chủ khởi động');
+await errors.flush();
+errors.note('server', '500 GET /x req_9abcdefghijk: broke');
+await errors.flush();
+const week = await ops.daily();
+const broke = week[0].list.find(e => /broke/.test(e.message));
+ok(week.length === 7 && week[0].day === errors.dayOf(Date.now()), 'daily report: seven days, today first');
+ok(broke && broke.n === 4 && broke.message === '500 GET /x …: broke', 'the same error four times is one row saying 4', broke);
+ok(week[0].list.some(e => e.message === 'mã …'), 'an exam code is not kept in the error log', week[0].list);
+ok(week[0].errors - quiet === 5, 'a start is listed but is not an error', week[0].errors - quiet);
+ok(week[0].submitted >= 2 && week[0].marked >= 1 && week[0].marked < week[0].submitted, 'hand-ins and finished marks are counted by day', week[0]);
+ok(errors.dayOf(Date.parse('2026-12-22T17:30:00Z')) === '2026-12-23', 'the day changes at midnight in Vietnam');
+
 const r = d.readiness;
 const st = k => (r.items.find(i => i.key === k) || {}).state;
 ok(['writing', 'speaking', 'storage', 'paper1', 'paper2'].every(k => st(k)), 'every readiness item is present', r.items.map(i => i.key));

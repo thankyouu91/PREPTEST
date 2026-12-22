@@ -183,25 +183,23 @@ try {
   });
 
   /* A page, the stylesheet, a font: through express's static handler and nearly
-     free. Metering them would put a database write in front of every image.
+     free, so they are not counted.
 
-     Counted from `throttle_hits` rather than from whether next() ran, and that
+     Read from the counter itself rather than from whether next() ran, and that
      correction matters: the first version of this check asserted only that the
      request passed, which it does either way while the count is under the
      ceiling. Deleting the `/api/` narrowing left it green. What has to be
      asserted is that NO ALLOWANCE WAS SPENT. */
-  const { q: sq } = createRequire(import.meta.url)('../server/db.js');
   const probeCookie = 'prep_user=' + 'q'.repeat(20);
   const probeKey = security.readKey(readReq('GET', probeCookie));
-  await sq.run('DELETE FROM throttle_hits WHERE bucket=?', probeKey);
   for (const p of ['/', '/tailwind-built.css', '/prep/hoc/', '/fonts/x.woff2', '/']) {
     await security.readLimit(readReq('GET', probeCookie, p), fakeRes(), () => {});
   }
-  const spentOnPages = await sq.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=?', probeKey);
+  const spentOnPages = security.spent(probeKey);
   ok(spentOnPages === 0, 'Five page and asset reads spend NO read allowance at all', String(spentOnPages));
 
   await security.readLimit(readReq('GET', probeCookie, '/api/attempts/current'), fakeRes(), () => {});
-  const spentOnApi = await sq.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=?', probeKey);
+  const spentOnApi = security.spent(probeKey);
   ok(spentOnApi === 1, 'and one /api/ read spends exactly one', String(spentOnApi));
 
   /* Signed out, the only key available is the IP — and one school behind one
@@ -284,10 +282,11 @@ try {
   const RL = 'probe-window|' + Date.now();
   ok(await A2.rateLimitPeek(RL, 3, 60e3) === 0, 'An untouched key has its full allowance');
   ok(await A2.rateLimitPeek(RL, 3, 60e3) === 0, 'And asking twice does not spend any of it');
-  await A2.rateLimit(RL, 3, 60e3);
-  await A2.rateLimit(RL, 3, 60e3);
-  ok(await A2.rateLimit(RL, 3, 60e3) === 0, 'Three go through');
-  const wait = await A2.rateLimit(RL, 3, 60e3);
+  await A2.rateLimitNote(RL);
+  await A2.rateLimitNote(RL);
+  ok(await A2.rateLimitPeek(RL, 3, 60e3) === 0, 'Three go through');
+  await A2.rateLimitNote(RL);
+  const wait = await A2.rateLimitPeek(RL, 3, 60e3);
   ok(wait > 0, 'The fourth is refused', String(wait));
   /* 0 means "go ahead" to every caller, so a window with under a second left
      must still answer 1 rather than rounding down into an open door. */

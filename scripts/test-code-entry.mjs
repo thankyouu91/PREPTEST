@@ -111,8 +111,10 @@ const { spendPlay } = require_('../server/exam-api.js');
 const sit = await C.enterCode((await C.issueCodes({ level: 1, candidates: [{ name: 'P' }] })).codes[0].code);
 const item = await q.get(`SELECT si.question_id, si.section_id FROM section_items si JOIN attempt_parts ap ON ap.section_id=si.section_id
                            WHERE ap.attempt_id=? AND ap.part='E' LIMIT 1`, sit.attemptId);
-const plays = await Promise.all(Array.from({ length: 10 }, () => spendPlay(sit.attemptId, item.question_id, item.section_id, 'replays_used', 1)));
-ok(plays.filter(Boolean).length === 1, 'parallel plays: one allowed, the rest refused', plays);
+await q.run('UPDATE attempt_parts SET started_at=? WHERE attempt_id=? AND section_id=?', new Date().toISOString(), sit.attemptId, item.section_id);
+const asker = { params: { id: sit.attemptId }, user: { id: sit.userId } };
+const plays = await Promise.all(Array.from({ length: 10 }, () => spendPlay(asker, item.question_id, false, 1)));
+ok(plays.filter(p => p != null).length === 1, 'parallel plays: one allowed, the rest refused', plays);
 ok(Number(await q.val('SELECT replays_used FROM attempt_answers WHERE attempt_id=? AND question_id=?', sit.attemptId, item.question_id)) === 1,
   'and the counter says 1');
 
