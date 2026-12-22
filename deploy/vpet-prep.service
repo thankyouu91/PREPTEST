@@ -11,7 +11,7 @@
 # this does not kill a request mid-flight.
 
 [Unit]
-Description=VPET Prep
+Description=Test Prep
 After=network-online.target
 Wants=network-online.target
 

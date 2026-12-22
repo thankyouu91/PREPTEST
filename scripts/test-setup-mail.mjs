@@ -67,7 +67,7 @@ const countAssignments = (file, key) =>
   readFileSync(file, 'utf8').split('\n').filter(l => new RegExp('^\\s*(export\\s+)?' + key + '\\s*=').test(l)).length;
 
 const seed = (file, body) => writeFileSync(file, body, { mode: 0o600 });
-const NORMAL = `# VPET Prep\nNODE_ENV=production\nPORT=3000\nTOKEN_ENCRYPTION_KEY=${TOKEN}\nAWS_REGION=ap-southeast-1\n`;
+const NORMAL = `# Test Prep\nNODE_ENV=production\nPORT=3000\nTOKEN_ENCRYPTION_KEY=${TOKEN}\nAWS_REGION=ap-southeast-1\n`;
 
 const BASE = ['--user', 'vpetprep@gmail.com', '--base-url', 'https://d1tjeiogootdxv.cloudfront.net',
   '--password-stdin', '--yes'];
@@ -93,10 +93,10 @@ try {
       'PUBLIC_BASE_URL is set, so reset links do not point at the origin over plain HTTP');
 
     // The trap this whole script exists for: `<` is a redirection to the shell.
-    ok(env.MAIL_FROM === 'VPET Prep <vpetprep@gmail.com>',
+    ok(env.MAIL_FROM === 'Test Prep <vpetprep@gmail.com>',
       'MAIL_FROM keeps its display name AND its angle brackets, quoted so the shell reads them back',
       env.MAIL_FROM);
-    ok(/^MAIL_FROM='VPET Prep <vpetprep@gmail\.com>'$/m.test(readFileSync(f, 'utf8')),
+    ok(/^MAIL_FROM='Test Prep <vpetprep@gmail\.com>'$/m.test(readFileSync(f, 'utf8')),
       'The line on disk is quoted, not bare');
 
     ok(statSync(f).mode & 0o777 ? (statSync(f).mode & 0o777) === 0o600 : false,
@@ -143,7 +143,7 @@ try {
     // The exact damage the documentation warns about: an unquoted MAIL_FROM,
     // with the token below it, so the token is currently unset.
     const f = envPath('broken.env');
-    seed(f, `NODE_ENV=production\nMAIL_FROM=VPET Prep <a@gmail.com>\nTOKEN_ENCRYPTION_KEY=${TOKEN}\n`);
+    seed(f, `NODE_ENV=production\nMAIL_FROM=Test Prep <a@gmail.com>\nTOKEN_ENCRYPTION_KEY=${TOKEN}\n`);
     ok(!parses(f), 'The seeded file does not parse (the premise of this case)');
     ok(sourced(f).TOKEN_ENCRYPTION_KEY === undefined,
       'And a shell sourcing it gets no TOKEN_ENCRYPTION_KEY at all — this is the outage');
@@ -227,7 +227,7 @@ try {
   {
     const f = envPath('warn.env');
     seed(f, NORMAL);
-    run(['--env-file', f, '--user', 'vpetprep@gmail.com', '--from', 'VPET Prep <no-reply@vpetprep.vn>',
+    run(['--env-file', f, '--user', 'vpetprep@gmail.com', '--from', 'Test Prep <no-reply@vpetprep.vn>',
       '--base-url', 'https://d1tjeiogootdxv.cloudfront.net', '--password-stdin', '--yes'],
     { stdin: APPPW + '\n' });
     const c = run(['--env-file', f, '--check']);
@@ -243,7 +243,7 @@ try {
     ok(!/^\s*✗/m.test(c2.out), '--check on a parseable file reports no syntax error');
 
     const h = envPath('badsyntax.env');
-    seed(h, 'NODE_ENV=production\nMAIL_FROM=VPET Prep <a@b.com>\n');
+    seed(h, 'NODE_ENV=production\nMAIL_FROM=Test Prep <a@b.com>\n');
     const c3 = run(['--env-file', h, '--check']);
     ok(/cú pháp SAI/.test(c3.out + c3.err), 'A broken file is reported as broken');
     ok(/syntax error/.test(c3.out + c3.err), 'With the shell\'s own message and the line number');

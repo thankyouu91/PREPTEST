@@ -63,7 +63,7 @@
 'use strict';
 
 /* Same provenance strings as the rest of the bank - one bank, one origin. */
-const SOURCE = 'VPET Prep — written for this platform';
+const SOURCE = 'Test Prep — written for this platform';
 const LICENCE = 'Project content; no third-party list reproduced';
 
 /* ---------------------------------------------------------------- *

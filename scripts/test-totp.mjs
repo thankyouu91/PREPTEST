@@ -102,7 +102,7 @@ try {
   const uri = totp.otpauthUri('ABCDEFGHIJKLMNOP', 'admin');
   ok(uri.startsWith('otpauth://totp/'), 'Right scheme');
   ok(uri.includes('secret=ABCDEFGHIJKLMNOP'), 'Carries the secret');
-  ok(uri.includes('issuer=VPET+Prep') || uri.includes('issuer=VPET%20Prep'), 'Names the issuer');
+  ok(uri.includes('issuer=Test+Prep') || uri.includes('issuer=Test%20Prep'), 'Names the issuer');
   ok(uri.includes('period=30') && uri.includes('digits=6') && uri.includes('algorithm=SHA1'),
     'And states the parameters rather than relying on defaults');
 

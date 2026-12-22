@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Test detail · VPET Prep</title>
+  <title>Test detail · Test Prep</title>
   <meta name="description" content="The structure of a mock test: its parts, question types, timing and instructions.">
   <meta name="theme-color" content="#1c3d8f">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -138,7 +138,7 @@
         PREP.qs('#page').removeAttribute('hidden');
         const fam = PREP.family(test.familyId);
         const unlocked = PrepState.isUnlocked(test);
-        document.title = test.title + ' · VPET Prep';
+        document.title = test.title + ' · Test Prep';
 
         /* Record that this test's structure has been seen (the dashboard "Next steps" checklist reads it) */
         const st = PrepState.load();

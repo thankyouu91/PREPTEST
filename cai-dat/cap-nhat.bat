@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  VPET Prep - keo code moi nhat tu GitHub ve thu muc nay
+rem  Test Prep - keo code moi nhat tu GitHub ve thu muc nay
 rem
 rem  Cach dung: nhay doi vao tep nay.
 rem    1. Kiem tra Git va kiem tra day co phai ban sao git khong
@@ -20,7 +20,7 @@ set "NHANH=claude/prep-test-platform-design-fpiuqn"
 
 echo.
 echo ==========================================
-echo    VPET Prep - cap nhat code moi nhat
+echo    Test Prep - cap nhat code moi nhat
 echo ==========================================
 echo.
 echo   Thu muc : %CD%

@@ -110,18 +110,18 @@ try {
       vnp_Amount: '49900000',
       vnp_CurrCode: 'VND',
       vnp_TxnRef: 'VPET7T20260812',
-      vnp_OrderInfo: 'VPET Prep Starter',
+      vnp_OrderInfo: 'Test Prep Starter',
       vnp_Locale: 'vn'
     };
     const byHand = 'vnp_Amount=49900000&vnp_Command=pay&vnp_CurrCode=VND&vnp_Locale=vn'
-      + '&vnp_OrderInfo=VPET+Prep+Starter&vnp_TmnCode=VPETTEST&vnp_TxnRef=VPET7T20260812'
+      + '&vnp_OrderInfo=Test+Prep+Starter&vnp_TmnCode=VPETTEST&vnp_TxnRef=VPET7T20260812'
       + '&vnp_Version=2.1.0';
     ok(payments.vnpaySignData(params) === byHand,
       'The signed string is every parameter, sorted by name and URL-encoded',
       payments.vnpaySignData(params));
     /* Spaces as +, not %20. VNPay signs what URLSearchParams produces, and
        getting this wrong is a signature that never verifies and no clue why. */
-    ok(byHand.includes('VPET+Prep+Starter'), 'with spaces encoded as +, which is what VNPay signs');
+    ok(byHand.includes('Test+Prep+Starter'), 'with spaces encoded as +, which is what VNPay signs');
 
     ok(payments.vnpaySign(params, VNPAY.secret) === sha512(VNPAY.secret, byHand),
       'and the signature is HMAC-SHA512 of exactly that string');
@@ -151,7 +151,7 @@ try {
 
   await withEnv(KEYS, async () => {
     const started = await payments.driver('vnpay').start(
-      { ref: 'VPET9T1', amount: 499000, description: 'VPET Prep Starter', ip: '203.0.113.9' },
+      { ref: 'VPET9T1', amount: 499000, description: 'Test Prep Starter', ip: '203.0.113.9' },
       { now: new Date('2026-08-12T03:00:00Z') });
     const url = new URL(started.payUrl);
     ok(url.searchParams.get('vnp_Amount') === '49900000',
@@ -176,12 +176,12 @@ try {
        out here rather than generated the same way twice. */
     const f = {
       amount: '499000', extraData: '', ipnUrl: 'https://x.test/payments/momo/ipn',
-      orderId: 'VPET7T1', orderInfo: 'VPET Prep Starter', partnerCode: MOMO.partner,
+      orderId: 'VPET7T1', orderInfo: 'Test Prep Starter', partnerCode: MOMO.partner,
       redirectUrl: 'https://x.test/payments/momo/return', requestId: 'VPET7T1',
       requestType: 'captureWallet'
     };
     const byHand = 'accessKey=accesskey-test&amount=499000&extraData='
-      + '&ipnUrl=https://x.test/payments/momo/ipn&orderId=VPET7T1&orderInfo=VPET Prep Starter'
+      + '&ipnUrl=https://x.test/payments/momo/ipn&orderId=VPET7T1&orderInfo=Test Prep Starter'
       + '&partnerCode=MOMOTEST&redirectUrl=https://x.test/payments/momo/return'
       + '&requestId=VPET7T1&requestType=captureWallet';
     ok(payments.momoCreateSignData(f, MOMO.access) === byHand,
@@ -190,12 +190,12 @@ try {
 
     const ipn = {
       amount: '499000', extraData: '', message: 'Successful.', orderId: 'VPET7T1',
-      orderInfo: 'VPET Prep Starter', orderType: 'momo_wallet', partnerCode: MOMO.partner,
+      orderInfo: 'Test Prep Starter', orderType: 'momo_wallet', partnerCode: MOMO.partner,
       payType: 'qr', requestId: 'VPET7T1', responseTime: '1786500000000',
       resultCode: '0', transId: '2468013579'
     };
     const ipnByHand = 'accessKey=accesskey-test&amount=499000&extraData=&message=Successful.'
-      + '&orderId=VPET7T1&orderInfo=VPET Prep Starter&orderType=momo_wallet'
+      + '&orderId=VPET7T1&orderInfo=Test Prep Starter&orderType=momo_wallet'
       + '&partnerCode=MOMOTEST&payType=qr&requestId=VPET7T1&responseTime=1786500000000'
       + '&resultCode=0&transId=2468013579';
     ok(payments.momoIpnSignData(ipn, MOMO.access) === ipnByHand,

@@ -1,5 +1,5 @@
 /* ============================================================
-   VPET Prep - STUDENT-SIDE DATA + STATE
+   Test Prep - STUDENT-SIDE DATA + STATE
    ------------------------------------------------------------
    The catalogue (families / tests / code plans) is now read for real from
    `GET /api/catalog`. The PREP_* arrays below are only FALLBACK DATA:
@@ -91,7 +91,7 @@ const PREP_DEMO_CODES = {
 
 /* ---------------- Tenant (white-label demo) ---------------- */
 const PREP_TENANTS = [
-  { id: 'default',   name: 'VPET Prep',        short: 'VP' },
+  { id: 'default',   name: 'Test Prep',        short: 'TP' },
   { id: 'evergreen', name: 'Evergreen English', short: 'EG' },
   { id: 'sunrise',   name: 'Sunrise Academy',   short: 'SR' }
 ];

@@ -107,10 +107,10 @@ function wrap76(b64) {
 /**
  * The bare address inside a From or To value.
  *
- * `MAIL_FROM` is allowed to carry a display name — `VPET Prep <no-reply@x>` is
+ * `MAIL_FROM` is allowed to carry a display name — `Test Prep <no-reply@x>` is
  * the form the README has shown all along — and two places must NOT have one:
  *
- *   the SMTP envelope, where `MAIL FROM:<VPET Prep <no-reply@x>>` is a syntax
+ *   the SMTP envelope, where `MAIL FROM:<Test Prep <no-reply@x>>` is a syntax
  *   error and the server answers 5xx;
  *
  *   the Message-ID domain, which was built by splitting the whole value on

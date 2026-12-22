@@ -1,5 +1,5 @@
 /**
- * VPET Prep — server.
+ * Test Prep — server.
  *
  * Hai khu vực:
  * 1. Trang học viên (/prep/…): HTML tĩnh; danh mục đọc từ /api/catalog, tài khoản
@@ -252,10 +252,11 @@ app.get('/admin/quan-tri/', adminPage('admin/settings.html'));
    Không còn đăng ký, đăng nhập học viên, bảng giá hay khu tự học. */
 app.get('/', serveHtmlWithNonce('prep/landing/index.html'));
 app.get('/prep/landing/', (req, res) => res.redirect(301, '/'));
-/* Pháp lý: công khai, vì người cần đọc chúng là người chưa có tài khoản. */
-app.get('/prep/rieng-tu/', serveHtmlWithNonce('prep/rieng-tu/index.html'));
-app.get('/prep/dieu-khoan/', serveHtmlWithNonce('prep/dieu-khoan/index.html'));
-app.get('/prep/bao-mat/', serveHtmlWithNonce('prep/bao-mat/index.html'));
+/* Pháp lý: một cửa sổ trên trang chủ. #dieu-khoan mở sẵn cửa sổ đó, nên liên
+   kết cũ tới ba trang riêng vẫn tới đúng nội dung. */
+for (const p of ['/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/bao-mat/']) {
+  app.get(p, (req, res) => res.redirect(302, '/#dieu-khoan'));
+}
 /* Shown by the service worker when a navigation cannot reach the network. */
 app.get('/prep/offline/', serveHtmlWithNonce('prep/offline.html'));
 /* Báo cáo kết quả theo TIN. Trang công khai; quyền xem do /api/report/:tin
@@ -440,6 +441,11 @@ function startBackgroundJobs() {
 
     await A.ensureSeedAdmin();
     await A.ensureDemoStudent();
+
+    /* The seed only writes the name on an empty install, so a database from
+       before the rename still prints the old one on every report. A name the
+       centre chose for itself is left alone. */
+    await q.run("UPDATE settings SET value='Test Prep' WHERE key='brand.name' AND value='VPET Prep'");
   }
 
   /* The banner and the admin report belong to the boot, not to a socket. They
@@ -447,7 +453,7 @@ function startBackgroundJobs() {
      was one process and became four copies of both the moment there were four
      — including four passes over the admin table to print the same warning. */
   async function announce() {
-    console.log(`VPET Prep chạy tại http://localhost:${PORT}`);
+    console.log(`Test Prep chạy tại http://localhost:${PORT}`);
     console.log(`  · Thí sinh:  http://localhost:${PORT}/`);
     console.log(`  · Quản trị:  http://localhost:${PORT}/admin/`);
     try { await A.reportAdminAccounts(); } catch (e) { console.error(e && e.message); }

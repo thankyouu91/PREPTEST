@@ -1,4 +1,4 @@
-// Cloudflare Worker + Container for testprep.cdimexedu.site (VPET Prep).
+// Cloudflare Worker + Container for testprep.cdimexedu.site (Test Prep).
 // The Worker forwards every request to ONE always-warm container that runs the
 // repo's Dockerfile (Express app). All state lives in Supabase (DATABASE_URL);
 // the container disk is ephemeral. Secrets: `npx wrangler secret put NAME`

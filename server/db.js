@@ -2002,7 +2002,7 @@ function seed() {
 
   if (!qs.val("SELECT COUNT(*) c FROM settings")) {
     const ins = db.prepare('INSERT INTO settings (key,value) VALUES (?,?)');
-    ins.run('brand.name', 'VPET Prep');
+    ins.run('brand.name', 'Test Prep');
     ins.run('brand.tenant', 'default');
     ins.run('platform.notice', '');
   }

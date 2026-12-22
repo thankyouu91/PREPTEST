@@ -48,7 +48,7 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 
 cat > "$CRON_FILE" <<CRON
-# VPET Prep — database backups. Written by deploy/install-backup-cron.sh.
+# Test Prep — database backups. Written by deploy/install-backup-cron.sh.
 # Do not edit by hand: re-running that script overwrites this file.
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

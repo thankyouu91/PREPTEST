@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  VPET Prep - chay server tren may Windows
+rem  Test Prep - chay server tren may Windows
 rem
 rem  Cach dung: nhay doi vao tep nay. Script tu lam ca bon viec:
 rem    1. Kiem tra Node.js (can ban 22.5 tro len vi dung node:sqlite)
@@ -29,7 +29,7 @@ if exist "%~dp0cau-hinh.bat" (
 
 echo.
 echo ==========================================
-echo    VPET Prep - Luyen thi thu chung chi
+echo    Test Prep - Luyen thi thu chung chi
 echo ==========================================
 echo.
 

@@ -610,14 +610,14 @@ trước khi gõ `create`.
 
 ### Đây là tài khoản DÙNG CHUNG
 
-Tài khoản `659161125499` không chỉ có VPET Prep. Ở **ap-southeast-1**:
+Tài khoản `659161125499` không chỉ có Test Prep. Ở **ap-southeast-1**:
 
 | Tài nguyên | Của ai | Trạng thái |
 |---|---|---|
-| EC2 `testprep-backend` (t3.micro, `54.255.98.192`) | **VPET Prep** | **đang chạy** |
+| EC2 `testprep-backend` (t3.micro, `54.255.98.192`) | **Test Prep** | **đang chạy** |
 | RDS `vietravel-db` (postgres 16.14, db.t4g.micro) | dự án khác | đang chạy |
 | EC2 `Ebookmedi`, `English Learning System`, `Support Agent`, `Top Stars`, `office-server`, `vietravel-exam` | dự án khác | đã tắt |
-| S3 `vpet-prep-backups-659161125499` | **VPET Prep** | 65 bản, mới nhất 25/08 09:23 |
+| S3 `vpet-prep-backups-659161125499` | **Test Prep** | 65 bản, mới nhất 25/08 09:23 |
 
 Ở **us-east-1** còn một Aurora PostgreSQL và hai kho ECR `easy-english-*` của
 một dự án khác nữa.
@@ -628,10 +628,10 @@ một dự án khác nữa.
 > `vietravel-db`, **không** sửa security group nào đang có (`default`,
 > `launch-wizard-*`, `rds-postgres-sg`) — chỉ tạo group mới.
 
-### VPET Prep ĐÃ chạy production rồi
+### Test Prep ĐÃ chạy production rồi
 
 `http://54.255.98.192/healthz` trả **200**, và `/prep/landing/` trả đúng
-`<title>VPET Prep · Mock tests for the VPET exam</title>`. Nghĩa là bất kỳ việc
+`<title>Test Prep · Mock tests for the VPET exam</title>`. Nghĩa là bất kỳ việc
 dựng App Runner nào cũng **không phải triển khai lần đầu** mà là dựng một bản
 thứ hai bên cạnh một bản đang phục vụ người thật.
 
@@ -666,7 +666,7 @@ docker push 659161125499.dkr.ecr.$R.amazonaws.com/vpet-prep:latest
 
 # 3. Security group RIÊNG cho database mới. Không sửa rds-postgres-sg đang có.
 aws ec2 create-security-group --group-name vpet-prep-db-sg \
-    --description "VPET Prep RDS" --vpc-id vpc-035d01c64808a850c --region $R
+    --description "Test Prep RDS" --vpc-id vpc-035d01c64808a850c --region $R
 
 # 4. Database MỚI. Không dùng lại vietravel-db.
 aws rds create-db-instance --db-instance-identifier vpet-prep-db \
@@ -738,13 +738,13 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=vpetprep@gmail.com
 SMTP_PASS="abcdefghijklmnop"
-MAIL_FROM="VPET Prep <vpetprep@gmail.com>"
+MAIL_FROM="Test Prep <vpetprep@gmail.com>"
 PUBLIC_BASE_URL=https://d1tjeiogootdxv.cloudfront.net
 ```
 
 > **Dấu nháy ở hai dòng giữa là bắt buộc, không phải cho gọn.** Tệp này được nạp
 > bằng `set -a; . /etc/vpet-prep.env` — nghĩa là shell **thực thi** nó. Viết
-> `MAIL_FROM=VPET Prep <vpetprep@gmail.com>` thì `<` là chuyển hướng đầu vào và
+> `MAIL_FROM=Test Prep <vpetprep@gmail.com>` thì `<` là chuyển hướng đầu vào và
 > `>` ở cuối dòng không có tên tệp đi kèm: **lỗi cú pháp**, và lỗi cú pháp làm
 > việc nạp **dừng ngay tại đó**. Đo thật, không phải suy đoán: mọi biến nằm
 > **sau** dòng hỏng đều không được đặt — kể cả `TOKEN_ENCRYPTION_KEY`, vì khoá đó
@@ -754,7 +754,7 @@ PUBLIC_BASE_URL=https://d1tjeiogootdxv.cloudfront.net
 > `MAIL_FROM` **được phép** kèm tên hiển thị: `server/mail.js` tách địa chỉ ra
 > cho phong bì SMTP và cho `Message-ID`, giữ nguyên tên cho header `From`. Trước
 > 04/09/2026 nó không tách, nên lệnh gửi thành
-> `MAIL FROM:<VPET Prep <a@gmail.com>>` và Gmail trả 5xx — đúng cái dạng README
+> `MAIL FROM:<Test Prep <a@gmail.com>>` và Gmail trả 5xx — đúng cái dạng README
 > vẫn lấy làm ví dụ. `scripts/test-mail.mjs` nay canh chỗ đó.
 
 ### 8.2a Đừng sửa tệp bằng tay — `scripts/setup-mail.sh` làm việc đó
@@ -843,7 +843,7 @@ App Password chỉ hiện ra **sau khi bật Xác minh 2 bước**.
 Bốn bước, chừng ba phút:
 
 1. `myaccount.google.com/security` → bật **Xác minh 2 bước**.
-2. `myaccount.google.com/apppasswords` → đặt tên (ví dụ `VPET Prep server`) → tạo.
+2. `myaccount.google.com/apppasswords` → đặt tên (ví dụ `Test Prep server`) → tạo.
 3. Google hiện `abcd efgh ijkl mnop` **một lần duy nhất**. Chép ngay.
 4. Điền vào `SMTP_PASS`, **bỏ hết dấu cách**, trong dấu nháy.
 

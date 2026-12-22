@@ -5,6 +5,9 @@
  * Run with the server up: node scripts/test-catalog.mjs
  */
 import { launchChromium } from './_browser.mjs';
+import examFormats from '../server/data/exam-formats.js';
+
+const { FORMATS } = examFormats;
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 
@@ -57,6 +60,22 @@ try {
     'The landing page sells nothing and offers no sign-up or sign-in');
   ok((await page.locator('#code-go').innerText()).trim() === 'Làm Bài', 'The landing page has the code box and its "Làm Bài" button');
   ok(await page.locator('a[href="mailto:Learning@cdimex.com.vn"]').count() === 1, 'The support address is in the footer');
+  ok(!/VPET Prep/.test(await page.content()), 'The old product name is gone from the home page');
+
+  /* The ruler on the page repeats the blueprint's numbers; nothing else links the two. */
+  const drawn = await page.$$eval('#ruler .tseg', els => els.map(e => e.textContent + e.dataset.items + '/' + e.dataset.seconds).join(' '));
+  const real = FORMATS.find(f => f.id === 'vpet-full').sections.map(s => s.part + s.items + '/' + s.seconds).join(' ');
+  ok(drawn === real, 'The time ruler matches the exam blueprint', drawn + ' vs ' + real);
+
+  /* Terms and privacy are one dialog; the three old pages open it. */
+  ok(!await page.locator('#phap-ly').isVisible(), 'The legal dialog starts closed');
+  await page.click('#phap-ly-mo');
+  ok(await page.locator('#phap-ly').isVisible(), 'The footer button opens it');
+  await page.keyboard.press('Escape');
+  for (const p of ['/prep/dieu-khoan/', '/prep/rieng-tu/', '/prep/bao-mat/']) {
+    await page.goto(BASE + p, { waitUntil: 'networkidle' });
+    ok(await page.locator('#phap-ly').isVisible(), p + ' lands on the open dialog', page.url());
+  }
 
   ok(errs.length === 0, 'No console errors while the API is healthy');
   await ctx.close();

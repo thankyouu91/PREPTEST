@@ -4,7 +4,7 @@
 # The file is sourced by a shell (`set -a; . /etc/vpet-prep.env`), so an
 # unquoted `<` in MAIL_FROM is a syntax error — and a syntax error stops the
 # source dead, leaving every variable BELOW the bad line unset. Measured, not
-# assumed: a file whose second line is `MAIL_FROM=VPET Prep <a@gmail.com>`
+# assumed: a file whose second line is `MAIL_FROM=Test Prep <a@gmail.com>`
 # yields line 1 and nothing after it. If TOKEN_ENCRYPTION_KEY sits under the
 # break the server boots without it, and the database backups deliberately do
 # not carry that key. That is the whole reason this script exists rather than a
@@ -92,7 +92,7 @@ done
 # ---------------------------------------------------------------- helpers ---
 
 # Single-quote a value the way the shell will read it back unchanged. This is
-# the one line that stands between `MAIL_FROM=VPET Prep <a@b>` and a file that
+# the one line that stands between `MAIL_FROM=Test Prep <a@b>` and a file that
 # no longer parses.
 shq() { local s=${1//\'/\'\\\'\'}; printf "'%s'" "$s"; }
 
@@ -259,7 +259,7 @@ if [ "$MODE" = test ]; then
       const mail = require(process.env.SETUP_ROOT + "/server/mail.js");
       const s = mail.settings();
       if (s.driver !== "smtp") { console.error("MAIL_DRIVER=" + s.driver + " — chưa bật smtp, sẽ không gửi thật"); process.exit(3); }
-      mail.send({ to: process.env.SETUP_TO, subject: "VPET Prep — thư thử",
+      mail.send({ to: process.env.SETUP_TO, subject: "Test Prep — thư thử",
                   text: "Nếu bạn đọc được thư này thì SMTP đã chạy." })
         .then(r => { console.log(JSON.stringify(r)); process.exit(r.sent ? 0 : 1); });
     ' )
@@ -329,7 +329,7 @@ fi
 case "$SMTP_USER_IN" in *@*.*) : ;; *) die "SMTP_USER không giống địa chỉ email: $SMTP_USER_IN" ;; esac
 
 [ -n "$MAIL_FROM_IN" ] || MAIL_FROM_IN="$(read_value "$ENV_FILE" MAIL_FROM)"
-[ -n "$MAIL_FROM_IN" ] || MAIL_FROM_IN="VPET Prep <$SMTP_USER_IN>"
+[ -n "$MAIL_FROM_IN" ] || MAIL_FROM_IN="Test Prep <$SMTP_USER_IN>"
 if [ "$(address_of "$MAIL_FROM_IN")" != "$SMTP_USER_IN" ]; then
   warn "MAIL_FROM gửi từ $(address_of "$MAIL_FROM_IN") nhưng đăng nhập bằng $SMTP_USER_IN."
   warn "Gmail chỉ cho gửi từ chính tài khoản đã đăng nhập (hoặc alias đã xác minh trong \"Send mail as\")."

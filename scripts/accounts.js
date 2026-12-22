@@ -348,7 +348,7 @@ async function totpEnable() {
        authenticator actually has it. Enabling in one step would happily switch
        on a factor nobody can produce. */
     console.log('Add this to your authenticator app, then run the command again with the 6-digit code.\n');
-    console.log('  Account : ' + admin.username + ' @ VPET Prep');
+    console.log('  Account : ' + admin.username + ' @ Test Prep');
     console.log('  Secret  : ' + secret.replace(/(.{4})/g, '$1 ').trim());
     console.log('  URI     : ' + totp.otpauthUri(secret, admin.username));
     console.log('\n  node scripts/accounts.js totp-enable <code> --secret=' + secret +

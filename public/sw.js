@@ -23,7 +23,7 @@
 /* Bump this and every older cache is deleted on the next activation. It also
    changes this file's bytes, which is the only thing that makes a browser
    install a new worker at all — see the note on the fetch handler. */
-const CACHE = 'vpet-shell-v2';
+const CACHE = 'testprep-shell-v3';
 const OFFLINE_URL = '/prep/offline/';
 
 /* Small on purpose. Anything missing is fetched normally and then cached on
