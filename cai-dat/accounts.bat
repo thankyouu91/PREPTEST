@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  VPET Prep - cuu ho tai khoan khi khong dang nhap duoc
+rem  Test Prep - cuu ho tai khoan khi khong dang nhap duoc
 rem
 rem  Nhay doi vao tep nay khi:
 rem    - Quen mat khau quan tri
@@ -18,7 +18,7 @@ if exist "%~dp0cau-hinh.bat" call "%~dp0cau-hinh.bat"
 
 echo.
 echo ==========================================
-echo    VPET Prep - cuu ho tai khoan
+echo    Test Prep - cuu ho tai khoan
 echo ==========================================
 echo.
 

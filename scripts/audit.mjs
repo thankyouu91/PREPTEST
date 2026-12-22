@@ -27,7 +27,7 @@ const LOCAL_OVERLAY = {
 
 /* Guest pages (signed out) — the server bounces these to /prep/ when a session
    exists, so they have to be visited from a SIGNED-OUT context. */
-const GUEST_URLS = ['/', '/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/bao-mat/'];
+const GUEST_URLS = ['/', '/#dieu-khoan'];
 
 /* The admin area, and it had NEVER been audited.
  *

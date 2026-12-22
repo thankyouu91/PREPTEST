@@ -197,8 +197,8 @@
     'Refunds': 'Hoàn tiền',
     'Privacy': 'Quyền riêng tư',
     'Security': 'Bảo mật',
-    '© 2026 VPET Prep. For practice only, not an official examination.':
-      '© 2026 VPET Prep. Chỉ để luyện tập, không phải kỳ thi chính thức.',
+    '© 2026 Test Prep. For practice only, not an official examination.':
+      '© 2026 Test Prep. Chỉ để luyện tập, không phải kỳ thi chính thức.',
 
     /* =====================================================================
        KHU QUẢN TRỊ (admin)

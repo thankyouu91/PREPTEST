@@ -1011,7 +1011,7 @@ const run = async () => {
   r = await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'X', 'hack.key': 'y' } });
   const after2 = (await call('GET', '/api/admin/settings')).data;
   check('Ignores a settings key outside the allow list', !('hack.key' in after2.settings));
-  await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'VPET Prep', 'platform.notice': '' } });
+  await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'Test Prep', 'platform.notice': '' } });
 
   r = await call('PUT', '/api/admin/packages/pk-single', { price: 59000, active: true });
   check('Edits the price of a package', r.status === 200);

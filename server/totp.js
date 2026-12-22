@@ -138,7 +138,7 @@ const newSecret = () => base32Encode(crypto.randomBytes(20));
  * or a Reed-Solomon encoder, and every authenticator worth using accepts a
  * secret typed in by hand. A QR would be a convenience, not a capability.
  */
-function otpauthUri(secret, account, issuer = 'VPET Prep') {
+function otpauthUri(secret, account, issuer = 'Test Prep') {
   const label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
   const params = new URLSearchParams({
     secret, issuer, algorithm: 'SHA1', digits: String(DIGITS), period: String(PERIOD)

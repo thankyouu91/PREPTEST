@@ -1,5 +1,5 @@
 /* ============================================================
-   VPET Prep - shared chrome for the signed-in pages
+   Test Prep - shared chrome for the signed-in pages
    (sidebar desktop · topbar · bottom-nav mobile · dark mode ·
     tenant switcher white-label · toast)
 

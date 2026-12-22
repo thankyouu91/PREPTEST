@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Test builder · VPET Prep admin</title>
+  <title>Test builder · Test Prep admin</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#1c3d8f">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -67,7 +67,7 @@
     : '<span class="badge badge-muted">Archived</span>';
 
   function render() {
-    document.title = T.title + ' · VPET Prep admin';
+    document.title = T.title + ' · Test Prep admin';
 
     const readiness = T.sections.length
       ? T.sections.filter(s => s.items.length).length + '/' + T.sections.length + ' parts have questions'

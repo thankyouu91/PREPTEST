@@ -1,4 +1,4 @@
-# Lộ trình xây nền tảng VPET Prep
+# Lộ trình xây nền tảng Test Prep
 
 ## Who takes what — owner decision, 2026-08-12
 

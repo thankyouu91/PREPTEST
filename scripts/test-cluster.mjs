@@ -224,7 +224,7 @@ try {
       jobPid ? jobPid[1] + ' vs workers ' + workerPids.join(',') : 'no pid');
 
     /* The banner is the boot, and there is one boot. */
-    const banners = (out.match(/VPET Prep chạy tại/g) || []).length;
+    const banners = (out.match(/Test Prep chạy tại/g) || []).length;
     ok(banners === 1, 'the boot banner is printed once, not once per worker', banners);
 
     /* A worker serving real data proves it reached a database that somebody

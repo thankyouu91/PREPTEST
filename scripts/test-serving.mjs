@@ -111,7 +111,7 @@ try {
 
   head('Cached pages still mint a fresh nonce for every single request');
 
-  const pages = ['/', '/prep/dieu-khoan/'];
+  const pages = ['/', '/prep/offline/'];
   for (const p of pages) {
     const a = await fetch(BASE + p, { redirect: 'manual' });
     const ahtml = await a.text();

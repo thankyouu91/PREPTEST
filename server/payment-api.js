@@ -113,7 +113,7 @@ router.post('/api/checkout', express.json({ limit: '16kb' }), A.requireUser, A.c
     const started = await driver.start({
       ref,
       amount: plan.price,
-      description: `VPET Prep ${plan.name}`,
+      description: `Test Prep ${plan.name}`,
       ip: req.ip
     });
     payUrl = started.payUrl;

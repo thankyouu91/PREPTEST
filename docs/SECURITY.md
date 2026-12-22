@@ -226,7 +226,7 @@ trong log là mật khẩu trong log**, và ai đọc được log là chiếm �
 Từ 2026-08-12, `server/mail.js` chỉ ghi *việc đã gửi*, gửi *cái gì* và *cho ai*:
 
 ```
-[mail] would send "Xác thực địa chỉ email — VPET Prep" to probe@example.com (link not logged: it is a credential)
+[mail] would send "Xác thực địa chỉ email — Test Prep" to probe@example.com (link not logged: it is a credential)
 ```
 
 Kiểm thật trên server chạy `NODE_ENV=production`: đăng ký một tài khoản rồi đếm

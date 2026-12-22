@@ -264,7 +264,7 @@ audio phải sửa hằng `AUDIO_FREE` trong `scripts/test-items.mjs`.
 
 ### 5.4. Nội dung phải là hàng tự viết
 
-Mọi item ghi `source: 'VPET Prep - written for this platform'` và
+Mọi item ghi `source: 'Test Prep - written for this platform'` và
 `licence: 'Project content; no third-party list reproduced'`. **Không chép** đề
 thật, đề mẫu có bản quyền, hay danh sách của bên thứ ba.
 

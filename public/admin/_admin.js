@@ -238,7 +238,7 @@ const AD = {
       '<aside class="hidden lg:flex flex-col fixed inset-y-0 left-0 w-[264px] z-40 border-r border-line bg-card px-5 py-6" aria-label="Admin navigation">' +
         '<a href="/admin/" class="flex items-center gap-3 px-1.5 mb-8">' +
           '<span class="inline-flex items-center justify-center rounded-xl text-white panel-brand w-11 h-11">' + this.icon('cap', 'w-6 h-6') + '</span>' +
-          '<span class="leading-tight"><span class="block font-extrabold tracking-tight text-[17px]">VPET Prep</span>' +
+          '<span class="leading-tight"><span class="block font-extrabold tracking-tight text-[17px]">Test Prep</span>' +
           '<span class="block text-xs text-muted font-medium">Admin area</span></span>' +
         '</a>' +
         '<nav class="grid gap-1.5">' + nav + '</nav>' +

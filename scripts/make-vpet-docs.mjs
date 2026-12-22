@@ -244,7 +244,7 @@ ${chiTiet}
   <li>Không bỏ trống câu nào - sai không bị trừ điểm.</li>
 </ul>
 
-<footer><span>VPET Prep · Tài liệu luyện thi ${esc(L.ma)}</span>
+<footer><span>Test Prep · Tài liệu luyện thi ${esc(L.ma)}</span>
 <span>Tài liệu tự biên soạn, không sao chép đề thi thật</span></footer>
 </body></html>`;
 }

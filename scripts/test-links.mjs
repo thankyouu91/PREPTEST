@@ -44,7 +44,7 @@ const GONE = [
   '/prep/on-tap/', '/prep/xep-lop/', '/prep/mua-code/', '/prep/nhap-code/', '/prep/code-cua-toi/',
   '/prep/tai-khoan/', '/prep/bai-thi/vpet-b1-01/', '/prep/hoc/on-tap/', '/prep/hoc/tu-noi/'
 ];
-const GUEST = ['/', '/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/bao-mat/', '/prep/offline/'];
+const GUEST = ['/', '/prep/offline/'];
 const LEARNER = ['/prep/lam-bai/', '/prep/ket-qua/:done/'];
 const ADMIN = [
   '/admin/', '/admin/de-thi/', '/admin/de-thi/vpet-b1-01/', '/admin/format/', '/admin/ngan-hang/',

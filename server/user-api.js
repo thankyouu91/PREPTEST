@@ -90,15 +90,15 @@ async function cleanInterests(v) {
 const LINKS = {
   verify: {
     path: '/prep/xac-thuc-email/?token=',
-    subject: 'Xác thực địa chỉ email — VPET Prep',
+    subject: 'Xác thực địa chỉ email — Test Prep',
     body: link => 'Chào bạn,\n\n' +
       'Bấm vào liên kết dưới đây để xác thực địa chỉ email của bạn:\n\n' + link +
       '\n\nLiên kết có hiệu lực trong 48 giờ và chỉ dùng được một lần.\n' +
-      'Nếu bạn không tạo tài khoản nào ở VPET Prep, bỏ qua thư này là được.\n'
+      'Nếu bạn không tạo tài khoản nào ở Test Prep, bỏ qua thư này là được.\n'
   },
   reset: {
     path: '/prep/dat-lai-mat-khau/?token=',
-    subject: 'Đặt lại mật khẩu — VPET Prep',
+    subject: 'Đặt lại mật khẩu — Test Prep',
     body: link => 'Chào bạn,\n\n' +
       'Bấm vào liên kết dưới đây để đặt mật khẩu mới:\n\n' + link +
       '\n\nLiên kết có hiệu lực trong 2 giờ và chỉ dùng được một lần.\n' +

@@ -1,4 +1,4 @@
-# VPET Prep — Frontend nền tảng luyện thi thử (Giai đoạn 1)
+# Test Prep — Frontend nền tảng luyện thi thử (Giai đoạn 1)
 
 Giao diện nền tảng luyện thi thử (mock test) cho 6 nhóm chứng chỉ tiếng Anh:
 **VEPT · VPET · OTE · TOEIC · IELTS · PTE**.
@@ -399,7 +399,7 @@ chứa một token dùng một lần — nên **token không bao giờ được 
 |---|---|---|
 | `MAIL_DRIVER` | `console` | `console` không gửi gì; `smtp` gửi thật |
 | `PUBLIC_BASE_URL` | suy từ request | gốc URL tuyệt đối đặt trong thư. **Bắt buộc khi có CDN đứng trước**, nếu không link sẽ trỏ về máy gốc — xem `docs/VAN-HANH.md` §8.3 |
-| `MAIL_FROM` | — | bắt buộc khi dùng `smtp`. Có thể kèm tên hiển thị: `"VPET Prep <no-reply@ten-mien>"` — **nhớ đặt trong dấu nháy** vì tệp env được `source`, mà `<` là chuyển hướng của shell. Gmail đòi địa chỉ này đúng là tài khoản đã đăng nhập |
+| `MAIL_FROM` | — | bắt buộc khi dùng `smtp`. Có thể kèm tên hiển thị: `"Test Prep <no-reply@ten-mien>"` — **nhớ đặt trong dấu nháy** vì tệp env được `source`, mà `<` là chuyển hướng của shell. Gmail đòi địa chỉ này đúng là tài khoản đã đăng nhập |
 | `SMTP_HOST` | — | bắt buộc khi dùng `smtp` |
 | `SMTP_PORT` | `587` | `465` là TLS ngay từ byte đầu; `587` bắt đầu thường rồi STARTTLS |
 | `SMTP_USER`, `SMTP_PASS` | — | bỏ trống nếu relay không cần đăng nhập |

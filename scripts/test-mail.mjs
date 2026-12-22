@@ -90,7 +90,7 @@ try {
   const msg = mail.compose({
     from: 'no-reply@vpetprep.vn',
     to: 'hocvien@example.com',
-    subject: 'Đặt lại mật khẩu — VPET Prep',
+    subject: 'Đặt lại mật khẩu — Test Prep',
     text: 'Chào bạn,\n\nBấm vào liên kết: https://vpetprep.vn/prep/dat-lai-mat-khau/?token=abc\n',
     date: new Date('2026-08-12T09:00:00Z'),
     messageId: '<fixed@vpetprep.vn>'
@@ -106,7 +106,7 @@ try {
      in some clients and is rejected outright by strict ones. */
   ok(msg.includes('Subject: =?UTF-8?B?'), 'A non-ASCII subject travels as an RFC 2047 encoded word');
   const encoded = msg.match(/Subject: =\?UTF-8\?B\?([^?]+)\?=/)[1];
-  ok(Buffer.from(encoded, 'base64').toString('utf8') === 'Đặt lại mật khẩu — VPET Prep',
+  ok(Buffer.from(encoded, 'base64').toString('utf8') === 'Đặt lại mật khẩu — Test Prep',
     'And decodes back to exactly the subject that went in');
   ok(!/Subject:.*Đặt/.test(msg), 'The raw Vietnamese is not left in the header as well');
 
@@ -147,21 +147,21 @@ try {
 
   head('A From with a display name, which is the form the README shows');
 
-  /* MAIL_FROM is allowed to read "VPET Prep <no-reply@x>". Two places took the
+  /* MAIL_FROM is allowed to read "Test Prep <no-reply@x>". Two places took the
      whole string as an address: the envelope, where the server sees
-     `MAIL FROM:<VPET Prep <no-reply@x>>` and answers 5xx, and the Message-ID
+     `MAIL FROM:<Test Prep <no-reply@x>>` and answers 5xx, and the Message-ID
      domain, which came out with a stray `>` inside it. Both fail at send time,
      after everything on screen says the mail is configured — and the README's
      own example is exactly the shape that triggers them. */
-  ok(mail.addressOf('VPET Prep <no-reply@vpetprep.vn>') === 'no-reply@vpetprep.vn',
-    'The address is taken out of a "Name <addr>" value', mail.addressOf('VPET Prep <no-reply@vpetprep.vn>'));
+  ok(mail.addressOf('Test Prep <no-reply@vpetprep.vn>') === 'no-reply@vpetprep.vn',
+    'The address is taken out of a "Name <addr>" value', mail.addressOf('Test Prep <no-reply@vpetprep.vn>'));
   ok(mail.addressOf('no-reply@vpetprep.vn') === 'no-reply@vpetprep.vn',
     'and a bare address is left exactly as it is');
   ok(mail.addressOf('  Tên Có Dấu <a@b.co>  ') === 'a@b.co',
     'including with a display name that is not ASCII', mail.addressOf('  Tên Có Dấu <a@b.co>  '));
 
   const namedMsg = mail.compose({
-    from: 'VPET Prep <no-reply@vpetprep.vn>', to: 'hocvien@example.com',
+    from: 'Test Prep <no-reply@vpetprep.vn>', to: 'hocvien@example.com',
     subject: 'Test', text: 'x'
   });
   ok(/^From: .*<no-reply@vpetprep\.vn>/m.test(namedMsg),
@@ -183,7 +183,7 @@ try {
       MAIL_DRIVER: 'smtp', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(port2),
       SMTP_SECURE: '0', SMTP_USER: 'u', SMTP_PASS: 'p',
       SMTP_ALLOW_PLAINTEXT_AUTH: '1',
-      MAIL_FROM: 'VPET Prep <no-reply@vpetprep.vn>'
+      MAIL_FROM: 'Test Prep <no-reply@vpetprep.vn>'
     };
     for (const k of Object.keys(env)) { before[k] = process.env[k]; process.env[k] = env[k]; }
     const sent = await mail.send({
@@ -213,7 +213,7 @@ try {
   const port = await srv.listen();
   const message = mail.compose({
     from: 'no-reply@vpetprep.vn', to: 'hocvien@example.com',
-    subject: 'Xác thực địa chỉ email — VPET Prep', text: 'Liên kết: https://x/y?token=SECRET-TOKEN-123\n'
+    subject: 'Xác thực địa chỉ email — Test Prep', text: 'Liên kết: https://x/y?token=SECRET-TOKEN-123\n'
   });
   await mail.smtpSend(message, { from: 'no-reply@vpetprep.vn', to: 'hocvien@example.com' }, {
     host: '127.0.0.1', port, secure: false,
@@ -308,7 +308,7 @@ try {
   try {
     await mail.send({
       to: 'hocvien@example.com',
-      subject: 'Đặt lại mật khẩu — VPET Prep',
+      subject: 'Đặt lại mật khẩu — Test Prep',
       text: 'https://vpetprep.vn/prep/dat-lai-mat-khau/?token=' + SECRET
     });
   } finally {

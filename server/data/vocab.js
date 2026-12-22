@@ -29,7 +29,7 @@
  */
 'use strict';
 
-const SOURCE = 'VPET Prep — starter set written for this platform';
+const SOURCE = 'Test Prep — starter set written for this platform';
 const LICENCE = 'Project content; no third-party list reproduced';
 
 /* Every entry: headword, part of speech, level, IPA, senses (each with its own

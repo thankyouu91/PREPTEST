@@ -51,7 +51,7 @@
  */
 'use strict';
 
-const SOURCE = 'VPET Prep — written for this platform';
+const SOURCE = 'Test Prep — written for this platform';
 const LICENCE = 'Project content; no third-party list reproduced';
 
 /* ---------------- Part A · Sentence Completion (writing, gap) ----------------

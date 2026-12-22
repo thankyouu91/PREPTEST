@@ -1,4 +1,4 @@
-# VPET Prep — container image.
+# Test Prep — container image.
 #
 # Works on any AWS runtime that takes a container: App Runner, ECS/Fargate,
 # Elastic Beanstalk, or plain Docker on EC2. Nothing in here is AWS-specific;

@@ -1,4 +1,4 @@
-# Chạy VPET Prep trên Windows
+# Chạy Test Prep trên Windows
 
 Thư mục này chứa mấy tệp `.bat` để chạy dự án bằng cách nhấn đúp, không cần gõ lệnh.
 

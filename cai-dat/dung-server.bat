@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  VPET Prep - dung server dang chay
+rem  Test Prep - dung server dang chay
 rem
 rem  Dung khi lo dong cua so server ma tien trinh node van con song,
 rem  hoac khi chay lai bao "cong 3000 dang duoc dung".
