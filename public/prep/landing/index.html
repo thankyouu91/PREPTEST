@@ -196,7 +196,7 @@
   </section>
 
   <section id="cau-truc" class="max-w-shell mx-auto px-5 py-16 md:py-24 scroll-mt-4">
-    <h2 class="text-[28px] sm:text-[36px] font-extrabold tracking-tight leading-tight">56 phút, 10 phần, 58 câu</h2>
+    <h2 class="text-[28px] sm:text-[36px] font-extrabold tracking-tight leading-tight">59 phút, 10 phần, 58 câu</h2>
     <p class="text-[16.5px] text-muted leading-relaxed mt-3 max-w-[62ch]">Mỗi phần có đồng hồ riêng. Trên máy tính, ô càng rộng thì phần đó càng dài. Bấm vào từng ô để xem dạng câu hỏi.</p>
     <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-6 text-[14px] font-semibold">
       <li class="k-viet flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-[var(--k)]"></span>Viết</li>
@@ -405,7 +405,7 @@
     play(true);
   })();
 
-  /* Thước thời gian. `s` là số giây thật của mỗi phần trong server/data/exam-formats.js;
+  /* Thước thời gian. `s` là số giây thí sinh có ở mỗi phần (server/data/exam-formats.js, gồm giờ bấm nút);
      scripts/test-catalog.mjs báo đỏ nếu hai bên lệch nhau. Câu ví dụ viết riêng cho
      trang này, không lấy từ ngân hàng đề. */
   (function () {
@@ -416,10 +416,10 @@
       { p: 'D', k: 'viet', n: 2, s: 1080, ten: 'Viết email', lam: 'Viết email trả lời một tình huống, ít nhất 100 từ. Mỗi email 9 phút.', de: 'Báo khách hàng rằng đơn hàng sẽ đến trễ hai ngày.', go: 'Dear Ms. Carter, I am writing to let you know' },
       { p: 'E', k: 'nghe', n: 8, s: 248, ten: 'Nghe và chép lại', lam: 'Nghe một câu đúng một lần, rồi gõ lại nguyên văn trong 25 giây.', nghe: 1, go: 'Please leave your keys at the front desk.' },
       { p: 'F', k: 'nghe', n: 8, s: 152, ten: 'Chọn câu đáp lại', lam: 'Nghe một lời thoại, chọn câu đáp tự nhiên nhất trong ba câu.', nghe: 1, chon: ["It's on the desk.", "Sure, I'll send it now.", 'About two hours ago.'], dung: 1 },
-      { p: 'G', k: 'nghe', n: 6, s: 180, ten: 'Nghe hiểu đoạn dài', lam: 'Nghe hai đoạn nói, mỗi đoạn ba câu hỏi. Bạn trả lời bằng lời.', nghe: 1, mic: 1 },
-      { p: 'H', k: 'noi', n: 10, s: 210, ten: 'Nhắc lại câu', lam: 'Nghe một câu rồi nói lại thật chính xác. Mỗi câu 15 giây.', nghe: 1, mic: 1 },
-      { p: 'I', k: 'noi', n: 2, s: 140, ten: 'Nói theo tình huống', lam: 'Có 10 giây để nghĩ, sau tiếng bíp bạn nói tối đa 60 giây.', de: 'Your friend is late for dinner. Call and ask what happened.', mic: 1 },
-      { p: 'J', k: 'noi', n: 3, s: 186, ten: 'Kể lại câu chuyện', lam: 'Nghe một mẩu chuyện ngắn đúng một lần, rồi kể lại trong 30 giây.', nghe: 1, mic: 1 }
+      { p: 'G', k: 'nghe', n: 6, s: 240, ten: 'Nghe hiểu đoạn dài', lam: 'Nghe hai đoạn nói, mỗi đoạn ba câu hỏi. Bạn trả lời bằng lời.', nghe: 1, mic: 1 },
+      { p: 'H', k: 'noi', n: 10, s: 310, ten: 'Nhắc lại câu', lam: 'Nghe một câu rồi nói lại thật chính xác. Mỗi câu 15 giây.', nghe: 1, mic: 1 },
+      { p: 'I', k: 'noi', n: 2, s: 160, ten: 'Nói theo tình huống', lam: 'Có 10 giây để nghĩ, rồi bấm Ghi âm và nói tối đa 60 giây.', de: 'Your friend is late for dinner. Call and ask what happened.', mic: 1 },
+      { p: 'J', k: 'noi', n: 3, s: 216, ten: 'Kể lại câu chuyện', lam: 'Nghe một mẩu chuyện ngắn đúng một lần, rồi kể lại trong 30 giây.', nghe: 1, mic: 1 }
     ];
     const KY = { viet: 'Viết', doc: 'Đọc', nghe: 'Nghe', noi: 'Nói' };
     const esc = PREP.esc, ruler = PREP.qs('#ruler'), panel = PREP.qs('#part');

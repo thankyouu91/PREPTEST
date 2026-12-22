@@ -64,8 +64,8 @@ try {
 
   /* The ruler on the page repeats the blueprint's numbers; nothing else links the two. */
   const drawn = await page.$$eval('#ruler .tseg', els => els.map(e => e.textContent + e.dataset.items + '/' + e.dataset.seconds).join(' '));
-  const real = FORMATS.find(f => f.id === 'vpet-full').sections.map(s => s.part + s.items + '/' + s.seconds).join(' ');
-  ok(drawn === real, 'The time ruler matches the exam blueprint', drawn + ' vs ' + real);
+  const real = FORMATS.find(f => f.id === 'vpet-full').sections.map(s => s.part + s.items + '/' + (s.seconds + s.items * (examFormats.BUTTON_SECONDS[s.part] || 0))).join(' ');
+  ok(drawn === real, 'The time ruler matches the time a sitting allows', drawn + ' vs ' + real);
 
   /* Terms and privacy are one dialog; the three old pages open it. */
   ok(!await page.locator('#phap-ly').isVisible(), 'The legal dialog starts closed');

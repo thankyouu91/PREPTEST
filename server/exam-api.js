@@ -141,6 +141,9 @@ async function ownAttempt(req) {
 }
 
 /** Minutes allowed for a section, from the test as built. */
+/** How long after the clock a recording may still arrive: it was spoken in time. */
+const UPLOAD_GRACE_MS = 30e3;
+
 /**
  * How long a part is open for, in SECONDS.
  *
@@ -154,14 +157,9 @@ async function ownAttempt(req) {
  * Stop and Next and waits for an upload. Without it the last answer of Part G
  * did not fit.
  */
-const BUTTON_SECONDS = 10;
-
-/** How long after the clock a recording may still arrive: it was spoken in time. */
-const UPLOAD_GRACE_MS = 30e3;
-
 function partWindow(s, items) {
   const own = s.seconds > 0 ? s.seconds : Math.max(0, (s.minutes || 0) * 60);
-  return own && SPOKEN_PARTS.includes(s.part) ? own + items * BUTTON_SECONDS : own;
+  return own && own + items * (EXAM_FORMATS.BUTTON_SECONDS[s.part] || 0);
 }
 
 /** Seconds left in a part; null when it has no timer or has not started. */

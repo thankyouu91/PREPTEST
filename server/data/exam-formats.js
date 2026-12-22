@@ -635,5 +635,10 @@ function sectionOfPart(familyId, part) {
   return null;
 }
 
-module.exports = { FORMATS, totalItems, totalMinutes, totalSeconds, inconsistencies,
+/* Extra seconds an item in the spoken parts, for pressing Play, Record, Stop and
+   Next. Added when a sitting opens the part, so the blueprint keeps the exam's
+   own figure. */
+const BUTTON_SECONDS = { G: 10, H: 10, I: 10, J: 10 };
+
+module.exports = { BUTTON_SECONDS, FORMATS, totalItems, totalMinutes, totalSeconds, inconsistencies,
   partsOf, sectionOfPart, vpetTiming, partSeconds };
