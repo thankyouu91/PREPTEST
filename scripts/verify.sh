@@ -184,7 +184,7 @@ if ! curl -fsS -o /dev/null "http://localhost:$PORT/"; then
 fi
 note "server ready on port $PORT"
 
-step "The container ends up in Singapore"
+step "The container does not stay in Hong Kong"
 node scripts/test-container-region.mjs || fail=1
 
 step "Lifecycle and health (crash exits non-zero, SIGTERM drains, /healthz)"

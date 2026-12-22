@@ -1,6 +1,6 @@
 /**
- * The container has to end up in Singapore: Cloudflare only takes a hint, and the
- * marking services refuse calls from Hong Kong.
+ * The container must not stay in Hong Kong: Cloudflare only takes a hint, and the
+ * marking services refuse calls from there.
  *
  * Run: node scripts/test-container-region.mjs
  */
@@ -25,7 +25,8 @@ async function boot(places, running) {
     getTcpPort: () => ({ fetch: async () => Response.json({ ok: true, country: places[at] }) })
   };
   const ctx = { container, blockConcurrencyWhile: f => f(), storage: { get: async k => kv.get(k), put: async (k, v) => kv.set(k, v) } };
-  const first = new App(ctx, {});
+  const env = { APP: { getByName: () => ({ async retire() {} }) } };
+  const first = new App(ctx, env);
   if (running) {                       // same image and settings as the one running
     container.running = false; places.unshift(places[0]); at = -1;
     await first.start({}, 'x'); starts = 0;
@@ -40,12 +41,12 @@ async function sigOf() {
   return Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).toString('hex');
 }
 
-let r = await boot(['SG']);
-ok(r.starts === 1, 'In Singapore at once: one start', JSON.stringify(r));
-r = await boot(['HK', 'HK', 'SG']);
-ok(r.starts === 3 && r.country === 'SG' && r.running, 'Hong Kong twice: started again until Singapore', JSON.stringify(r));
+let r = await boot(['JP']);
+ok(r.starts === 1, 'In Tokyo at once: one start', JSON.stringify(r));
+r = await boot(['HK', 'HK', 'JP']);
+ok(r.starts === 3 && r.country === 'JP' && r.running, 'Hong Kong twice: started again until it is elsewhere', JSON.stringify(r));
 r = await boot(['HK']);
-ok(r.starts === 5 && r.running, 'Never Singapore: gives up and still serves the exam', JSON.stringify(r));
+ok(r.starts === 5 && r.running, 'Always Hong Kong: gives up and still serves the exam', JSON.stringify(r));
 r = await boot([undefined]);
 ok(r.starts === 1, 'Country unknown (local development): left alone', JSON.stringify(r));
 r = await boot(['HK'], true);
