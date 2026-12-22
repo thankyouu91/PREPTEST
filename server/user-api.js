@@ -27,15 +27,7 @@ const mail = require('./mail');
 const PLANS = require('./data/plans');
 const { entitlementOf } = require('./entitlements');
 const abilityModel = require('./ability');
-const placement = require('./placement');
-const storage = require('./storage');
-const drills = require('./drills');
-const revision = require('./revision');
-const studyMap = require('./study-map');
-const plan = require('./plan');
-const report = require('./report');
 const EXAM_FORMATS = require('./data/exam-formats');
-const TACTICS = require('./data/exam-tactics');
 
 /* How much each lettered part is worth in a real VPET paper, read from the
    published blueprint rather than written down again. A second copy of these
@@ -50,16 +42,6 @@ const PART_WEIGHTS = (() => {
 
 const router = asyncRoutes(express.Router());
 router.use(express.json({ limit: '256kb' }));
-
-/* An exam-code candidate (server/code-api.js) sits the paper and reads the
-   report, nothing else. Drills and placement draw from the same bank as the
-   paper and hand back keys and unlimited plays — mid-sitting, the answers. */
-router.use(['/drills', '/placement'], A.requireUser, (req, res, next) => {
-  if (/@codes\.invalid$/.test(req.user.email || '')) {
-    return res.status(403).json({ error: 'Not available with an exam code.' });
-  }
-  next();
-});
 
 /* ============================ Helpers ============================ */
 const bad = (res, msg) => res.status(400).json({ error: msg });
@@ -502,29 +484,6 @@ router.post('/auth/reset', A.csrfGuard, async (req, res) => {
 /* Session probe: every page calls this on boot, public pages included.
    Signed out returns 200 with user: null — not an error, and it avoids the browser
    logging a 401 on every guest page. Routes that need authorisation still return 401. */
-/**
- * How each part is scored, and the English worth learning by heart.
- *
- * Deliberately open to a visitor with no account. It is study advice, not
- * answers — the item bank is nowhere near it — and the study pack that carries
- * it is the page somebody reads before deciding whether to sign up. Putting it
- * behind the sign-in would hide the one thing that shows the platform knows the
- * exam.
- *
- * Cached for an hour: it is a constant in a file, and the alternative is every
- * practice screen re-fetching a fixed document.
- */
-router.get('/tactics', (req, res) => {
-  const part = String(req.query.part || '').toUpperCase();
-  res.set('Cache-Control', 'public, max-age=3600');
-  if (part) {
-    const one = TACTICS.forPart(part);
-    if (!one) return res.status(404).json({ error: 'No such part.' });
-    return res.json({ part, tactics: one });
-  }
-  res.json({ parts: TACTICS.PARTS, ceiling: TACTICS.CEILING });
-});
-
 router.get('/me', async (req, res) => {
   const user = await A.currentUser(req);
   /* providers rides along on the boot request the pages already make, so the
@@ -565,14 +524,6 @@ router.get('/me', async (req, res) => {
  * `parts` is keyed 'A'..'J' and each entry may carry `band: null`, which is not
  * an error: it is the model declining to name a band it cannot support yet.
  * The page renders `needed` in that case. See server/ability.js. */
-/* The work, as opposed to the ability: how much study, when, what kind, and
-   how accurate. server/report.js carries the reasoning, including why it is
-   careful never to produce a second opinion about how good somebody is. */
-router.get('/me/report', A.requireUser, async (req, res) => {
-  const days = Math.min(180, Math.max(7, parseInt(req.query.days, 10) || report.WINDOW_DAYS));
-  res.set('Cache-Control', 'no-store').json(await report.reportOf(req.user.id, days));
-});
-
 router.get('/me/ability', A.requireUser, async (req, res) => {
   const ability = await abilityModel.abilityOf(req.user.id);
   res.set('Cache-Control', 'no-store').json({
@@ -584,240 +535,6 @@ router.get('/me/ability', A.requireUser, async (req, res) => {
     confidentAt: abilityModel.CONFIDENT_SD,
     halfLifeDays: abilityModel.HALF_LIFE_DAYS
   });
-});
-
-/* ======================= PLACEMENT =======================
-   Fifteen minutes, once, before anything else — so the platform stops guessing
-   what to teach. Everything about how it works and why is in server/placement.js.
-
-   Marking happens on the server and nowhere else. The browser is handed prompts
-   and options and never an answer key, and it is not told which answers were
-   right until the rung is over. */
-
-router.get('/placement', A.requireUser, async (req, res) => {
-  res.set('Cache-Control', 'no-store').json(await placement.stateOf(req.user.id));
-});
-
-/* POST rather than GET even though it reads like one: it CREATES the sitting on
-   first call, and a GET that creates a row is a GET a browser prefetch can
-   start. Resuming is the same call — see start(). */
-router.post('/placement/start', A.requireUser, A.csrfGuard, async (req, res) => {
-  const out = await placement.start(req.user.id);
-  if (out.error === 'no-items') {
-    /* A content problem, not the learner's. Saying which level is empty is what
-       lets somebody fix it; handing back an unfinishable test is not. */
-    return res.status(503).json({
-      error: 'There are no placement items at this level yet. Please tell your centre.',
-      level: out.level
-    });
-  }
-  res.json(out);
-});
-
-/**
- * The recording for one placement item.
- *
- * Parts E and F are listening items and roughly half of every draw, so without
- * this the placement test asked a new learner to type what they heard with
- * nothing to hear. It is a GET and it plays as often as they need: this is a
- * twelve-minute screener, not the exam, and there is no replay budget to spend.
- *
- * Authorised against the learner's OWN draw, not merely against having a
- * session. `asked_json` is the list recorded when the rung was dealt, so this
- * cannot be walked through the question bank id by id, and it closes as soon as
- * the placement is done.
- */
-router.get('/placement/items/:questionId/audio', A.requireUser, async (req, res) => {
-  const questionId = Number.parseInt(req.params.questionId, 10) || 0;
-  if (!await placement.mayHear(req.user.id, questionId)) {
-    return res.status(404).json({ error: 'That item is not part of your placement test.' });
-  }
-  const row = await q.get('SELECT audio_key FROM questions WHERE id=?', questionId);
-  if (!row || !row.audio_key) return res.status(404).json({ error: 'This item has no audio file.' });
-
-  let file;
-  try {
-    file = await storage.get(row.audio_key);
-  } catch (e) {
-    console.error('[placement] audio read failed', e);
-    return res.status(502).json({ error: 'The audio file could not be read.' });
-  }
-  res.set('Content-Type', 'audio/mpeg')
-     .set('Content-Length', String(file.body.length))
-     /* Private, because it is bank content behind a session — but cacheable for
-        the sitting, so replaying a dictation does not re-download it. */
-     .set('Cache-Control', 'private, max-age=600')
-     .send(file.body);
-});
-
-router.post('/placement/answers', A.requireUser, A.csrfGuard, async (req, res) => {
-  const out = await placement.answer(req.user.id, (req.body || {}).answers);
-  if (out.error === 'not-started') return bad(res, 'Start the placement test first.');
-  if (out.error === 'no-answers') return bad(res, 'No answers were sent.');
-  if (out.error === 'stale-rung') {
-    return res.status(409).json({
-      error: 'This page is showing an earlier set of questions. Reload to carry on where you left off.',
-      reload: true
-    });
-  }
-  if (out.done) {
-    await audit(req, 'placement.done', 'users/' + req.user.id,
-      { level: out.result.level, score: out.result.score });
-  }
-  res.json(out);
-});
-
-/* ======================= DRILLS =======================
-   Block 4. Short papers for one part, chosen from the ability report and fed
-   straight back into it. server/drills.js carries the reasoning.
-
-   Everything here needs a session, and the answer key never leaves the server
-   until a drill has been submitted — before that it would be the answers, after
-   it is the feedback. */
-
-router.get('/drills/suggest', A.requireUser, async (req, res) => {
-  res.set('Cache-Control', 'no-store')
-     .json({ suggestions: await drills.suggest(req.user.id, PART_WEIGHTS) });
-});
-
-/* All ten parts, drillable or not. The practise screen is built from this
-   rather than from /suggest, because a ten-part exam shown as three cards
-   teaches the wrong shape. See drills.overview() for why the six that cannot
-   be drilled are returned rather than filtered out. */
-router.get('/drills/parts', A.requireUser, async (req, res) => {
-  res.set('Cache-Control', 'no-store')
-     .json({ parts: await drills.overview(req.user.id, PART_WEIGHTS) });
-});
-
-router.get('/drills', A.requireUser, async (req, res) => {
-  res.set('Cache-Control', 'no-store')
-     .json({ drills: await drills.history(req.user.id, req.query.limit) });
-});
-
-router.get('/drills/:id', A.requireUser, async (req, res) => {
-  const d = await drills.get(req.user.id, parseInt(req.params.id, 10) || 0);
-  if (!d) return res.status(404).json({ error: 'No such drill.' });
-  res.set('Cache-Control', 'no-store').json(d);
-});
-
-router.post('/drills', A.requireUser, A.csrfGuard, async (req, res) => {
-  const out = await drills.start(req.user.id, req.body || {});
-  if (out.error === 'bad-part') return bad(res, 'Choose a part from A to J.');
-  if (out.error === 'no-items') {
-    /* A content problem, and naming the part and level is what lets somebody
-       fix it. Handing back an empty drill would look like a broken button. */
-    return res.status(503).json({
-      error: 'There is nothing to practise in this part yet. Please tell your centre.',
-      part: out.part, level: out.level
-    });
-  }
-  res.status(201).json(out);
-});
-
-/* The recording a listening or repeat-after-me item plays. No replay limit:
-   see drills.itemAudio() for why a drill must not inherit the exam's. */
-router.get('/drills/:id/items/:questionId/:slot(audio|question-audio)', A.requireUser, async (req, res) => {
-  const out = await drills.itemAudio(req.user.id,
-    parseInt(req.params.id, 10) || 0, parseInt(req.params.questionId, 10) || 0, req.params.slot);
-  if (out.error === 'not-found') return res.status(404).json({ error: 'No such drill.' });
-  if (out.error === 'not-in-drill') {
-    return res.status(404).json({ error: 'That question is not part of this drill.' });
-  }
-  if (out.error === 'no-audio') return res.status(404).json({ error: 'This item has no audio file.' });
-  if (out.error) return res.status(502).json({ error: 'The audio file could not be read.' });
-  res.set('Content-Type', 'audio/mpeg')
-     .set('Content-Length', String(out.body.length))
-     .set('Cache-Control', 'private, max-age=300')
-     .send(out.body);
-});
-
-/* One spoken answer, uploaded before the drill is handed in. The same shape as
-   the exam runner's recording route (server/exam-api.js) and for the same
-   reason: MediaRecorder produces a blob, and a blob posted as JSON would be
-   base64 and a third bigger. */
-const drillAudioBody = express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '10mb' });
-router.post('/drills/:id/items/:questionId/recording',
-  A.requireUser, A.csrfGuard, drillAudioBody, async (req, res) => {
-    const out = await drills.saveRecording(
-      req.user.id, parseInt(req.params.id, 10) || 0,
-      parseInt(req.params.questionId, 10) || 0,
-      req.body, req.headers['content-type']);
-    if (out.error === 'not-found') return res.status(404).json({ error: 'No such drill.' });
-    if (out.error === 'already-done') return res.status(409).json({ error: 'This drill has been handed in.' });
-    if (out.error === 'not-in-drill') {
-      return res.status(404).json({ error: 'That question is not part of this drill.' });
-    }
-    if (out.error === 'no-audio') return bad(res, 'No recording data was received.');
-    if (out.error === 'bad-audio') return bad(res, out.message || 'That recording could not be read.');
-    if (out.error) return res.status(502).json({ error: 'The recording could not be saved.' });
-    res.status(201).json(out);
-  });
-
-router.post('/drills/:id/submit', A.requireUser, A.csrfGuard, async (req, res) => {
-  const out = await drills.submit(req.user.id, parseInt(req.params.id, 10) || 0,
-    (req.body || {}).answers);
-  if (out.error === 'not-found') return res.status(404).json({ error: 'No such drill.' });
-  /* 409, not 400: the request is well formed and the drill is real — it is the
-     state that refuses. Marking twice would write a second set of events. */
-  if (out.error === 'already-done') {
-    return res.status(409).json({ error: 'This drill has already been marked.' });
-  }
-  res.json(out);
-});
-
-/* ======================= REVISION =======================
-   Block 5. Grammar and vocabulary practised by USING them — filling the right
-   form into a real sentence, then writing one of your own. No multiple choice
-   anywhere: recognising a form and producing it are different skills and the
-   exam tests the second. server/revision.js carries the reasoning. */
-
-router.get('/revision/topics', A.requireUser, async (req, res) => {
-  const out = await revision.topics(req.user.id, req.query.level);
-  /* Where each topic is TAUGHT, beside where it is practised — the pairing
-     server/plan.js already makes, so the picker can offer the lesson to
-     somebody who does not know the rule yet rather than only a set of gaps.
-     Null when the group has no lesson written, and the screen draws nothing. */
-  out.topics = out.topics.map(t => {
-    const lesson = studyMap.BY_GROUP[t.group];
-    return Object.assign({}, t, { lesson: lesson ? { href: lesson.href, en: lesson.en, vi: lesson.vi } : null });
-  });
-  res.set('Cache-Control', 'no-store').json(out);
-});
-
-router.get('/revision', A.requireUser, async (req, res) => {
-  res.set('Cache-Control', 'no-store')
-     .json({ sets: await revision.history(req.user.id, req.query.limit) });
-});
-
-router.post('/revision', A.requireUser, A.csrfGuard, async (req, res) => {
-  const out = await revision.start(req.user.id, req.body || {});
-  if (out.error === 'no-topic' || out.error === 'no-items') {
-    return res.status(503).json({
-      error: 'There is nothing to revise at this level yet. Please tell your centre.',
-      level: out.level
-    });
-  }
-  res.status(201).json(out);
-});
-
-router.post('/revision/:id/submit', A.requireUser, A.csrfGuard, async (req, res) => {
-  const out = await revision.submit(req.user.id, parseInt(req.params.id, 10) || 0,
-    (req.body || {}).answers);
-  if (out.error === 'not-found') return res.status(404).json({ error: 'No such revision set.' });
-  if (out.error === 'already-done') {
-    return res.status(409).json({ error: 'This set has already been marked.' });
-  }
-  res.json(out);
-});
-
-/* ======================= THE WEEKLY PLAN =======================
-   Block 6. Three things to do next, each a link to a feature that exists and
-   has material behind it, ranked by the one ability model this platform has.
-   server/plan.js carries the reasoning, including why it is three. */
-
-router.get('/plan', A.requireUser, async (req, res) => {
-  res.set('Cache-Control', 'no-store')
-     .json(await plan.weekly(req.user.id, PART_WEIGHTS));
 });
 
 router.patch('/me', A.requireUser, A.csrfGuard, async (req, res) => {

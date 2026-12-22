@@ -36,7 +36,7 @@ try {
 
   const html = await fetch(BASE + '/');
   const api = await fetch(BASE + '/api/catalog');
-  const asset = await fetch(BASE + '/prep/learn/_tts.js');
+  const asset = await fetch(BASE + '/prep/_mock.js');
 
   /* The base headers have to be on all three branches. Before this sweep only the
      HTML pages got them; API responses and static files went out bare. */
@@ -55,6 +55,14 @@ try {
     ok((r.headers.get('permissions-policy') || '').includes('camera=()'),
       'Permissions-Policy on ' + label);
   }
+
+  /* In production the edge answers for these files (cloudflare/wrangler.jsonc),
+     so its copy of the headers has to say what this server says. */
+  const edge = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').split('/fonts/*')[0];
+  const adrift = ['x-content-type-options', 'referrer-policy', 'permissions-policy', 'x-frame-options',
+    'cross-origin-opener-policy', 'cross-origin-resource-policy', 'x-permitted-cross-domain-policies']
+    .filter(h => !edge.toLowerCase().includes('  ' + h + ': ' + String(asset.headers.get(h)).toLowerCase() + '\n'));
+  ok(!adrift.length, 'public/_headers gives the edge the same headers', adrift.join(', '));
 
   /* The microphone is the one capability the platform really uses — the speaking
      parts record through MediaRecorder. Deny it by mistake and they break silently. */

@@ -742,48 +742,6 @@
       color-mix(in srgb, var(--color-primary) 30%, #0b1120);
   }
 
-  /* ---- The sign-in illustration ----
-     A background rather than an <img>, so a file that is missing — not added
-     yet, a bad deploy, a typo in the name — leaves a plain brand panel instead
-     of a broken-image glyph on the first screen a learner sees.
-
-     `contain`, not `cover`. The panel is roughly square and the artwork is
-     16:9, so cover would crop about two fifths of its width: the lamp on one
-     side and the books on the other go, and what is left is enlarged. Contained
-     and anchored to the bottom, the whole drawing stands on the floor of the
-     panel with brand colour above it.
-
-     Which is why the colour here is FLAT rather than .panel-brand's radial
-     gradients: contained, the image covers only the lower half, and a gradient
-     would meet its flat ground along a line you could see, straight across the
-     middle of the panel.
-
-     And why that colour is a hex rather than var(--color-primary), which is the
-     one place in this file that is allowed. #1c408c is not a brand token — it
-     is the PNG's own background, sampled from the file. The brand navy is
-     #1c3d8f, three points away in two channels: invisible as a wash, and just
-     visible as a hairline where two flat fields meet edge to edge across a whole
-     panel. So it tracks the artwork, not the theme, and changing the artwork
-     means changing it. public/img/README.md says so. */
-  .panel-illustration {
-    background-color: #1c408c;
-    background-image: url('/img/login-hero.png');
-    background-size: contain;
-    background-position: center bottom;
-    background-repeat: no-repeat;
-  }
-  /* Insurance for a short, wide panel. Contained and bottom-anchored, the
-     artwork only reaches the headline once the panel is wider than about 1.56:1
-     — an ultrawide screen at laptop height — and there it would sit right
-     behind the type. Everywhere else this fades from the colour the panel
-     already is, so it is invisible and costs nothing.
-     Same #1c408c, and for the same reason: see .panel-illustration above. */
-  .panel-scrim {
-    background: linear-gradient(to bottom,
-      #1c408c 0%,
-      color-mix(in srgb, #1c408c 88%, transparent) 40%,
-      transparent 100%);
-  }
 
   /* Thanh đo nhỏ (độ phủ kỹ năng, độ mạnh mật khẩu…) */
   .meter {

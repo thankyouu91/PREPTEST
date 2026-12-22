@@ -782,38 +782,6 @@ try {
     JSON.stringify(lastStt && { filename: lastStt.filename, mime: lastStt.mime, actual: lastStt.actual }));
 
   /* ---------------------------------------------------------------- *
-   * A spoken drill, which used to send its recording with no type at all
-   * ---------------------------------------------------------------- */
-  head('A spoken drill sends the recording as what it is');
-
-  /* storage.get() returns bytes and nothing else, and the drill path handed
-     `file.mime` — always undefined — to the transcriber, so every WebM a browser
-     records went up as answer.mp3. The exam path sniffed; the drill path did
-     not; the stub above could not tell. */
-  const webm = Buffer.alloc(2048);
-  webm[0] = 0x1A; webm[1] = 0x45; webm[2] = 0xDF; webm[3] = 0xA3;
-  const dr = await student.req('POST', '/api/drills', { part: 'I' });
-  ok(dr.status === 201 && dr.data.mode === 'spoken', 'A Part I drill opens as a spoken one',
-    dr.status + ' ' + JSON.stringify(dr.data).slice(0, 120));
-  if (dr.status === 201) {
-    const item = dr.data.items[0];
-    const upd = await student.raw('/api/drills/' + dr.data.drillId + '/items/' + item.questionId + '/recording',
-      webm, 'audio/webm');
-    ok(upd.status === 201 || upd.status === 200, 'A WebM recording is uploaded', 'status ' + upd.status + ' ' + JSON.stringify(upd.data));
-    heard = 'I would tell the customer the delivery is delayed and offer to send it on Wednesday.';
-    const before = seen.length;
-    const sub = await student.req('POST', '/api/drills/' + dr.data.drillId + '/submit',
-      { answers: dr.data.items.map(i => ({ questionId: i.questionId, answer: 'recorded' })) });
-    const stt = seen.slice(before).filter(s => /transcriptions/.test(s.url));
-    ok(stt.length === 1, 'The drill asked the service for one transcription', String(stt.length));
-    ok(stt[0] && stt[0].filename === 'webm' && /webm/.test(stt[0].mime || '') && stt[0].actual === 'webm',
-      'Named by what the bytes are — answer.webm, audio/webm — not answer.mp3',
-      JSON.stringify(stt[0] && { filename: stt[0].filename, mime: stt[0].mime, actual: stt[0].actual }));
-    ok(sub.status === 200 && (sub.data.detail || []).some(x => x.heard),
-      'And the drill is marked from what was heard', JSON.stringify(sub.data).slice(0, 200));
-  }
-
-  /* ---------------------------------------------------------------- *
    * A Part H item written on the bank screen is compared, not sent to a model
    * ---------------------------------------------------------------- */
   head('A Part H item written by an administrator is marked by comparison');

@@ -84,8 +84,8 @@ async function storageCheck() {
 }
 
 async function readiness() {
-  const s = await aiMarking.settings();
-  const model = await aiMarking.ready();
+  const [s, model, store, paper1, paper2] = await Promise.all(
+    [aiMarking.settings(), aiMarking.ready(), storageCheck(), paperCheck(1), paperCheck(2)]);
   const stt = model && await aiMarking.canTranscribe();
   const keyProblem = s.hasKey && !s.keyOpens ? 'Khoá đã lưu nhưng máy chủ không mở được (khoá mã hoá đã đổi). Nhập lại khoá.' : 'Chưa nhập khoá AI chấm bài.';
   const items = [
@@ -95,9 +95,7 @@ async function readiness() {
     stt
       ? { key: 'speaking', state: 'ok', label: 'Chuyển giọng nói thành chữ (Nói)', detail: 'Đã cấu hình, mô hình ' + s.sttModel + '.', href: '/admin/quan-tri/', cta: 'Xem cài đặt' }
       : { key: 'speaking', state: 'warn', label: 'Chuyển giọng nói thành chữ (Nói)', detail: (model ? 'Chưa có khoá chuyển giọng nói.' : 'Cần khoá AI chấm bài và khoá chuyển giọng nói.') + ' Bài nói vẫn được ghi âm và lưu lại, nhưng phần Nói sẽ ghi "chờ chấm".', href: '/admin/quan-tri/', cta: 'Nhập khoá' },
-    await storageCheck(),
-    await paperCheck(1),
-    await paperCheck(2),
+    store, paper1, paper2,
     mail.enabled()
       ? { key: 'email', state: 'ok', label: 'Gửi email (tuỳ chọn)', detail: 'Máy chủ gửi được email.', href: null, cta: null }
       : { key: 'email', state: 'off', label: 'Gửi email (tuỳ chọn)', detail: 'Chưa cấu hình. Không ảnh hưởng buổi thi: thí sinh xem kết quả bằng mã TIN.', href: null, cta: null }
@@ -116,16 +114,18 @@ function perLevel(rows) {
 
 async function kpi(from) {
   const today = nowISO().slice(0, 10);
-  const issued = perLevel(await q.all(`SELECT c.unlock_ref ref, COUNT(*) n FROM codes c WHERE ${EXAM} AND c.created_at >= ? GROUP BY c.unlock_ref`, from));
-  const unused = perLevel(await q.all(`SELECT c.unlock_ref ref, COUNT(*) n FROM codes c WHERE ${EXAM} AND c.status='unused'
-                                        AND (c.expires_at IS NULL OR c.expires_at >= ?) GROUP BY c.unlock_ref`, today));
   const sat = `FROM attempts a JOIN codes c ON c.id = a.code_id WHERE ${EXAM}`;
-  const live = perLevel(await q.all(`SELECT a.test_id ref, COUNT(*) n ${sat} AND a.status='in_progress' GROUP BY a.test_id`));
-  const submitted = perLevel(await q.all(`SELECT a.test_id ref, COUNT(*) n ${sat} AND a.status='submitted' AND a.submitted_at >= ? GROUP BY a.test_id`, from));
-  const marked = perLevel(await q.all(
+  const [issued, unused, live, submitted, marked] = (await Promise.all([
+    q.all(`SELECT c.unlock_ref ref, COUNT(*) n FROM codes c WHERE ${EXAM} AND c.created_at >= ? GROUP BY c.unlock_ref`, from),
+    q.all(`SELECT c.unlock_ref ref, COUNT(*) n FROM codes c WHERE ${EXAM} AND c.status='unused'
+                                        AND (c.expires_at IS NULL OR c.expires_at >= ?) GROUP BY c.unlock_ref`, today),
+    q.all(`SELECT a.test_id ref, COUNT(*) n ${sat} AND a.status='in_progress' GROUP BY a.test_id`),
+    q.all(`SELECT a.test_id ref, COUNT(*) n ${sat} AND a.status='submitted' AND a.submitted_at >= ? GROUP BY a.test_id`, from),
+    q.all(
     `SELECT a.test_id ref, COUNT(*) n ${sat} AND a.status='submitted' AND a.submitted_at >= ?
         AND EXISTS (SELECT 1 FROM attempt_scores s WHERE s.attempt_id = a.id AND s.skill='overall' AND s.pending=0 AND s.scaled IS NOT NULL)
-      GROUP BY a.test_id`, from));
+      GROUP BY a.test_id`, from)
+  ])).map(perLevel);
   const out = {};
   for (const l of [1, 2]) {
     out[l] = { issued: issued[l], unused: unused[l], live: live[l], submitted: submitted[l], marked: marked[l], waiting: submitted[l] - marked[l] };
@@ -210,14 +210,9 @@ async function live() {
 /** Everything the dashboard draws, for a window of `days`. */
 async function dashboard(days) {
   const from = new Date(Date.now() - days * 86400000).toISOString();
-  return {
-    period: { days, from },
-    readiness: await readiness(),
-    kpi: await kpi(from),
-    live: await live(),
-    recent: await recent(12),
-    distribution: await distribution(from)
-  };
+  const [ready, figures, sitting, latest, spread] = await Promise.all(
+    [readiness(), kpi(from), live(), recent(12), distribution(from)]);
+  return { period: { days, from }, readiness: ready, kpi: figures, live: sitting, recent: latest, distribution: spread };
 }
 
 module.exports = { dashboard, live, readiness, kpi, distribution, recent, binsOf };

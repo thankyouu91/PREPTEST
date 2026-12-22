@@ -212,43 +212,16 @@ node scripts/test-ability-isolation.mjs || fail=1
 step "Tenancy (no unique key or upsert on a learner's table leaves the learner out)"
 node scripts/test-tenancy.mjs || fail=1
 
-step "Part → skill (evidence filed under the skill the part actually tests)"
-node scripts/test-part-skill.mjs || fail=1
-
 step "Exam recordings (every mp3 decodes, and runs at a speaking pace)"
 node scripts/test-audio.mjs || fail=1
 
 
 
-step "Placement scope (only the items it dealt may be marked)"
-node scripts/test-placement-scope.mjs || fail=1
-
 step "Preview sessions (view-as-student must not outlive the look)"
 node scripts/test-preview-session.mjs || fail=1
 
-step "Drills (chosen from the ability report, and fed back into it)"
-node scripts/test-drills.mjs || fail=1
-
-step "Revision (a fair gap marker, and grammar that must not reach the band)"
-node scripts/test-revision.mjs || fail=1
-
-step "The weekly plan (three things, all real, ranked by the same model)"
-node scripts/test-plan.mjs || fail=1
-
-step "The report (Vietnamese days, capped sessions, counts that are not estimates)"
-node scripts/test-report.mjs || fail=1
-
 step "Ability model (the maths by hand, a re-mark that must not double, the dashboard)"
 node scripts/test-ability.mjs || fail=1
-
-# Runs after all five because it is the only step that asks whether they add up.
-# The suites above each prove their own half; this one walks ONE learner from
-# placement through drill and revision to the plan and checks the report agrees
-# at every step — including that grammar and vocabulary never reach the band.
-# That is a claim about the seams, and seams are where five green suites go on
-# being green while the product tells somebody two different things.
-step "The chain (placement → drill → revision → plan, all arriving at one report)"
-node scripts/test-chain.mjs || fail=1
 
 step "Student account API"
 node scripts/test-user-api.mjs || fail=1
@@ -322,18 +295,6 @@ node scripts/test-security.mjs || fail=1
 # capability — which is not a broken route, it is one that works for everybody.
 step "Administrator levels (three roles, a capability on every admin route)"
 node scripts/test-roles.mjs || fail=1
-
-step "Vocabulary (schema, importer, lookup by inflected form)"
-node scripts/test-vocab.mjs || fail=1
-
-step "Self-study area (verbs, linking words, nine grammar groups, eleven pages)"
-node scripts/test-learn.mjs || fail=1
-
-step "Self-study practice (the browser does not decide whether it was right)"
-node scripts/test-learn-practice.mjs || fail=1
-
-step "Spaced repetition (SM-2 schedule, review queue)"
-node scripts/test-srs.mjs || fail=1
 
 step "Interface audit (overflow, contrast, CSP)"
 # In Vietnamese on purpose: that is what a visitor gets, and Vietnamese runs

@@ -539,41 +539,12 @@ guard đăng nhập, 8 route còn lại là danh sách ở mục 3.
 | GET | `/api/catalog` | — | n/a (read) |
 | POST | `/api/checkout` | `requireUser` + `csrfGuard` | yes |
 | GET | `/api/checkout/providers` | — | n/a (read) |
-| GET | `/api/drills` | `requireUser` | n/a (read) |
-| POST | `/api/drills` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/drills/:id` | `requireUser` | n/a (read) |
-| GET | `/api/drills/:id/items/:questionId/:slot(audio\|question-audio)` | `requireUser` | n/a (read) |
-| POST | `/api/drills/:id/items/:questionId/recording` | `requireUser` + `csrfGuard` | yes |
-| POST | `/api/drills/:id/submit` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/drills/parts` | `requireUser` | n/a (read) |
-| GET | `/api/drills/suggest` | `requireUser` | n/a (read) |
-| GET | `/api/learn/grammar` | — | n/a (read) |
-| GET | `/api/learn/grammar/:slug` | — | n/a (read) |
-| GET | `/api/learn/irregular-verbs` | — | n/a (read) |
-| GET | `/api/learn/linking-words` | — | n/a (read) |
-| GET | `/api/learn/practice` | `requireUser` | n/a (read) |
-| POST | `/api/learn/practice` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/learn/review` | `requireUser` | n/a (read) |
-| POST | `/api/learn/review` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/learn/vocab` | — | n/a (read) |
-| GET | `/api/learn/vocab/:headword` | — | n/a (read) |
 | GET | `/api/me` | — | n/a (read) |
 | PATCH | `/api/me` | `requireUser` + `csrfGuard` | yes |
 | GET | `/api/me/ability` | `requireUser` | n/a (read) |
 | PATCH | `/api/me/notifications` | `requireUser` + `csrfGuard` | yes |
 | POST | `/api/me/password` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/me/report` | `requireUser` | n/a (read) |
-| GET | `/api/placement` | `requireUser` | n/a (read) |
-| POST | `/api/placement/answers` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/placement/items/:questionId/audio` | `requireUser` | n/a (read) |
-| POST | `/api/placement/start` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/plan` | `requireUser` | n/a (read) |
 | POST | `/api/redeem` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/revision` | `requireUser` | n/a (read) |
-| POST | `/api/revision` | `requireUser` + `csrfGuard` | yes |
-| POST | `/api/revision/:id/submit` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/revision/topics` | `requireUser` | n/a (read) |
-| GET | `/api/tactics` | — | n/a (read) |
 | GET | `/auth/google` | — | n/a (read) |
 | GET | `/auth/google/callback` | — | n/a (read) |
 | GET | `/auth/google/classroom` | `requireAdmin` | n/a (read) |

@@ -43,7 +43,7 @@ const FILES = [
    a rate limit is worse than no test, so they are checked too. */
 const SCRIPTS = [
   'scripts/accounts.js', 'scripts/test-accounts.js', 'scripts/test-security.mjs',
-  'scripts/test-analytics.mjs', 'scripts/test-payments.mjs', 'scripts/test-vocab.mjs',
+  'scripts/test-analytics.mjs', 'scripts/test-payments.mjs',
   'scripts/test-user-api.mjs'
 ];
 

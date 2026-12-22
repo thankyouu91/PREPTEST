@@ -176,13 +176,21 @@ function partOpen(row) {
  * a multiple-choice item are on screen anyway, the answer is what marks it.
  */
 async function attemptState(att) {
-  const test = await q.get('SELECT * FROM tests WHERE id=?', att.test_id);
-  const parts = await q.all(
+  const [test, parts, answers, tin, allItems] = await Promise.all([
+    q.get('SELECT * FROM tests WHERE id=?', att.test_id),
+    q.all(
     `SELECT ap.*, s.name, s.skill, s.type, s.minutes, s.seconds, s.sort, s.part AS section_part
        FROM attempt_parts ap JOIN sections s ON s.id = ap.section_id
-      WHERE ap.attempt_id=? ORDER BY s.sort, s.id`, att.id);
-
-  const answers = await q.all('SELECT * FROM attempt_answers WHERE attempt_id=?', att.id);
+      WHERE ap.attempt_id=? ORDER BY s.sort, s.id`, att.id),
+    q.all('SELECT * FROM attempt_answers WHERE attempt_id=?', att.id),
+    att.code_id ? q.val('SELECT tin FROM codes WHERE id=?', att.code_id) : null,
+    q.all(
+      `SELECT si.section_id, si.sort, qs.id, qs.prompt, qs.type, qs.options_json, qs.audio_key,
+              qs.question_audio_key
+         FROM attempt_parts ap JOIN section_items si ON si.section_id = ap.section_id
+         JOIN questions qs ON qs.id = si.question_id
+        WHERE ap.attempt_id=? ORDER BY si.sort, si.id`, att.id)
+  ]);
   const byQuestion = new Map(answers.map(a => [a.question_id, a]));
 
   return {
@@ -193,15 +201,9 @@ async function attemptState(att) {
     status: att.status,
     startedAt: att.started_at,
     submittedAt: att.submitted_at,
-    tin: att.code_id ? await q.val('SELECT tin FROM codes WHERE id=?', att.code_id) : null,
-    /* Promise.all rather than a bare map: the callback reads each part's
-       items, so mapping it alone would put promises on the response. */
-    parts: await Promise.all(parts.map(async p => {
-      const items = await q.all(
-        `SELECT si.sort, qs.id, qs.prompt, qs.type, qs.options_json, qs.audio_key,
-                qs.question_audio_key
-           FROM section_items si JOIN questions qs ON qs.id = si.question_id
-          WHERE si.section_id=? ORDER BY si.sort, si.id`, p.section_id);
+    tin,
+    parts: parts.map(p => {
+      const items = allItems.filter(it => it.section_id === p.section_id);
       const open = partOpen(p);
       const letter = p.part || p.section_part;
       const plays = playsFor(test ? test.family_id : null, p.part || p.section_part);
@@ -253,7 +255,7 @@ async function attemptState(att) {
           };
         })
       };
-    }))
+    })
   };
 }
 
