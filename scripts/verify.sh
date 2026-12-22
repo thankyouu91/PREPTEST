@@ -256,6 +256,9 @@ node scripts/test-user-api.mjs || fail=1
 step "Exam codes (issue, single use under a race, TIN, the report)"
 node scripts/test-code-entry.mjs || fail=1
 
+step "Coordinator dashboard (readiness, codes and sittings per level, live list)"
+node scripts/test-ops.mjs || fail=1
+
 step "Candidate list from Excel (.xlsx read with no dependency)"
 node scripts/test-xlsx.mjs || fail=1
 
@@ -266,6 +269,9 @@ node scripts/test-exam.mjs || fail=1
 # the screen or gone, every request and response is identical.
 step "The exam screen (Part B hides its passage)"
 node scripts/test-exam-ui.mjs || fail=1
+
+step "A real sitting by code (no keys elsewhere, plays raced, TIN, report, runner saves and hands in)"
+node scripts/test-sitting.mjs || fail=1
 
 step "The exam audio queue (each recording asked for once, however it fails)"
 node scripts/test-exam-audio-queue.mjs || fail=1

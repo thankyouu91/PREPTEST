@@ -547,13 +547,12 @@ router.get('/attempts/:id/items/:questionId/:slot(audio|question-audio)', A.requ
   }
 
   /* Only spend a replay once the file has definitely been read: charging for a
-  disk failure costs the candidate a replay for the system's mistake. */
-  const at = nowISO();
-  await q.run(
-    `INSERT INTO attempt_answers (attempt_id,question_id,section_id,${counter},updated_at)
-     VALUES (?,?,?,1,?)
-     ON CONFLICT(attempt_id,question_id) DO UPDATE SET ${counter} = ${counter} + 1, updated_at=excluded.updated_at`,
-    att.id, questionId, item.section_id, at);
+  disk failure costs the candidate a replay for the system's mistake.
+  The allowance is re-checked IN the write: the read above happens before an
+  await, so parallel requests all saw the same count and all got the file. */
+  if (!await spendPlay(att.id, questionId, item.section_id, counter, plays)) {
+    return res.status(429).json({ error: 'You have used every replay for this item.', replaysLeft: 0 });
+  }
 
   res.set('Content-Type', 'audio/mpeg')
     .set('Content-Length', String(file.body.length))
@@ -563,6 +562,18 @@ router.get('/attempts/:id/items/:questionId/:slot(audio|question-audio)', A.requ
     .set('X-Replays-Left', String(Math.max(0, plays - used - 1)))
     .send(file.body);
 });
+
+/** Count one play if the allowance has room; false when it has none. The check
+    is in the write itself, so parallel requests cannot all pass it. */
+async function spendPlay(attemptId, questionId, sectionId, counter, plays) {
+  const r = await q.run(
+    `INSERT INTO attempt_answers (attempt_id,question_id,section_id,${counter},updated_at)
+     VALUES (?,?,?,1,?)
+     ON CONFLICT(attempt_id,question_id) DO UPDATE SET ${counter} = attempt_answers.${counter} + 1, updated_at=excluded.updated_at
+     WHERE attempt_answers.${counter} < ?`,
+    attemptId, questionId, sectionId, nowISO(), plays);
+  return r.changes > 0;
+}
 
 /** A recorded answer (parts H, I, J). Raw bytes, no multipart. */
 router.post('/attempts/:id/items/:questionId/recording',
@@ -690,3 +701,4 @@ router.get('/attempts', A.requireUser, async (req, res) => {
 
 module.exports = router;
 module.exports.openAttempt = openAttempt;
+module.exports.spendPlay = spendPlay;

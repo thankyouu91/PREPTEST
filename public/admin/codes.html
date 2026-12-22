@@ -53,7 +53,9 @@
      does not carry its level already. */
   const levelOf = c => c.level || (c.unlockRef === 'vpet-c1-01' ? 2 : c.unlockRef === 'vpet-b1-01' ? 1 : null);
 
-  const state = { q: '', offset: 0, limit: 30 };
+  /* ?q= prefills the search, so the dashboard can link straight to one code. */
+  const state = { q: new URLSearchParams(location.search).get('q') || '', offset: 0, limit: 30 };
+  AD.qs('#q').value = state.q;
   let t = null;
   AD.qs('#q').addEventListener('input', e => {
     state.q = e.target.value.trim(); state.offset = 0;

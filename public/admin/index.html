@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Overview · Test Prep admin</title>
+  <title>Báo cáo · Test Prep admin</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#1c3d8f">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -16,7 +16,6 @@
       if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
     }catch(e){}})();
   </script>
-  <!-- Song ngữ: đặt ngôn ngữ (mặc định tiếng Việt) trước khi vẽ trang -->
   <script src="/i18n.js"></script>
 </head>
 <body class="bg-surface text-ink">
@@ -24,25 +23,23 @@
   <main id="main">
     <div class="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-8" id="page">
 
-      <!-- Reporting period -->
       <div class="flex flex-wrap items-center gap-3">
-        <span class="text-[13px] font-bold text-muted">Period</span>
-        <div id="period" class="flex gap-1.5" role="group" aria-label="Choose the reporting period">
-          <button type="button" class="chip" data-days="7">7 days</button>
-          <button type="button" class="chip" data-days="30" aria-current="page">30 days</button>
-          <button type="button" class="chip" data-days="90">90 days</button>
+        <span class="text-[13px] font-bold text-muted">Khoảng thời gian</span>
+        <div id="period" class="flex gap-1.5" role="group" aria-label="Chọn khoảng thời gian">
+          <button type="button" class="chip" data-days="7">7 ngày</button>
+          <button type="button" class="chip" data-days="30" aria-current="page">30 ngày</button>
+          <button type="button" class="chip" data-days="90">90 ngày</button>
         </div>
         <span id="period-note" class="text-[13px] text-muted font-medium ms-auto"></span>
       </div>
 
       <div id="loading" class="mt-6">
-        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div class="card p-6"><div class="skeleton h-5 w-48 mb-5"></div><div class="skeleton h-24 w-full"></div></div>
+        <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5 mt-6">
           <div class="card p-5"><div class="skeleton h-4 w-24 mb-4"></div><div class="skeleton h-8 w-20 mb-3"></div><div class="skeleton h-3 w-28"></div></div>
           <div class="card p-5"><div class="skeleton h-4 w-24 mb-4"></div><div class="skeleton h-8 w-20 mb-3"></div><div class="skeleton h-3 w-28"></div></div>
-          <div class="card p-5 hidden sm:block"><div class="skeleton h-4 w-24 mb-4"></div><div class="skeleton h-8 w-20 mb-3"></div><div class="skeleton h-3 w-28"></div></div>
           <div class="card p-5 hidden xl:block"><div class="skeleton h-4 w-24 mb-4"></div><div class="skeleton h-8 w-20 mb-3"></div><div class="skeleton h-3 w-28"></div></div>
         </div>
-        <div class="card p-6 mt-6"><div class="skeleton h-5 w-40 mb-6"></div><div class="skeleton h-44 w-full"></div></div>
       </div>
       <div id="content" hidden class="mt-6"></div>
     </div>
@@ -52,118 +49,146 @@
 <script src="/admin/_admin.js"></script>
 <script>
 (async () => {
-  await AD.mount({ title: AD.t('Overview', 'Tổng quan'),
-    subtitle: AD.t('What needs doing, growth, the student funnel and the content',
-                   'Việc cần làm, tăng trưởng, phễu học viên và nội dung') });
+  await AD.mount({ title: 'Báo cáo',
+    subtitle: 'Hệ thống đã sẵn sàng chưa, ai đang làm bài, kết quả nào vừa về' });
 
-  const KY = AD.isVi() ? { 7: '7 ngày', 30: '30 ngày', 90: '90 ngày' }
-                       : { 7: '7 days', 30: '30 days', 90: '90 days' };
+  const KY = { 7: '7 ngày', 30: '30 ngày', 90: '90 ngày' };
+  const SKILL_VI = { speaking: 'Nói', listening: 'Nghe', writing: 'Viết', reading: 'Đọc' };
+  const cefrVi = c => String(c || '').replace(/^below A1$/i, 'Dưới A1');
   let days = 30;
+  let liveTimer = null;
 
-  /* ---------- A metric tile, with a comparison against the previous period ---------- */
-  function delta(k) {
-    if (k.delta === null) {
-      return '<span class="text-[13px] text-muted font-semibold">' +
-        AD.t('no figure for the previous period', 'chưa có số liệu kỳ trước') + '</span>';
-    }
-    const len = k.delta === 0 ? 'khong' : (k.delta > 0 ? 'tang' : 'giam');
-    const mui = k.delta > 0 ? '▲' : (k.delta < 0 ? '▼' : '■');
-    return '<span class="delta delta-' + len + '">' + mui + ' ' + Math.abs(k.delta) + '%</span>';
+  /* ---------- Readiness ---------- */
+  const STATE = {
+    ok: '<span class="badge badge-ok">Ổn</span>',
+    warn: '<span class="badge badge-hl">Thiếu, vẫn thi được</span>',
+    bad: '<span class="badge badge-danger">Phải xử lý</span>',
+    off: '<span class="badge badge-muted">Chưa bật</span>'
+  };
+  function readinessBlock(r) {
+    const list = r.items.map(i =>
+      '<li class="rounded-xl border border-line px-4 py-3.5" data-check="' + AD.esc(i.key) + '" data-state="' + AD.esc(i.state) + '">' +
+        '<div class="flex flex-wrap items-center gap-2">' + STATE[i.state] +
+          '<b class="text-[14px] font-extrabold tracking-tight">' + AD.esc(i.label) + '</b></div>' +
+        '<p class="text-[13px] text-muted font-medium mt-1.5">' + AD.esc(i.detail) + '</p>' +
+        (i.state !== 'ok' && i.href
+          ? '<a href="' + AD.esc(i.href) + '" class="inline-flex items-center gap-1 text-[13px] font-bold text-brand-strong hover:underline mt-2">' +
+              AD.esc(i.cta) + AD.icon('arrowRight', 'w-4 h-4') + '</a>'
+          : '') +
+      '</li>').join('');
+    return '<section class="card p-6" aria-labelledby="h-ready">' +
+      '<div class="flex flex-wrap items-baseline gap-2 mb-1">' +
+        '<h2 id="h-ready" class="text-lg font-extrabold tracking-tight">Sẵn sàng tổ chức thi</h2>' +
+        (r.ready ? '<span class="badge badge-ok">Có thể mở buổi thi</span>'
+                 : '<span class="badge badge-danger">Chưa nên mở buổi thi</span>') +
+      '</div>' +
+      '<p class="text-[13px] text-muted mb-4">Thiếu khoá AI thì thí sinh vẫn làm bài bình thường. Phần Viết và Nói trên báo cáo sẽ ghi "chờ chấm", chưa có điểm tổng, và trung tâm chấm bổ sung sau. Thiếu đề hoặc file nghe thì phải xử lý trước khi phát mã.</p>' +
+      '<ul class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">' + list + '</ul>' +
+    '</section>';
   }
 
-  const stat = (label, value, k, sub, icon, tone) =>
-    '<div class="card p-5">' +
+  /* ---------- Figures ---------- */
+  const tile = (key, label, k, sub, icon) =>
+    '<div class="card p-5" data-kpi="' + key + '">' +
       '<div class="flex items-start justify-between gap-3">' +
         '<span class="text-[13px] font-bold uppercase tracking-wide text-muted">' + AD.esc(label) + '</span>' +
-        '<span class="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 ' +
-          (tone === 'accent' ? 'bg-accent-soft text-accent-strong' : 'bg-brand-soft text-brand-strong') + '">' +
+        '<span class="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 bg-brand-soft text-brand-strong">' +
           AD.icon(icon, 'w-[18px] h-[18px]') + '</span>' +
       '</div>' +
-      '<p class="text-[30px] font-extrabold tracking-tight leading-none mt-3">' + AD.esc(value) + '</p>' +
-      '<div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2">' +
-        (k ? delta(k) : '') +
-        '<span class="text-[13px] text-muted font-medium">' + AD.esc(sub) + '</span>' +
-      '</div>' +
+      '<p class="text-[30px] font-extrabold tracking-tight leading-none mt-3">' + AD.num(k.all[key]) + '</p>' +
+      '<p class="text-[13px] text-muted font-medium mt-2">Level 1: <b>' + AD.num(k[1][key]) + '</b> · Level 2: <b>' + AD.num(k[2][key]) + '</b></p>' +
+      '<p class="text-[12px] text-muted mt-1">' + AD.esc(sub) + '</p>' +
     '</div>';
 
-  /* ---------- Bar chart (inline SVG, no library) ---------- */
-  function chart(series, key, color) {
-    const w = 720, h = 170, pad = 26, n = series.length;
-    const max = Math.max(1, ...series.map(s => s[key]));
-    const bw = (w - pad * 2) / n;
-    const buoc = Math.max(1, Math.round(n / 6));   // at 90 days the labels thin out
-    const bars = series.map((s, i) => {
-      const bh = Math.round((s[key] / max) * (h - pad * 2));
-      const x = pad + i * bw + bw * 0.18;
-      const y = h - pad - bh;
-      return '<rect x="' + x.toFixed(1) + '" y="' + (bh ? y : h - pad - 2) + '" width="' + Math.max(bw * 0.64, 1.2).toFixed(1) +
-        '" height="' + Math.max(bh, 2) + '" rx="2" fill="' + color + '" opacity="' + (bh ? 1 : .28) + '">' +
-        '<title>' + s.day + ': ' + s[key] + '</title></rect>';
+  /* ---------- Live sittings ---------- */
+  const hm = iso => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  function liveBlock(items, at) {
+    const rows = items.map(x =>
+      '<tr class="border-b border-line last:border-0">' +
+        '<td class="px-5 py-3"><b class="font-bold">' + AD.esc(x.name || 'Chưa ghi tên') + '</b>' +
+          '<span class="block text-[12px] text-muted">' + AD.esc(x.code) + ' · TIN ' + AD.esc(x.tin) + '</span></td>' +
+        '<td class="px-4 py-3 whitespace-nowrap">Level ' + x.level + '</td>' +
+        '<td class="px-4 py-3 whitespace-nowrap">' + hm(x.startedAt) + '</td>' +
+        '<td class="px-4 py-3">' + (x.current
+          ? AD.esc(x.current.name) + (x.current.secondsLeft != null ? ' <span class="badge badge-hl">còn ' + mmss(x.current.secondsLeft) + '</span>' : '')
+          : '<span class="text-muted">' + (x.partsDone && x.partsDone === x.partsTotal ? 'Đã xong các phần, chưa nộp' : 'Đang chuyển phần') + '</span>') +
+          '<span class="block text-[12px] text-muted">' + x.partsDone + '/' + x.partsTotal + ' phần đã xong</span></td>' +
+        '<td class="px-5 py-3 text-right whitespace-nowrap"><a class="text-[13px] font-bold text-brand-strong hover:underline" href="/admin/code/?q=' + encodeURIComponent(x.code) + '">Xem mã</a></td>' +
+      '</tr>').join('');
+    return '<div class="flex flex-wrap items-baseline gap-2 px-6 pt-6 pb-4">' +
+        '<h2 id="h-live" class="text-lg font-extrabold tracking-tight">Đang làm bài</h2>' +
+        '<span class="badge badge-muted">' + items.length + ' thí sinh</span>' +
+        '<span class="ms-auto text-[12px] text-muted">Tự cập nhật mỗi 30 giây · lúc ' + AD.esc(new Date(at).toLocaleTimeString('vi-VN')) + '</span>' +
+      '</div>' +
+      (items.length
+        ? '<div class="overflow-x-auto"><table class="w-full text-[14px]">' +
+            '<thead><tr class="text-[12px] uppercase tracking-wide text-muted border-y border-line bg-surface">' +
+              '<th class="text-left font-bold px-5 py-3">Thí sinh</th><th class="text-left font-bold px-4 py-3">Cấp</th>' +
+              '<th class="text-left font-bold px-4 py-3 whitespace-nowrap">Bắt đầu</th><th class="text-left font-bold px-4 py-3">Phần hiện tại</th>' +
+              '<th class="px-5 py-3"><span class="sr-only">Liên kết</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<p class="text-[14px] text-muted px-6 pb-6">Hiện không có ai đang làm bài.</p>');
+  }
+
+  /* ---------- Recent results ---------- */
+  function recentBlock(items) {
+    if (!items.length) return '<p class="text-[14px] text-muted px-6 pb-6">Chưa có bài nào được nộp.</p>';
+    return '<div class="overflow-x-auto"><table class="w-full text-[14px]">' +
+      '<thead><tr class="text-[12px] uppercase tracking-wide text-muted border-y border-line bg-surface">' +
+        '<th class="text-left font-bold px-5 py-3">Thí sinh</th><th class="text-left font-bold px-4 py-3">Cấp</th>' +
+        '<th class="text-left font-bold px-4 py-3">Nộp lúc</th><th class="text-left font-bold px-4 py-3">Điểm tổng</th>' +
+        '<th class="text-left font-bold px-4 py-3">Chờ chấm</th><th class="px-5 py-3"><span class="sr-only">Liên kết</span></th></tr></thead><tbody>' +
+      items.map(x =>
+        '<tr class="border-b border-line last:border-0">' +
+          '<td class="px-5 py-3"><b class="font-bold">' + AD.esc(x.name || 'Chưa ghi tên') + '</b>' +
+            '<span class="block text-[12px] text-muted">' + AD.esc(x.code) + ' · TIN ' + AD.esc(x.tin) + '</span></td>' +
+          '<td class="px-4 py-3 whitespace-nowrap">Level ' + x.level + '</td>' +
+          '<td class="px-4 py-3 whitespace-nowrap">' + AD.dateTime(x.submittedAt) + '</td>' +
+          '<td class="px-4 py-3 whitespace-nowrap">' + (x.overall
+            ? '<b>' + AD.esc(x.overall.gse) + '</b> <span class="text-muted">· ' + AD.esc(cefrVi(x.overall.cefr)) + '</span>'
+            : '<span class="text-muted">Chưa có</span>') + '</td>' +
+          '<td class="px-4 py-3">' + (x.waiting.length
+            ? x.waiting.map(s => '<span class="badge badge-hl me-1">' + SKILL_VI[s] + '</span>').join('')
+            : '<span class="text-muted">Không</span>') + '</td>' +
+          '<td class="px-5 py-3 text-right whitespace-nowrap">' +
+            '<a class="text-[13px] font-bold text-brand-strong hover:underline" href="/prep/ket-qua/?tin=' + encodeURIComponent(x.tin) + '" target="_blank" rel="noopener">Báo cáo</a>' +
+            '<span class="text-muted"> · </span>' +
+            '<a class="text-[13px] font-bold text-brand-strong hover:underline" href="/admin/code/?q=' + encodeURIComponent(x.code) + '">Mã</a></td>' +
+        '</tr>').join('') + '</tbody></table></div>';
+  }
+
+  /* ---------- Results by CEFR band (bar widths via --w; style="" is blocked by the CSP) ---------- */
+  function distBlock(dist) {
+    return [1, 2].map(l => {
+      const bins = dist[l];
+      const total = bins.reduce((a, b) => a + b.n, 0);
+      const max = Math.max(1, ...bins.map(b => b.n));
+      return '<div class="' + (l === 2 ? 'mt-6' : '') + '">' +
+        '<div class="flex items-baseline gap-2 mb-2"><b class="text-[14px] font-extrabold">Level ' + l + '</b>' +
+          '<span class="text-[12px] text-muted">' + total + ' kết quả đủ điểm</span></div>' +
+        '<ul class="grid gap-2">' + bins.map(b =>
+          '<li class="grid grid-cols-[4.5rem_1fr_2rem] items-center gap-2 text-[13px]">' +
+            '<span class="font-semibold">' + AD.esc(cefrVi(b.cefr)) + '</span>' +
+            '<span class="h-2 rounded-full bg-line overflow-hidden"><span class="block h-full rounded-full bg-brand funnel-bar" data-w="' +
+              (b.n ? Math.max(3, Math.round(b.n / max * 100)) : 0) + '"></span></span>' +
+            '<b class="text-right">' + b.n + '</b>' +
+          '</li>').join('') + '</ul></div>';
     }).join('');
-    const labels = series.map((s, i) =>
-      (i % buoc === 0 || i === n - 1)
-        ? '<text x="' + (pad + i * bw + bw / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" ' +
-          'font-size="10" fill="var(--color-muted)">' + s.day.slice(8) + '/' + s.day.slice(5, 7) + '</text>'
-        : '').join('');
-    return '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full" role="img" aria-label="Daily activity chart">' +
-      '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) +
-      '" stroke="var(--color-border)" stroke-width="1.5"/>' + bars + labels +
-      '<text x="' + pad + '" y="16" font-size="11" font-weight="700" fill="var(--color-muted)">' + AD.t('Peak: ', 'Cao nhất: ') + max + '</text>' +
-      '</svg>';
   }
 
-  /* ---------- What needs doing ---------- */
-  const SEV_NHAN = AD.isVi() ? { cao: 'Gấp', vua: 'Nên làm', thap: 'Dọn dẹp' }
-                             : { cao: 'Urgent', vua: 'Worth doing', thap: 'Tidy-up' };
-  const SEV_BADGE = { cao: 'badge-danger', vua: 'badge-hl', thap: 'badge-muted' };
-
-  function todoList(todo) {
-    if (!todo.length) {
-      return '<div class="flex items-start gap-3">' +
-        '<span class="w-9 h-9 rounded-full bg-accent-soft text-accent-strong shrink-0 inline-flex items-center justify-center">' +
-          AD.icon('check', 'w-[18px] h-[18px]') + '</span>' +
-        '<p class="text-[14px] text-muted leading-relaxed">' + AD.t('Nothing is waiting. The content is complete, the codes are in date, and no student is stuck.', 'Không có việc nào đang chờ. Nội dung đã đủ, mã còn hạn, và không học viên nào bị kẹt.') + '</p>' +
-      '</div>';
-    }
-    return '<ul class="grid gap-3">' + todo.map(t =>
-      '<li class="rounded-xl border border-line px-4 py-3.5">' +
-        '<div class="flex flex-wrap items-center gap-2">' +
-          '<span class="badge ' + SEV_BADGE[t.sev] + '">' + SEV_NHAN[t.sev] + '</span>' +
-          '<b class="text-[14px] font-extrabold tracking-tight">' + AD.esc(t.title) + '</b>' +
-        '</div>' +
-        '<p class="text-[13px] text-muted font-medium mt-1.5">' + AD.esc(t.detail) + '</p>' +
-        '<a href="' + AD.esc(t.href) + '" class="inline-flex items-center gap-1 text-[13px] font-bold text-brand-strong hover:underline mt-2">' +
-          AD.esc(t.cta) + AD.icon('arrowRight', 'w-4 h-4') + '</a>' +
-      '</li>').join('') + '</ul>';
+  async function refreshLive() {
+    const box = AD.qs('#live');
+    if (!box) return;
+    try {
+      const r = await AD.get('/admin/reports/live');
+      box.innerHTML = liveBlock(r.live, r.at);
+    } catch (e) { /* keep the last list; the next tick tries again */ }
   }
 
-  /* ---------- The student funnel ---------- */
-  function funnelBlock(funnel) {
-    const dau = funnel[0].value || 1;
-    return '<ul class="grid gap-3.5">' + funnel.map((s, i) => {
-      const rong = Math.max(3, Math.round((s.value / dau) * 100));
-      const roi = i > 0 ? funnel[i - 1].value - s.value : 0;
-      return '<li>' +
-        '<div class="flex flex-wrap items-baseline gap-x-2 text-[13px]">' +
-          '<span class="font-semibold">' + AD.esc(s.label) + '</span>' +
-          '<b class="ms-auto font-extrabold">' + AD.num(s.value) + '</b>' +
-          '<span class="text-muted font-semibold w-11 text-right">' + s.rate + '%</span>' +
-        '</div>' +
-        '<div class="h-2 rounded-full bg-line mt-1.5 overflow-hidden">' +
-          '<div class="h-full rounded-full bg-brand funnel-bar" data-w="' + rong + '"></div>' +
-        '</div>' +
-        (roi > 0
-          ? '<p class="text-[12px] text-muted font-medium mt-1">' + AD.num(roi) + AD.t(' lost at this step', ' rơi ở bước này') + '</p>'
-          : '') +
-      '</li>';
-    }).join('') + '</ul>';
-  }
-
-  /* ---------- Redraw the whole page for the chosen period ---------- */
   async function render() {
+    clearInterval(liveTimer);
     AD.qs('#loading').hidden = false;
     AD.qs('#content').hidden = true;
-
     let d;
     try {
       d = await AD.get('/admin/reports?days=' + days);
@@ -174,127 +199,39 @@
       AD.qs('#retry').addEventListener('click', () => render());
       return;
     }
-
-    const nhan = KY[days];
-    AD.qs('#period-note').textContent = AD.t('Against the previous ' + nhan, 'So với ' + nhan + ' trước đó');
-
-    const famRows = d.byFamily.map(f =>
-      '<tr class="border-b border-line last:border-0">' +
-        '<td class="px-5 py-3.5"><span class="exam-chip" data-family="' + f.id + '">' + AD.esc(f.name) + '</span></td>' +
-        '<td class="px-4 py-3.5 text-right font-bold">' + AD.num(f.published) +
-          (f.tests > f.published
-            ? '<span class="text-muted font-semibold"> /' + AD.num(f.tests) + '</span>'
-            : '') + '</td>' +
-        '<td class="px-4 py-3.5 text-right font-bold">' + AD.num(f.questions) + '</td>' +
-        '<td class="px-4 py-3.5 text-right font-bold">' + AD.num(f.unlocks) + '</td>' +
-        '<td class="px-5 py-3.5 text-right font-bold">' + AD.num(f.interested) +
-          (f.interested > 0 && f.published === 0
-            ? ' <span class="badge badge-danger">' + AD.t('no papers yet', 'chưa có đề') + '</span>'
-            : '') + '</td>' +
-      '</tr>').join('');
-
-    const recent = d.recent.length
-      ? '<ul class="grid gap-3">' + d.recent.map(r =>
-          '<li class="flex gap-3 text-[13px]">' +
-            '<span class="w-2 h-2 rounded-full bg-accent mt-1.5 shrink-0"></span>' +
-            '<span class="min-w-0"><b class="font-semibold">' + AD.esc(r.action) + '</b>' +
-              (r.target ? ' <span class="text-muted">' + AD.esc(r.target) + '</span>' : '') +
-              '<span class="block text-muted text-[13px] mt-0.5">' + AD.esc(r.admin_name || '-') +
-              ' · ' + AD.ago(r.at) + '</span></span>' +
-          '</li>').join('') + '</ul>'
-      : '<p class="text-[14px] text-muted">No actions have been recorded.</p>';
-
-    const tongUsers = d.series.reduce((a, s) => a + s.users, 0);
-    const tongRedeems = d.series.reduce((a, s) => a + s.redeems, 0);
-    const soKhan = d.todo.filter(t => t.sev === 'cao').length;
+    AD.qs('#period-note').textContent = 'Số liệu mã và bài nộp trong ' + KY[days] + ' gần nhất';
+    const k = d.kpi;
 
     AD.qs('#content').innerHTML =
-      '<div class="grid sm:grid-cols-3 gap-5">' +
-        stat(AD.t('New students','Học viên mới'), AD.num(d.kpi.users.value), d.kpi.users,
-          AD.num(d.users.total) + AD.t(' in total · ', ' tổng · ') + d.users.verified + AD.t(' verified', ' đã xác thực'), 'users') +
-        stat(AD.t('Codes activated','Mã đã kích hoạt'), AD.num(d.kpi.redeems.value), d.kpi.redeems,
-          d.codes.unused + AD.t(' unused', ' chưa dùng'), 'ticket', 'accent') +
-        stat(AD.t('Content','Nội dung'), AD.num(d.content.published), null,
-          AD.t('published · ', 'đã xuất bản · ') + d.content.draft + AD.t(' draft · ', ' nháp · ') + AD.num(d.content.questions) + AD.t(' questions', ' câu hỏi'), 'fileText') +
+      readinessBlock(d.readiness) +
+      '<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5 mt-6">' +
+        tile('issued', 'Mã đã cấp', k, 'Cấp trong ' + KY[days], 'ticket') +
+        tile('unused', 'Mã chưa dùng', k, 'Còn hạn, tính đến hôm nay', 'lock') +
+        tile('live', 'Đang làm bài', k, 'Ngay lúc này', 'clock') +
+        tile('submitted', 'Đã nộp bài', k, 'Nộp trong ' + KY[days], 'upload') +
+        tile('marked', 'Có đủ kết quả', k, 'Đủ bốn kỹ năng và điểm tổng', 'check') +
+        tile('waiting', 'Chờ chấm', k, 'Đã nộp, còn kỹ năng chưa có điểm', 'alert') +
       '</div>' +
-
-      /* The two columns stack independently. With all six cards in one grid they
-      would have to line up in rows, and a short card on one side would leave
-      a gap the height of the tall card opposite. */
-      /* The two columns stack INDEPENDENTLY. With all six cards in one grid they would
-         have to line up in rows: a short card on one side would leave a gap exactly
-         the height of the tall card opposite. Split in two, each side closes up. */
       '<div class="grid lg:grid-cols-12 gap-6 mt-6 items-start">' +
-
-        /* ---- Left column: running the place ---- */
-        '<div class="lg:col-span-5 grid gap-6 content-start">' +
-
-          '<section class="card p-6" aria-labelledby="h-todo">' +
-            '<div class="flex flex-wrap items-baseline gap-2 mb-4">' +
-              '<h2 id="h-todo" class="text-lg font-extrabold tracking-tight">What needs doing</h2>' +
-              (soKhan ? '<span class="badge badge-danger">' + AD.t(soKhan + ' urgent', soKhan + ' gấp') + '</span>' : '') +
-            '</div>' + todoList(d.todo) +
-          '</section>' +
-
-          '<section class="card p-6" aria-labelledby="h-funnel">' +
-            '<h2 id="h-funnel" class="text-lg font-extrabold tracking-tight">Student funnel</h2>' +
-            '<p class="text-[13px] text-muted mt-1 mb-4">Percentages are of everyone who registered</p>' +
-            funnelBlock(d.funnel) +
-          '</section>' +
-
-
-        '</div>' +
-
-        /* ---- Right column: the numbers ---- */
-        '<div class="lg:col-span-7 grid gap-6 content-start">' +
-
-          '<section class="card p-6" aria-labelledby="h-chart">' +
-            '<div class="flex flex-wrap items-baseline gap-3">' +
-              '<h2 id="h-chart" class="text-lg font-extrabold tracking-tight">' + AD.t('Activity over ', 'Hoạt động trong ') + nhan + '</h2>' +
-              '<div class="ms-auto flex gap-1.5" role="group" aria-label="Choose a metric">' +
-                '<button type="button" class="chip" data-metric="users" aria-pressed="true">' + AD.t('Students', 'Học viên') + ' (' + tongUsers + ')</button>' +
-                '<button type="button" class="chip" data-metric="redeems" aria-pressed="false">' + AD.t('Codes', 'Mã') + ' (' + tongRedeems + ')</button>' +
-              '</div>' +
-            '</div>' +
-            '<div id="chart" class="mt-5"></div>' +
-          '</section>' +
-
-          '<section class="card overflow-hidden scroll-card" aria-labelledby="h-fam">' +
-            '<h2 id="h-fam" class="text-lg font-extrabold tracking-tight px-6 pt-6 pb-4">Supply and demand by exam</h2>' +
-            '<div class="overflow-x-auto"><table class="w-full text-[14px]">' +
-              '<thead><tr class="text-[12px] uppercase tracking-wide text-muted border-y border-line bg-surface">' +
-                '<th class="text-left font-bold px-5 py-3">Exam</th>' +
-                '<th class="text-right font-bold px-4 py-3">Published</th>' +
-                '<th class="text-right font-bold px-4 py-3">Questions</th>' +
-                '<th class="text-right font-bold px-4 py-3">Codes used</th>' +
-                '<th class="text-right font-bold px-5 py-3">Following</th>' +
-              '</tr></thead><tbody>' + famRows + '</tbody>' +
-            '</table></div>' +
-          '</section>' +
-
-          '<section class="card p-6" aria-labelledby="h-recent">' +
-            '<div class="flex items-baseline gap-3 mb-4">' +
-              '<h2 id="h-recent" class="text-lg font-extrabold tracking-tight">Recent actions</h2>' +
-              '<a href="/admin/quan-tri/#nhat-ky" class="ms-auto text-[13px] font-bold text-brand-strong hover:underline">Audit log</a>' +
-            '</div>' + recent +
-          '</section>' +
-
-        '</div>' +
-      '</div>';
+        '<section id="live" class="lg:col-span-8 card overflow-hidden scroll-card" aria-labelledby="h-live">' +
+          liveBlock(d.live, new Date().toISOString()) + '</section>' +
+        '<section class="lg:col-span-4 card p-6" aria-labelledby="h-dist">' +
+          '<h2 id="h-dist" class="text-lg font-extrabold tracking-tight">Phân bố trình độ</h2>' +
+          '<p class="text-[13px] text-muted mt-1 mb-4">Bài nộp trong ' + KY[days] + ' đã có điểm tổng</p>' +
+          distBlock(d.distribution) +
+        '</section>' +
+      '</div>' +
+      '<section class="card overflow-hidden scroll-card mt-6" aria-labelledby="h-recent">' +
+        '<div class="flex flex-wrap items-baseline gap-2 px-6 pt-6 pb-4">' +
+          '<h2 id="h-recent" class="text-lg font-extrabold tracking-tight">Kết quả gần đây</h2>' +
+          (AD.can('codes.read') ? '<a href="/api/admin/codes/results.csv" class="ms-auto text-[13px] font-bold text-brand-strong hover:underline">Tải toàn bộ kết quả (Excel)</a>' : '') +
+        '</div>' + recentBlock(d.recent) +
+      '</section>';
 
     AD.qs('#loading').hidden = true;
     AD.qs('#content').hidden = false;
-
-    // The funnel bar width goes through a CSS custom property, never style="" (blocked by CSP)
     AD.qsa('.funnel-bar').forEach(b => b.style.setProperty('--w', b.getAttribute('data-w') + '%'));
-
-    const mau = { users: 'var(--color-primary)', redeems: 'var(--color-accent)' };
-    const ve = key => { AD.qs('#chart').innerHTML = chart(d.series, key, mau[key]); };
-    ve('users');
-    AD.qsa('[data-metric]').forEach(b => b.addEventListener('click', () => {
-      AD.qsa('[data-metric]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      ve(b.getAttribute('data-metric'));
-    }));
+    liveTimer = setInterval(refreshLive, 30000);
   }
 
   AD.qsa('#period [data-days]').forEach(b => b.addEventListener('click', () => {

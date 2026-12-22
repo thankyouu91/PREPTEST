@@ -50,6 +50,24 @@
  *
  * A human recording still beats both and needs no code change: keep the file
  * name, run this once so the manifest catches up, and commit.
+ *
+ * ## What is committed now: ElevenLabs
+ *
+ * The 182 files in server/data/audio are ElevenLabs renders (December 2026),
+ * not output of this script. They were made through the ElevenLabs MCP connector,
+ * one take each, model eleven_multilingual_v2, with the `say` text (or, for the
+ * Part G `-q` files, the question's `prompt`) sent verbatim — no tags, no edits —
+ * and premade voices: Part E Alice (Xb7hH8MSUJpSbSDYk0k2), F and H Daniel
+ * (onwK4e9ZLuTAKqWW03F9), G and J Lily (pFZP5JQG7iQjIQuC4Bku). Each mp3 is kept
+ * exactly as ElevenLabs returned it (44.1 kHz, 128 kbit/s). Every take's word
+ * alignment was checked against the text before it was accepted; the manifest
+ * records engine "elevenlabs/eleven_multilingual_v2" and voice "<Name> <voice_id>".
+ *
+ * This script has no ElevenLabs provider, so it KEEPS those files: an entry whose
+ * engine starts "elevenlabs" and whose words hash still matches is left alone
+ * whatever provider is selected. Only an edited `say` (or --force) re-renders it,
+ * with the provider chosen below — and that file should then be re-cut in
+ * ElevenLabs the same way so the paper keeps one sound.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -447,7 +465,10 @@ for (const it of items) {
   /* Both have to match. The words alone would leave an engine change invisible;
      the voice alone would leave an edited sentence being read by the right
      voice saying the wrong thing. */
-  if (!force && known && known.hash === hash && known.voice === voice && fs.existsSync(file)) {
+  /* ElevenLabs renders have no provider here; same words means keep them (see header). */
+  const keep = known && known.hash === hash
+    && (known.voice === voice || String(known.engine).startsWith('elevenlabs'));
+  if (!force && keep && fs.existsSync(file)) {
     next[it.key] = known;
     skipped++;
     continue;

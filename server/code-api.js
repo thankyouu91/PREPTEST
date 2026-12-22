@@ -30,7 +30,7 @@ const LEVEL_TEST = { 1: 'vpet-b1-01', 2: 'vpet-c1-01' };
 const LEVEL_LABEL = { 1: 'Level 1 (A1–B1+)', 2: 'Level 2 (B2–C2)' };
 const SKILL_ORDER = ['speaking', 'listening', 'writing', 'reading'];
 const MAX_ISSUE = 500;
-const ENTER_MISSES = 10;                    // wrong codes per IP per 10 minutes
+const ENTER_MISSES = 30;                    // wrong codes/TINs per IP per 10 min — a whole room can share one IP
 const NOT_FOUND = 'Mã không đúng hoặc đã hết hiệu lực. Bạn kiểm tra lại từng ký tự, hoặc hỏi trung tâm đã cấp mã.';
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max || 400) : '');
@@ -265,6 +265,11 @@ router.post('/report/lookup', express.json({ limit: '4kb' }), A.csrfGuard, async
   if (!u || u.username !== 'code-' + c.id) return none();      // never sign in as a real account
   const out = await reportOf(tin);
   if (!out) return none();
+  /* The session this mints is the candidate's own: before hand-in it would open
+     the live sitting to anyone who has seen the TIN. */
+  if (!out.completedAt) {
+    return res.status(409).json({ error: 'Bài thi của mã này chưa nộp, nên chưa có kết quả.' });
+  }
   await A.createUserSession(u.id, req, res);
   res.set('Cache-Control', 'no-store').json(out);
 });

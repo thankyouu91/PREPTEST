@@ -51,6 +51,16 @@ const PART_WEIGHTS = (() => {
 const router = asyncRoutes(express.Router());
 router.use(express.json({ limit: '256kb' }));
 
+/* An exam-code candidate (server/code-api.js) sits the paper and reads the
+   report, nothing else. Drills and placement draw from the same bank as the
+   paper and hand back keys and unlimited plays — mid-sitting, the answers. */
+router.use(['/drills', '/placement'], A.requireUser, (req, res, next) => {
+  if (/@codes\.invalid$/.test(req.user.email || '')) {
+    return res.status(403).json({ error: 'Not available with an exam code.' });
+  }
+  next();
+});
+
 /* ============================ Helpers ============================ */
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max || 200) : '');

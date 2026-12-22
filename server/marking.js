@@ -104,10 +104,12 @@ function toBand(score, opts) {
  */
 function norm(s) {
   return String(s == null ? '' : s)
-    .replace(/\s+/g, ' ')
-    .trim()
+    .replace(/[\u2018\u2019]/g, "'")            // a phone keyboard's curly apostrophe is the same apostrophe
+    .replace(/[\u201C\u201D]/g, '"')
     .toLowerCase()
-    .replace(/^[.,;:!?'"()\[\]]+|[.,;:!?'"()\[\]]+$/g, '');
+    /* Whitespace in the class too: "morning ." must not leave "morning " behind. */
+    .replace(/^[\s.,;:!?'"()\[\]]+|[\s.,;:!?'"()\[\]]+$/g, '')
+    .replace(/\s+/g, ' ');
 }
 
 /**

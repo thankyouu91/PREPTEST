@@ -243,6 +243,20 @@ try {
       r => r && r.status === 'pending' && r.level === 2 && r.skills.length === 4);
     await call('admin list fields', () => codeApi.scoresOf({ id: raced[0].attemptId, status: 'in_progress' }, 'C1'),
       r => r && r.overall === null);
+    /* The play allowance, on separate connections at once: the check lives in
+       the upsert's WHERE, so exactly one of six plays of a once-only item counts. */
+    const { spendPlay } = require_('../server/exam-api.js');
+    const it = await db.q.get(`SELECT si.question_id, si.section_id FROM section_items si
+      JOIN attempt_parts ap ON ap.section_id=si.section_id WHERE ap.attempt_id=? LIMIT 1`, raced[0].attemptId);
+    const plays = await Promise.all([1, 2, 3, 4, 5, 6].map(() =>
+      spendPlay(raced[0].attemptId, it.question_id, it.section_id, 'replays_used', 1)));
+    ok(plays.filter(Boolean).length === 1, 'six simultaneous plays of a once-only item → one counted', JSON.stringify(plays));
+    /* The coordinator dashboard: grouped counts, IN (…) placeholders, EXISTS. */
+    const ops = require_('../server/ops-api.js');
+    await call('ops.dashboard() — readiness, per-level counts, live list',
+      () => ops.dashboard(30),
+      r => r && r.kpi[2].live >= 1 && r.live.some(x => x.code === one.code && x.partsTotal > 0)
+        && r.readiness.items.length === 6 && r.distribution[2].length === 5);
   }
 
   /* ---- A schema that is present but BEHIND must stop the boot ----
