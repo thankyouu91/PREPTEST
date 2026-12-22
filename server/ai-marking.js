@@ -117,7 +117,7 @@ const KEYS = {
 const DEFAULTS = {
   baseUrl: 'https://api.anthropic.com',
   model: 'claude-haiku-4-5',
-  sttBaseUrl: '',
+  sttBaseUrl: 'https://api.openai.com',
   sttModel: 'gpt-transcribe'
 };
 

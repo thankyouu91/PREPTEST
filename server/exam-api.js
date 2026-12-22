@@ -118,7 +118,7 @@ function pacingFor(familyId, part) {
     read: t.read || 0,
     think: t.think || 0,
     answer: t.answer || 0,
-    startWithin: t.startWithin || 0,
+    group: t.group || 1,
     spoken
   };
 }
@@ -148,12 +148,20 @@ async function ownAttempt(req) {
  * hold what VPET actually allows - 25 seconds an item in Part A, 15 in Part F.
  * Rounded to minutes those become 30 and 0, and ten such roundings do not
  * cancel out. Falls back to minutes for a paper built before the column existed.
+ *
+ * A spoken part gets a little more per item: the exam's figure is arithmetic
+ * over sound and speech alone, and here somebody also presses Play, Record,
+ * Stop and Next and waits for an upload. Without it the last answer of Part G
+ * did not fit.
  */
-async function partWindow(sectionId) {
-  const s = await q.get('SELECT minutes, seconds FROM sections WHERE id=?', sectionId);
-  if (!s) return 0;
-  if (s.seconds != null && s.seconds > 0) return Math.max(0, s.seconds);
-  return Math.max(0, (s.minutes || 0) * 60);
+const BUTTON_SECONDS = 10;
+
+/** How long after the clock a recording may still arrive: it was spoken in time. */
+const UPLOAD_GRACE_MS = 30e3;
+
+function partWindow(s, items) {
+  const own = s.seconds > 0 ? s.seconds : Math.max(0, (s.minutes || 0) * 60);
+  return own && SPOKEN_PARTS.includes(s.part) ? own + items * BUTTON_SECONDS : own;
 }
 
 /** Seconds left in a part; null when it has no timer or has not started. */
@@ -163,10 +171,10 @@ function secondsLeft(row) {
 }
 
 /** True when the part is open for writing right now. */
-function partOpen(row) {
+function partOpen(row, graceMs) {
   if (!row || !row.started_at || row.closed_at) return false;
   if (!row.ends_at) return true;                        // no timer declared
-  return new Date(row.ends_at) > new Date();
+  return new Date(row.ends_at).getTime() + (graceMs || 0) > Date.now();
 }
 
 /**
@@ -228,7 +236,7 @@ async function attemptState(att) {
         name: p.name,
         skill: p.skill,
         type: p.type,
-        minutes: p.minutes,
+        minutes: Math.round(partWindow({ ...p, part: p.part || p.section_part }, items.length) / 60),
         startedAt: p.started_at,
         endsAt: p.ends_at,
         closedAt: p.closed_at,
@@ -420,7 +428,9 @@ router.post('/attempts/:id/parts/:sectionId/start', A.requireUser, A.csrfGuard, 
   }
 
   const at = new Date();
-  const secs = await partWindow(sectionId);
+  const sec = await q.get(`SELECT minutes, seconds, part,
+      (SELECT COUNT(*) FROM section_items WHERE section_id=s.id) items FROM sections s WHERE id=?`, sectionId);
+  const secs = sec ? partWindow(sec, Number(sec.items)) : 0;
   const ends = secs ? new Date(at.getTime() + secs * 1000).toISOString() : null;
   await q.run('UPDATE attempt_parts SET started_at=?, ends_at=? WHERE id=?', at.toISOString(), ends, row.id);
   await q.run('UPDATE attempts SET updated_at=? WHERE id=?', at.toISOString(), att.id);
@@ -587,7 +597,7 @@ router.post('/attempts/:id/items/:questionId/recording',
     const questionId = int(req.params.questionId, 0);
     const item = await itemOf(att.id, questionId);
     if (!item) return res.status(404).json({ error: 'That question is not part of this sitting.' });
-    if (!partOpen(item)) return res.status(403).json({ error: 'Time is up for this part.' });
+    if (!partOpen(item, UPLOAD_GRACE_MS)) return res.status(403).json({ error: 'Time is up for this part.' });
 
     const body = req.body;
     if (!body || !body.length) return bad(res, 'No recording data was received.');
