@@ -299,10 +299,10 @@ async function openAttempt(userId, testId, codeId, inTx) {
        VALUES (?,?,?,'in_progress',?,?)`,
       userId, paper.test.id, codeId || null, at, at);
     const attemptId = Number(r.lastInsertRowid);
-    for (const s of paper.sections) {
-      await q.run('INSERT INTO attempt_parts (attempt_id,section_id,part) VALUES (?,?,?)',
-        attemptId, s.id, s.part || null);
-    }
+    await q.run(
+      `INSERT INTO attempt_parts (attempt_id,section_id,part)
+       SELECT a.id, s.id, NULLIF(s.part, '') FROM attempts a JOIN sections s ON s.test_id=a.test_id
+        WHERE a.id=? ORDER BY s.sort, s.id`, attemptId);
     if (inTx) await inTx(attemptId);
     return { attemptId, test: paper.test };
   });
@@ -648,6 +648,7 @@ router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res)
   await tx(async () => {
     await q.run('UPDATE attempt_parts SET closed_at=? WHERE attempt_id=? AND closed_at IS NULL', at, att.id);
     await q.run("UPDATE attempts SET status='submitted', submitted_at=?, updated_at=? WHERE id=?", at, at, att.id);
+    await require('./ai-marking-run').enqueue(att.id);
   });
   /* Mark what a machine can mark straight away (multiple choice, gap fill).
   Writing and Speaking are left pending — marking them zero is a lie wearing

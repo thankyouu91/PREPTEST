@@ -184,7 +184,7 @@ if ! curl -fsS -o /dev/null "http://localhost:$PORT/"; then
 fi
 note "server ready on port $PORT"
 
-step "The container does not stay in Hong Kong"
+step "The container does not stay in Hong Kong, and markers start when papers queue up"
 node scripts/test-container-region.mjs || fail=1
 
 step "Lifecycle and health (crash exits non-zero, SIGTERM drains, /healthz)"

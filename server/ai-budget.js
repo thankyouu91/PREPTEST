@@ -42,7 +42,7 @@
  * understands and displays. It is NOT scored zero — the platform's budget is
  * not the candidate's fault, and `server/rubric.js` has a rule about exactly
  * this: a mark of zero must mean "nothing was handed in", never "nothing was
- * done about it". The sweeper comes back every ten minutes, so a paper stopped
+ * done about it". The sweeper comes back every minute, so a paper stopped
  * by a ceiling at 23:00 is marked when the window rolls.
  *
  * ## A rolling window, not a calendar day
@@ -116,13 +116,16 @@ function since() {
   return new Date(Date.now() - DAY_MS).toISOString();
 }
 
-/** How many calls have gone out in the last 24 hours, in total and for one account. */
+/** How many calls have gone out in the last 24 hours, in total and for one account.
+    'limited' is a call the provider turned away for coming too fast (HTTP 429). It
+    is the one failure that is certain to have cost nothing, and a busy exam makes
+    hundreds of them. */
 async function used(userId) {
   const cutoff = since();
-  const platform = await q.val('SELECT COUNT(*) c FROM ai_calls WHERE at > ?', cutoff);
+  const platform = await q.val("SELECT COUNT(*) c FROM ai_calls WHERE at > ? AND outcome <> 'limited'", cutoff);
   let account = 0;
   if (userId != null) {
-    account = await q.val('SELECT COUNT(*) c FROM ai_calls WHERE user_id=? AND at > ?',
+    account = await q.val("SELECT COUNT(*) c FROM ai_calls WHERE user_id=? AND at > ? AND outcome <> 'limited'",
       userId, cutoff);
   }
   return { platform, account };

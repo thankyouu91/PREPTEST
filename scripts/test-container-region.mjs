@@ -1,6 +1,6 @@
 /**
  * The container must not stay in Hong Kong: Cloudflare only takes a hint, and the
- * marking services refuse calls from there.
+ * marking services refuse calls from there. And markers start when papers queue up.
  *
  * Run: node scripts/test-container-region.mjs
  */
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const src = fs.readFileSync(new URL('../cloudflare/src/index.js', import.meta.url), 'utf8')
   .replace(/^import .*cloudflare:workers.*$/m, 'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }');
-const { App } = await import('data:text/javascript,' + encodeURIComponent(src));
+const { App, default: worker } = await import('data:text/javascript,' + encodeURIComponent(src));
 
 let fail = 0;
 const ok = (c, name, detail) => { if (!c) fail++; console.log((c ? '✓ ' : '✗ ') + name + (c ? '' : '  → ' + detail)); };
@@ -24,9 +24,8 @@ async function boot(places, running) {
     async setInactivityTimeout() {},
     getTcpPort: () => ({ fetch: async () => Response.json({ ok: true, country: places[at] }) })
   };
-  const ctx = { container, blockConcurrencyWhile: f => f(), storage: { get: async k => kv.get(k), put: async (k, v) => kv.set(k, v) } };
-  const env = { APP: { getByName: () => ({ async retire() {} }) } };
-  const first = new App(ctx, env);
+  const ctx = { container, id: { name: 'app-ne' }, blockConcurrencyWhile: f => f(), storage: { get: async k => kv.get(k), put: async (k, v) => kv.set(k, v) } };
+  const first = new App(ctx, {});
   if (running) {                       // same image and settings as the one running
     container.running = false; places.unshift(places[0]); at = -1;
     await first.start({}, 'x'); starts = 0;
@@ -51,5 +50,30 @@ r = await boot([undefined]);
 ok(r.starts === 1, 'Country unknown (local development): left alone', JSON.stringify(r));
 r = await boot(['HK'], true);
 ok(r.starts === 0 && r.running, 'One already running is never moved under a candidate', JSON.stringify(r));
+
+/** Which markers one run of the cron keeps going with this many papers waiting. */
+async function markers(papers) {
+  const asked = [];
+  const env = { APP: { getByName: name => ({ async status() { asked.push(name); return { papers }; } }) } };
+  await worker.scheduled({}, env);
+  return asked.filter(n => n !== 'app-ne').length;
+}
+const sizes = [];
+for (const n of [0, 15, 16, 125, 126, 500, 5000]) sizes.push(await markers(n));
+ok(sizes.join() === '0,0,1,1,2,4,4', 'Markers: none for a class, four for five hundred, never more', sizes.join());
+
+let started;
+const m = new App({
+  id: { name: 'marker-0' }, blockConcurrencyWhile: f => f(), storage: { get: async () => null, put: async () => {} },
+  container: {
+    images: { app: 'img' }, async setInactivityTimeout(ms) { this.idle = ms; },
+    start(o) { this.running = true; started = o; },
+    getTcpPort: () => ({ fetch: async () => Response.json({ ok: true, country: 'JP' }) })
+  }
+}, { DATABASE_URL: 'x', PG_POOL_MAX: '40' });
+const quiet = console.log; console.log = () => {};
+await m.status().finally(() => { console.log = quiet; });
+ok(started.entrypoint.join(' ') === 'node server/marker.js' && started.env.PG_POOL_MAX === '20' && started.env.DATABASE_URL === 'x'
+  && m.ctx.container.idle === 5 * 60e3, 'A marker runs only the marking, with its own pool, and stops by itself', JSON.stringify(started));
 
 process.exit(fail ? 1 : 0);

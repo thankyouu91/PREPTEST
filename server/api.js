@@ -2367,9 +2367,9 @@ router.put('/admin/ai', roles.requireCap('secrets.manage'), async (req, res) => 
 /**
  * Queue every paper that is due another marking pass.
  *
- * The sweeper does this by itself every ten minutes; this is the button for the
+ * The sweeper does this by itself every minute; this is the button for the
  * moment a key is first pasted in, when the honest answer to "what about the
- * sittings already finished?" should not be "wait ten minutes and hope".
+ * sittings already finished?" should not be "wait and hope".
  *
  * Returns as soon as the papers are queued rather than waiting for the marking:
  * twenty papers is twenty minutes of model calls, and no browser holds a request

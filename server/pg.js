@@ -234,7 +234,9 @@ function createPg(opts) {
   const config = {
     max: Number(o.max || process.env.PG_POOL_MAX || 10),
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: Number(o.connectTimeoutMs || 10000)
+    /* Waiting for a free connection counts too: when a whole room hands in at once,
+       a minute's wait is better than an error. */
+    connectionTimeoutMillis: Number(o.connectTimeoutMs || 60000)
   };
 
   if (url) {

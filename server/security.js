@@ -204,6 +204,9 @@ function writeKey(req) {
 
 async function writeLimit(req, res, next) {
   if (SAFE.includes(req.method)) return next();
+  /* A whole exam room enters its codes from one address in the same minute. This
+     route counts its own wrong guesses, per address (ENTER_MISSES). */
+  if (req.path === '/api/code/enter') return next();
   const wait = await A.rateLimit(writeKey(req), WRITE_PER_MIN, WINDOW_MS);
   if (wait) {
     res.setHeader('Retry-After', String(wait));

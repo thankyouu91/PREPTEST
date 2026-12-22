@@ -650,11 +650,27 @@ try {
   ok(!dueIds.includes(att4.id), 'It is not swept again immediately - the backoff holds it',
     JSON.stringify(dueIds).slice(0, 80));
 
+  /* "Too many requests" is about the provider, not the paper. Counted as failures,
+     a busy exam day would push a paper up the ladder to a wait of 24 hours. */
+  await admin.req('POST', '/api/admin/attempts/' + att4.id + '/mark', {});
+  await admin.req('POST', '/api/admin/attempts/' + att4.id + '/mark', {});
+  bl = await q.get('SELECT tries, next_try FROM ai_marking_backlog WHERE attempt_id=?', att4.id);
+  ok(bl && bl.tries === 1 && Date.parse(bl.next_try) - Date.now() < 90e3,
+    'A paper turned away for the rate waits about a minute, however often it happens', JSON.stringify(bl));
+
+  /* Several machines take papers from this one list. */
+  const taken = await Promise.all([1, 2, 3, 4].map(() => aiRun.claim(att4.id)));
+  ok(taken.filter(Boolean).length === 1, 'Four markers ask for one paper and exactly one gets it', JSON.stringify(taken));
+  ok(await aiRun.load() >= 1, 'A paper being marked still counts as work in hand');
+  r = await admin.req('POST', '/api/admin/attempts/' + att4.id + '/mark', {});
+  ok(r.data.marked === 0 && r.data.left >= 2, 'Marking it by hand meanwhile does not start a second pass', JSON.stringify(r.data));
+
   /* Wind the clock back rather than wait for it. */
   await q.run('UPDATE ai_marking_backlog SET next_try=? WHERE attempt_id=?',
     new Date(Date.now() - 60e3).toISOString(), att4.id);
   dueIds = (await aiRun.due(500)).map(x => x.id);
-  ok(dueIds.includes(att4.id), 'Once the wait is over it is due again', JSON.stringify(dueIds).slice(0, 80));
+  ok(dueIds.includes(att4.id), 'Once the wait is over it is due again, even if the marker that had it died',
+    JSON.stringify(dueIds).slice(0, 80));
 
   ok(aiRun.BACKOFF_MIN.length > 1
     && aiRun.BACKOFF_MIN.every((v, i, a) => i === 0 || v >= a[i - 1]),
@@ -876,10 +892,10 @@ try {
   ok((await aiRun.sweep()).skipped === 'no-key', 'And a sweep with no key does nothing at all');
 
   await admin.req('PUT', '/api/admin/ai', { baseUrl: STUB, model: 'stub-model', apiKey: KEY });
-  dueIds = (await aiRun.due(500)).map(x => x.id);
-  ok(dueIds.includes(att5.id),
-    'The moment a key exists, the paper is due a pass without anyone touching it',
-    JSON.stringify(dueIds).slice(0, 80));
+  bl = await q.get('SELECT next_try FROM ai_marking_backlog WHERE attempt_id=?', att5.id);
+  ok(bl && Date.parse(bl.next_try) - Date.now() < 60e3,
+    'Once a key exists, the paper is on the list and due within the minute, without anyone touching it',
+    JSON.stringify(bl));
 
   r = await admin.req('POST', '/api/admin/attempts/' + att5.id + '/mark', {});
   const done5 = await q.get(

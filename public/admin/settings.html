@@ -230,7 +230,7 @@
     const waiting = d.waiting
       ? '<p class="text-[13px] font-semibold">' + d.waiting + ' answer(s) across all sittings are waiting to be marked.' +
         (d.due ? ' <span class="font-normal text-muted">' + d.due + ' paper(s) are due a pass; marking runs by itself ' +
-          'every ten minutes.</span>' : ' <span class="font-normal text-muted">None are due right now - ' +
+          'every minute.</span>' : ' <span class="font-normal text-muted">None are due right now - ' +
           'a paper that has just failed waits before it is tried again.</span>') + '</p>'
       : '<p class="text-[13px] text-muted">Nothing is waiting to be marked.</p>';
 
@@ -342,7 +342,7 @@
     if (clear) clear.addEventListener('click', () => save({ apiKey: '' }, 'The key has been removed.'));
 
     /* The button for the moment a key is first pasted in. The sweeper would find
-       these papers within ten minutes anyway; what this saves is an owner having
+       these papers within a minute anyway; what this saves is an owner having
        to take that on trust. It queues and returns - twenty papers is twenty
        minutes of marking and no browser waits that long - so the message says
        what was started, not what was finished. */

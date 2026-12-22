@@ -171,7 +171,7 @@ function meanHalf(values) {
  */
 async function markAttempt(attemptId) {
   const att = await q.get('SELECT * FROM attempts WHERE id=?', attemptId);
-  if (!att) return null;
+  if (!att) return;
 
   /* Every item in the paper, with its stored answer if there is one. LEFT JOIN, not
      JOIN: a blank item still belongs in the denominator, or leaving more blank would
@@ -191,6 +191,7 @@ async function markAttempt(attemptId) {
   /* Collected as the items are marked and written once at the end, so the
      ability model sees the same marks the report does. See server/ability.js. */
   const events = [];
+  const stored = new Map();             // mark -> the answer rows that got it
   const at = nowISO();
 
   /* A skill where the candidate answered nothing at all has nothing to send to
@@ -253,22 +254,26 @@ async function markAttempt(attemptId) {
          item has no row at all; it still counts in the denominator above, and there
          is no reason to create an empty row just to record "0". */
       if (r.answer_id && !mark.alreadyStored) {
-        await q.run('UPDATE attempt_answers SET earned=?, max_score=?, mark_note=?, marked_at=? WHERE id=?',
-          mark.earned, mark.max, mark.note, at, r.answer_id);
+        const key = JSON.stringify([mark.earned, mark.max, mark.note]);
+        if (!stored.has(key)) stored.set(key, []);
+        stored.get(key).push(r.answer_id);
       }
     }
 
+    /* A paper has a handful of distinct marks (right, wrong, blank), so this is a
+       handful of statements. One per item was nine seconds a paper with the
+       database 80 ms away, holding a pooled connection the whole time. */
+    for (const [key, ids] of stored) {
+      await q.run(`UPDATE attempt_answers SET earned=?, max_score=?, mark_note=?, marked_at=?
+                    WHERE id IN (${ids.map(() => '?').join(',')})`, ...JSON.parse(key), at, ...ids);
+    }
+
     const scaled = [];
+    const scores = [];
     for (const [skill, b] of bySkill) {
       const value = b.pending ? null : linearScale(b.earned, b.max);
       if (value != null) scaled.push(value);
-      await q.run(
-        `INSERT INTO attempt_scores (attempt_id,skill,raw_earned,raw_max,scaled,method,pending,at)
-         VALUES (?,?,?,?,?,?,?,?)
-         ON CONFLICT(attempt_id,skill) DO UPDATE SET
-           raw_earned=excluded.raw_earned, raw_max=excluded.raw_max, scaled=excluded.scaled,
-           method=excluded.method, pending=excluded.pending, at=excluded.at`,
-        attemptId, skill, b.earned, b.max, value, 'linear', b.pending, at);
+      scores.push([attemptId, skill, b.earned, b.max, value, 'linear', b.pending, at]);
     }
 
     /* An overall mark only means anything once everything markable is marked.
@@ -281,12 +286,13 @@ async function markAttempt(attemptId) {
     about a whole VPET sitting, and it is withheld in toBand() instead. */
     const allSkills = [...bySkill.values()];
     const complete = allSkills.length > 0 && allSkills.every(b => !b.pending);
+    scores.push([attemptId, 'overall', 0, 0, complete ? meanHalf(scaled) : null, 'mean_round_half', complete ? 0 : 1, at]);
     await q.run(
       `INSERT INTO attempt_scores (attempt_id,skill,raw_earned,raw_max,scaled,method,pending,at)
-       VALUES (?,'overall',0,0,?,?,?,?)
+       VALUES ${scores.map(() => '(?,?,?,?,?,?,?,?)').join(',')}
        ON CONFLICT(attempt_id,skill) DO UPDATE SET
-         scaled=excluded.scaled, method=excluded.method, pending=excluded.pending, at=excluded.at`,
-      attemptId, complete ? meanHalf(scaled) : null, 'mean_round_half', complete ? 0 : 1, at);
+         raw_earned=excluded.raw_earned, raw_max=excluded.raw_max, scaled=excluded.scaled,
+         method=excluded.method, pending=excluded.pending, at=excluded.at`, ...scores.flat());
 
     /* Inside the same transaction as the scores it is derived from. An ability
        panel that can disagree with the report sitting next to it is worse than
@@ -294,8 +300,6 @@ async function markAttempt(attemptId) {
        they come to disagree. */
     if (events.length) await ability.record(events);
   });
-
-  return await resultOf(attemptId);
 }
 
 /**

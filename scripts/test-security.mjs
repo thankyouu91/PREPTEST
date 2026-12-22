@@ -163,6 +163,13 @@ try {
   ok(Number(last.headers['retry-after']) > 0, 'With Retry-After in seconds',
     String(last.headers['retry-after']));
 
+  /* An exam room is one address, signed out, and all of it at once. */
+  let entered = 0;
+  for (let i = 0; i < security.WRITE_PER_MIN + 2; i++) {
+    await security.writeLimit({ ...fakeReq('POST', '', '198.51.100.10'), path: '/api/code/enter' }, fakeRes(), () => entered++);
+  }
+  ok(entered === security.WRITE_PER_MIN + 2, 'A whole room may enter its codes from one address', String(entered));
+
   /* ---------------------------- The read ceiling ----------------------------
      Block 8. A GET changes nothing, which is why reads went uncounted for so
      long — but one signed-in script pulling the same paper in a loop is a

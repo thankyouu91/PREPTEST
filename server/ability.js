@@ -219,7 +219,9 @@ const SKILLS = ['listening', 'reading', 'writing', 'speaking', 'grammar', 'vocab
  */
 async function record(events) {
   const at = nowISO();
-  let written = 0;
+  /* Keyed on the constraint: one statement may not touch the same row twice, and
+     the last event for an item wins, as it did when they were written in turn. */
+  const rows = new Map();
   for (const e of events) {
     /* Skipped rather than stored: an event worth nothing out of nothing moves no
        estimate and would only dilute the count. */
@@ -236,11 +238,16 @@ async function record(events) {
         JSON.stringify({ source: e.source, ref_id: e.ref_id, item_key: e.item_key, part: e.part }));
       continue;
     }
-    written++;
+    rows.set(JSON.stringify([e.user_id, e.source, String(e.ref_id), String(e.item_key)]), [
+      e.user_id, e.source, String(e.ref_id), String(e.item_key), e.skill,
+      e.part || null, e.topic || null, e.level || null,
+      Number(e.earned) || 0, Number(e.max_score), Number(e.weight) || 1, e.at || at]);
+  }
+  if (rows.size) {
     await q.run(
       `INSERT INTO skill_events
          (user_id, source, ref_id, item_key, skill, part, topic, level, earned, max_score, weight, at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+       VALUES ${[...rows].map(() => '(?,?,?,?,?,?,?,?,?,?,?,?)').join(',')}
        /* user_id in the conflict target, matching the constraint. It was absent
           from both, so a matching triple from a DIFFERENT learner updated this
           row in place — and since user_id is not in the SET either, it kept the
@@ -249,11 +256,7 @@ async function record(events) {
        ON CONFLICT(user_id, source, ref_id, item_key) DO UPDATE SET
          earned=excluded.earned, max_score=excluded.max_score,
          weight=excluded.weight, skill=excluded.skill, part=excluded.part,
-         topic=excluded.topic, level=excluded.level, at=excluded.at`,
-      e.user_id, e.source, String(e.ref_id), String(e.item_key), e.skill,
-      e.part || null, e.topic || null, e.level || null,
-      Number(e.earned) || 0, Number(e.max_score), Number(e.weight) || 1,
-      e.at || at);
+         topic=excluded.topic, level=excluded.level, at=excluded.at`, ...[...rows.values()].flat());
   }
   /* What was WRITTEN, not what was offered.
      This returned `events.length` and that made a real bug silent. A caller
@@ -263,7 +266,7 @@ async function record(events) {
      test, whose whole purpose is to put events here; the ability model stayed
      empty while the code that filled it reported eighteen. A count that cannot
      disagree with reality is not a count. */
-  return written;
+  return rows.size;
 }
 
 /**
