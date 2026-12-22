@@ -9,6 +9,9 @@
    the candidate's machine cannot move the real deadline.
    ============================================================ */
 
+/* Loudest sample, 0 to 1, below which a recording holds no speech. */
+const QUIET = 0.01;
+
 const PrepRunner = {
   attempt: null,
   activeSection: null,
@@ -938,7 +941,9 @@ const PrepRunner = {
       stream.getTracks().forEach(t => t.stop());
       this._rec = null;
       btn.classList.remove('btn-danger');
-      this._unsent = { questionId, blob: new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }) };
+      clearInterval(rec.meter);
+      this._unsent = { questionId, silent: rec.samples > 10 && rec.peak < QUIET,
+        blob: new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }) };
       await this.uploadRecording(btn, state, limit);
       resolve();
     }));
@@ -956,6 +961,33 @@ const PrepRunner = {
     btn.querySelector('span').textContent = 'Stop';
     btn.classList.add('btn-danger');
     state.textContent = 'Recording…';
+    this.meter(rec, stream, state);
+  },
+
+  /**
+   * Watch whether the microphone hears anything at all.
+   *
+   * A muted headset records silence without an error: a real sitting came back
+   * as seven empty recordings that the screen had called saved.
+   */
+  meter(rec, stream, state) {
+    rec.peak = rec.samples = 0;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = this._audio = this._audio || new Ctx();
+      ctx.resume();
+      const analyser = ctx.createAnalyser();
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const wave = new Float32Array(analyser.fftSize);
+      rec.meter = setInterval(() => {
+        if (ctx.state !== 'running') return;        // a sleeping context reads as silence
+        analyser.getFloatTimeDomainData(wave);
+        for (const v of wave) rec.peak = Math.max(rec.peak, Math.abs(v));
+        rec.samples++;
+        const text = rec.samples > 30 && rec.peak < QUIET ? 'We cannot hear you. Check your microphone.' : 'Recording…';
+        if (state.textContent !== text) state.textContent = text;
+      }, 100);
+    } catch (e) { /* no meter is not a reason to stop the exam */ }
   },
 
   /** Stop whatever is being recorded; resolves once it is saved or has failed. */
@@ -969,7 +1001,7 @@ const PrepRunner = {
   /** Send the take in hand. Kept until the server has it, so a dropped
       connection costs a second press and not the answer. */
   async uploadRecording(btn, state, limit) {
-    const { questionId, blob } = this._unsent;
+    const { questionId, blob, silent } = this._unsent;
     const label = btn.querySelector('span');
     btn.disabled = true;
     state.textContent = 'Uploading…';
@@ -988,8 +1020,13 @@ const PrepRunner = {
     }
     this._unsent = null;
     for (const p of this.attempt.parts) for (const it of p.items) if (it.questionId === questionId) it.hasRecording = true;
-    state.textContent = 'Recording saved';
     label.textContent = 'Record';
+    if (silent) {
+      state.textContent = 'We heard nothing in that recording. Check your microphone, then record again.';
+      btn.disabled = false;
+      return;
+    }
+    state.textContent = 'Recording saved';
     btn.disabled = !!limit;
     const next = PREP.qs('#ex-next');
     if (limit && next) { next.classList.replace('btn-ghost', 'btn-primary'); next.focus(); }

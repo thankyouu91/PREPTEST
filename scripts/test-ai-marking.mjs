@@ -117,6 +117,7 @@ const stub = http.createServer((req, res) => {
     /* Transcription is a different endpoint with a different answer shape, and
        it has to be told apart from marking or a recording comes back scored. */
     if (/\/audio\/transcriptions/.test(req.url || '')) {
+      if (heard === null) return reply(401, { error: { message: 'Incorrect API key provided' } });
       return reply(200, { text: heard });
     }
     if (mode === 'error') return reply(429, { error: { message: 'rate limited' } });
@@ -835,6 +836,16 @@ try {
   }
   await admin.req('POST', '/api/admin/tests/' + hPaper + '/status', { status: 'archived' });
   await admin.req('POST', '/api/admin/questions/' + authoredH + '/status', { status: 'retired' });
+
+  /* A refused recording used to leave its reason in the server log only. */
+  const said = heard;
+  heard = null;
+  await ai.transcribe(mp3, 'audio/mpeg').catch(() => {});
+  ok(/401.*Incorrect API key/.test((await ai.settings()).sttLastError || ''),
+    'A refused transcription keeps its reason for the settings screen', (await ai.settings()).sttLastError);
+  heard = said;
+  await ai.transcribe(mp3, 'audio/mpeg');
+  ok((await ai.settings()).sttLastError === null, 'and the next one that works clears it');
 
   /* Put the transcription service away again so the later sections behave as
      they did before this one ran. */

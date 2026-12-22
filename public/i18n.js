@@ -44,6 +44,8 @@
   /* English source phrase -> Vietnamese. Keys are the exact trimmed text. */
   var VI = {
     /* The exam screen */
+    'We cannot hear you. Check your microphone.': 'Chưa nghe thấy tiếng bạn. Hãy kiểm tra micro.',
+    'We heard nothing in that recording. Check your microphone, then record again.': 'Bản ghi vừa rồi không có tiếng. Hãy kiểm tra micro rồi ghi âm lại.',
     'Speak now': 'Trả lời bằng giọng nói',
     'Think about your answer': 'Suy nghĩ câu trả lời',
     'Read and remember': 'Đọc và ghi nhớ',
