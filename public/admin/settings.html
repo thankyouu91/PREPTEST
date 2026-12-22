@@ -218,7 +218,9 @@
             'current one.</span></div>'
       : a.hasSttKey
         ? '<div class="banner banner-success show mt-3"><span>A transcription key ending <b>' +
-            AD.esc(a.sttKeyHint) + '</b> is in use.</span></div>'
+            AD.esc(a.sttKeyHint) + '</b> is in use.</span></div>' +
+          (a.sttLastError ? '<div class="banner banner-error show mt-3"><span>Last transcription failed: ' +
+            AD.esc(a.sttLastError) + '</span></div>' : '')
         : '<div class="banner banner-warn show mt-3"><span>No transcription key, so Speaking stays unmarked. ' +
             'Reading, Listening and Writing are unaffected.</span></div>';
 

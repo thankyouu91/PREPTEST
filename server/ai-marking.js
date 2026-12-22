@@ -70,7 +70,8 @@ const KEYS = {
   sttKey: 'ai.stt.key.sealed',
   sttHint: 'ai.stt.key.hint',
   checkedAt: 'ai.checkedAt',
-  lastError: 'ai.lastError'
+  lastError: 'ai.lastError',
+  sttLastError: 'ai.stt.lastError'
 };
 
 /**
@@ -155,6 +156,7 @@ async function settings() {
     sttKeyHint: s[KEYS.sttHint] || '',
     checkedAt: s[KEYS.checkedAt] || null,
     lastError: s[KEYS.lastError] || null,
+    sttLastError: s[KEYS.sttLastError] || null,
     /* A key cannot be accepted at all without somewhere safe to put it, and the
        screen needs to say that before showing a form that would refuse. */
     canStore: sealed.canSeal()
@@ -875,12 +877,15 @@ async function transcribe(bytes, mime, ctx) {
       throw e;
     }
     await budget.settle(permit.id, 'ok');
+    await put(KEYS.sttLastError, null);
     try {
       const body = JSON.parse(text);
       return String(body.text || '').trim() || null;
     } catch (e) { return null; }
   } catch (e) {
     await budget.settle(permit.id, e.name === 'AbortError' ? 'timeout' : 'failed');
+    /* Otherwise the reason is one line in a server log nobody opens. */
+    await put(KEYS.sttLastError, scrub(e.name === 'AbortError' ? 'No answer in time' : e.message).slice(0, 300));
     if (e.name === 'AbortError') throw carry(new Error('The transcription service did not answer in time'),
       { retryable: true });
     throw carry(new Error(scrub(e.message)), e);

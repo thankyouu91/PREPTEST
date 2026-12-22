@@ -168,6 +168,28 @@ try {
   const [m, sec] = before.split(':').map(Number);
   ok(Math.abs(m * 60 + sec - real) <= 2, 'The part clock does not jump back at each item', before + ' against ' + real + 's');
 
+  /* A muted headset gives a live, silent track and no error. */
+  await page.evaluate(() => {
+    window.__gum = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+  });
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  const recText = () => page.textContent('[data-rec-state]');
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => /cannot hear/.test(document.querySelector('[data-rec-state]').textContent), null, { timeout: 8000 });
+  ok(true, 'A silent microphone is pointed out while recording');
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => /heard nothing/.test(document.querySelector('[data-rec-state]').textContent));
+  ok(await page.isEnabled('[data-rec]'), 'and the silent answer can be recorded again', await recText());
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = window.__gum; });
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => !!PrepRunner._rec);
+  await page.waitForTimeout(2500);
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => /saved/.test(document.querySelector('[data-rec-state]').textContent));
+  ok(!await page.isEnabled('[data-rec]'), 'A take with sound is saved, and is the one take');
+
   head('Part G: the questions are there before the passage plays');
   await open('G');
   ok(await page.locator('#ex-part ol li').count() === 3, 'All three questions of the passage are listed',
