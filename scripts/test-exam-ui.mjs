@@ -25,8 +25,8 @@ const ok = (c, name, detail) => {
 };
 const head = t => console.log('\n\x1b[1m== ' + t + ' ==\x1b[0m');
 
-const browser = await launchChromium();
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const browser = await launchChromium({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['microphone'] });
 const page = await ctx.newPage();
 const errs = [];
 page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -95,43 +95,122 @@ try {
     String(await page.locator('#ex-part article').count()));
   ok(errs.length === 0, 'Part B raised no console errors', JSON.stringify(errs).slice(0, 240));
 
-  head('Part H: one sentence, one clock, one open microphone');
+  /* The candidate runs a spoken item: Play, Record, Stop, Next. Real sound and a
+     fake microphone, because a sitting was lost to exactly what a mocked player
+     cannot show - a screen that moved on in silence. */
+  const open = async letter => {
+    await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
+    await page.locator('button', { hasText: new RegExp('Part ' + letter) }).first().click();
+    await page.waitForSelector('#ex-enter');
+    const text = await page.textContent('#ex-part') || '';
+    await page.click('#ex-enter');
+    await page.waitForSelector('#ex-next');
+    return text;
+  };
+  const phase = (want, ms) => page.waitForFunction(w => PrepRunner.pace && PrepRunner.pace.phase === w, want, { timeout: ms || 60000 });
+  const part = async letter => (await (await ctx.request.get(BASE + '/api/attempts/' + made.attemptId)).json())
+    .attempt.parts.find(p => p.part === letter);
+  const asked = [];
+  page.on('dialog', d => { asked.push(d.message()); d.dismiss(); });
 
-  /* The spoken parts are paced for a different reason from Part B - not to take
-     a stimulus away, but because "You have 15 seconds to answer" is invisible on
-     a clock that only counts the whole part. */
-  await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
-  await page.locator('button', { hasText: /Part H/ }).first().click();
-  await page.waitForTimeout(400);
+  head('Part H: Play, Record, Stop, Next');
 
-  const hStart = await page.textContent('#ex-part') || '';
-  ok(/One item at a time/.test(hStart), 'The start screen says items come one at a time', hStart.slice(0, 200));
-  ok(/Start speaking within/.test(hStart),
-    'And states the rule about starting to speak', hStart.slice(0, 240));
-  ok(!/seconds to read it/.test(hStart),
-    "And does NOT show Part B's reading rule, which is not this part's");
+  const hStart = await open('H');
+  ok(/10 items, one after another/.test(hStart), 'The start screen says how many items there are', hStart.slice(0, 200));
+  ok(/Press Play/.test(hStart) && /Press Record/.test(hStart) && /Press Stop/.test(hStart), 'and which buttons to press');
 
-  await page.click('#ex-enter');
+  await page.waitForTimeout(700);
+  ok((await part('H')).items[0].replaysLeft === 1, 'Nothing plays until Play is pressed');
+  await page.route('**/items/*/audio', r => r.abort());
+  await page.click('[data-pace-play]');
+  await page.waitForFunction(() => /did not load/.test(document.querySelector('[data-play-state]').textContent));
+  ok(await page.isEnabled('[data-pace-play]'), 'A recording that does not load can be played again');
+  await page.unroute('**/items/*/audio');
+
+  /* The browser refusing to sound must not cost the one play. */
+  await page.evaluate(() => { window.__play = Audio.prototype.play; HTMLMediaElement.prototype.play = () => Promise.reject(new Error('no')); });
+  await page.click('[data-pace-play]');
+  await page.waitForFunction(() => /No sound/.test(document.querySelector('[data-play-state]').textContent));
+  ok(true, 'A play the browser refuses says so instead of moving on in silence');
+  await page.evaluate(() => { HTMLMediaElement.prototype.play = window.__play; });
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(true, 'and the next press plays it through');
+
+  ok(await page.locator('[data-rec]').textContent().then(t => /Record/.test(t)), 'Then there is a Record button');
   await page.waitForTimeout(600);
+  ok(!await page.evaluate(() => !!PrepRunner._rec), 'The microphone stays shut until it is pressed');
+  await page.click('#ex-next');
+  ok(asked.length === 1 && await page.evaluate(() => PrepRunner.pace.index) === 0,
+    'Next without a recording asks first, and staying stays', JSON.stringify(asked));
 
-  /* The recording is played, not offered. Chromium has no audio device here, so
-     play() rejects and the phase moves straight on - which is the behaviour that
-     matters: a missing recording must not strand a candidate on a dead screen
-     with the part clock running. */
-  await page.waitForFunction(() => PrepRunner.pace && PrepRunner.pace.phase === 'answer',
-    null, { timeout: 10000 }).catch(() => {});
-  const hAnswer = await page.textContent('#ex-part') || '';
-  ok(/Speak now/.test(hAnswer), 'It reaches the speaking phase by itself, with no button to press',
-    hAnswer.slice(0, 200));
-  ok(await page.locator('[data-pace-left]').count() === 1, 'The spoken answer has a clock of its own');
-  ok(/Start speaking within/.test(hAnswer), 'The rule is repeated where it applies');
-  ok(await page.locator('#ex-part article').count() === 1, 'Only one item is on the page');
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => /Stop/.test(document.querySelector('[data-rec]').textContent));
+  await page.waitForTimeout(1200);
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => /saved/.test(document.querySelector('[data-rec-state]').textContent));
+  ok((await part('H')).items[0].hasRecording, 'Stop saves the answer without waiting for the clock');
+  await page.click('#ex-next');
+  await page.waitForFunction(() => PrepRunner.pace.index === 1 && PrepRunner.pace.phase === 'listen');
+  ok(asked.length === 1, 'Next then goes on without a question');
 
-  /* No microphone in this browser, so the state line says so rather than
-     claiming to be recording. Either message is fine; a crash is not. */
-  ok(errs.filter(e => !/microphone|getUserMedia|NotFoundError|play\(\)/i.test(e)).length === 0,
-    'Nothing broke on a machine with no microphone',
-    JSON.stringify(errs).slice(0, 240));
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => !!PrepRunner._rec);
+  await page.waitForTimeout(800);
+  await page.click('#ex-next');
+  await page.waitForFunction(() => PrepRunner.pace.index === 2);
+  ok((await part('H')).items[1].hasRecording, 'Next while still recording keeps the recording');
+
+  const before = await page.evaluate(() => document.querySelector('#ex-clock-text').textContent);
+  const real = (await part('H')).secondsLeft;
+  const [m, sec] = before.split(':').map(Number);
+  ok(Math.abs(m * 60 + sec - real) <= 2, 'The part clock does not jump back at each item', before + ' against ' + real + 's');
+
+  head('Part G: the questions are there before the passage plays');
+  await open('G');
+  ok(await page.locator('#ex-part ol li').count() === 3, 'All three questions of the passage are listed',
+    String(await page.locator('#ex-part ol li').count()));
+  ok(await page.locator('#ex-part ol li.font-bold').count() === 1, 'and the one being asked stands out');
+
+  /* A reload mid-part used to fetch the question twice and open the microphone
+     over it. Eight times speed: the order is under test, not the listening. */
+  const got = [];
+  page.on('response', r => { if (/\/(question-)?audio$/.test(r.url())) got.push(r.url().split('/').pop() + ' ' + r.status()); });
+  const fast = () => page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.playbackRate = 8; return play.call(this); };
+  });
+  await fast();
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(got.join() === 'audio 200,question-audio 200', 'Play gives the passage, then the question, once each', got.join());
+  got.length = 0;
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('button', { hasText: /Part G/ }).first().click();
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(got.join() === 'audio 429,question-audio 429' && /already been played/.test(await page.textContent('#ex-part')),
+    'After a reload what was played is not played again, and the screen says so', got.join());
+
+  head('Part I: two situations, and the first does not end the part');
+  const iStart = await open('I');
+  ok(/2 items, one after another/.test(iStart), 'The start screen says there are two', iStart.slice(0, 160));
+  ok(/1\/2/.test(await page.textContent('#ex-part')) && /Next item/.test(await page.textContent('#ex-next')),
+    'The first one says 1/2 and leads to the next');
+  await page.click('[data-pace-ready]');
+  await phase('answer');
+  await page.click('[data-rec]');
+  await page.waitForFunction(() => !!PrepRunner._rec);
+  await page.waitForTimeout(800);
+  /* The clock running out mid-sentence is still an answer. */
+  await page.evaluate(() => { PrepRunner.part(PrepRunner.activeSection).clockEnds = Date.now(); });
+  await page.waitForFunction(() => !PrepRunner._rec);
+  await page.waitForTimeout(800);
+  ok((await part('I')).items[0].hasRecording, 'Speech cut off by the part clock is saved');
+
+  ok(errs.filter(e => !/ERR_FAILED|429/.test(e)).length === 0, 'No console errors', JSON.stringify(errs).slice(0, 240));
 } catch (e) {
   fail++;
   console.log('\n✗ The suite threw: ' + (e && e.stack ? e.stack : e));

@@ -838,6 +838,10 @@ try {
 
   /* Put the transcription service away again so the later sections behave as
      they did before this one ran. */
+  await admin.req('PUT', '/api/admin/ai', { sttBaseUrl: '' });
+  const bare = (await admin.req('GET', '/api/admin/ai')).data;
+  ok(/api\.openai\.com/.test((bare.ai || bare).sttBaseUrl || ''),
+    'A transcription key saved without an address goes to the default service, not nowhere', JSON.stringify(bare).slice(0, 160));
   await admin.req('PUT', '/api/admin/ai', { sttApiKey: '', sttBaseUrl: '' });
 
   /* The backlog nobody could clear: papers finished BEFORE a key was ever

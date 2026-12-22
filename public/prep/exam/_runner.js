@@ -16,6 +16,7 @@ const PrepRunner = {
   _saveTimer: null,
   _dirty: new Map(),          // questionId -> answer not yet sent
   _rec: null,                 // the MediaRecorder currently running
+  _unsent: null,              // a finished take the server does not have yet
 
   /* ---------- Lifecycle ---------- */
 
@@ -41,7 +42,7 @@ const PrepRunner = {
     }
     if (!att) return this.showNone({});
 
-    this.attempt = att;
+    this.setAttempt(att);
     PREP.qs('#loading').setAttribute('hidden', '');
     if (att.status === 'submitted') return this.showDone(null);
 
@@ -118,6 +119,12 @@ const PrepRunner = {
     this.stopClock();
   },
 
+  /** Take the server's state, and pin each part's deadline to this machine's clock. */
+  setAttempt(att) {
+    for (const p of att.parts) if (p.secondsLeft != null) p.clockEnds = Date.now() + p.secondsLeft * 1000;
+    this.attempt = att;
+  },
+
   /* ---------- The list of parts ---------- */
 
   renderParts() {
@@ -146,7 +153,10 @@ const PrepRunner = {
     /* Leaving a paced part abandons its per-item clocks. Coming back starts the
        part again at the first unanswered item, which is the same thing a reload
        does and for the same reason: those clocks only ever lived in this tab. */
-    if (this.pace && this.pace.sectionId !== sectionId) this.stopPace();
+    if (this.pace && this.pace.sectionId !== sectionId) {
+      await this.stopRecording();
+      this.stopPace();
+    }
     this.activeSection = sectionId;
     const p = this.part(sectionId);
     if (!p) return;
@@ -192,23 +202,22 @@ const PrepRunner = {
           (p.plays === 1 && p.items.some(x => x.hasAudio)
             ? '<p class="text-[14px] font-semibold mt-1">Each recording plays once.</p>' : '') +
           /* Said here because it cannot be discovered later: by the time a
-             candidate learns the passage goes away, it has gone away - and by
-             the time they learn the microphone opened by itself, it has been
-             open for several of their fifteen seconds. */
+             candidate learns the passage goes away, it has gone away. */
           (p.pacing && p.pacing.read
             ? '<p class="text-[14px] font-semibold mt-1">One passage at a time. You get <b>' +
               p.pacing.read + '</b> <span>seconds to read it, then it disappears and you have</span> <b>' +
               p.pacing.answer + '</b> <span>seconds to rewrite it.</span></p>' : '') +
           (p.pacing && p.pacing.spoken
-            ? '<p class="text-[14px] font-semibold mt-1">One item at a time. ' +
-              (p.pacing.think
-                ? '<b>' + p.pacing.think + '</b> <span>seconds to think, a beep, then</span> '
-                : '<span>You get</span> ') +
-              '<b>' + p.pacing.answer + '</b> <span>seconds to speak. The microphone opens by ' +
-              'itself and your answer is saved when the time runs out.</span></p>' +
-              (p.pacing.startWithin
-                ? '<p class="text-[14px] font-semibold mt-1">Start speaking within <b>' +
-                  p.pacing.startWithin + '</b> <span>seconds.</span></p>' : '')
+            ? '<p class="text-[14px] font-semibold mt-1"><b>' + p.items.length + '</b> ' +
+                '<span>items, one after another. Each has its own recording.</span></p>' +
+              '<ol class="text-[14px] text-start list-decimal ps-5 mt-3 grid gap-1 max-w-[44ch] mx-auto">' +
+                (p.items.some(x => x.hasAudio || x.hasQuestionAudio)
+                  ? '<li>Press Play to listen.</li>' : '') +
+                (p.pacing.think
+                  ? '<li><span>Read the situation. You have</span> <b>' + p.pacing.think + '</b> <span>seconds to think.</span></li>' : '') +
+                '<li><span>Press Record and speak, up to</span> <b>' + p.pacing.answer + '</b> <span>seconds.</span></li>' +
+                '<li>Press Stop when you finish, then go to the next item.</li>' +
+              '</ol>'
             : '') +
           (p.minutes
             ? '<p class="text-[14px] font-semibold text-muted mt-4 max-w-[44ch] mx-auto">Pressing start begins the clock. When it runs out this part closes, and it cannot be reopened.</p>'
@@ -264,13 +273,10 @@ const PrepRunner = {
    * one thing the part measures: nobody had to remember anything. Somebody
    * practising on it would have practised copying, and found that out on the day.
    *
-   * Parts H, I and J are spoken, and a spoken answer has a beginning and an end
-   * that somebody has to be told about. Fifteen seconds to repeat a sentence,
-   * sixty to answer a situation, thirty to retell a story - none of which a
-   * candidate can see on a clock that only counts the whole part. So each item
-   * gets its own countdown, the microphone opens by itself, and the answer is
-   * saved when the time runs out rather than when somebody remembers to press
-   * stop.
+   * Parts G, H, I and J are spoken. One item at a time, and the candidate runs
+   * it: Play, Record, Stop, Next. Playing and recording used to start by
+   * themselves, and when a sound failed to play the screen moved on to a live
+   * microphone in silence - in a real sitting that cost most of three parts.
    *
    * ## What this does and does not guarantee
    *
@@ -282,12 +288,6 @@ const PrepRunner = {
    * makes the practice faithful, not that it makes cheating impossible - and a
    * candidate cheating themselves in practice has only bought a worse result
    * later.
-   *
-   * "Start speaking within 6 seconds, or the test will move on" is SHOWN, not
-   * enforced. Enforcing it means deciding when somebody has started speaking,
-   * and a voice-activity detector that is wrong cuts a candidate off mid-answer
-   * - a worse failure than the one it prevents. The countdown is there and the
-   * rule is stated; the platform does not pretend to hear.
    *
    * The part's own clock, on the server, still decides when the part ends. This
    * paces what happens inside that window.
@@ -394,15 +394,20 @@ const PrepRunner = {
     const it = p.items[st.index];
     if (!it) { this.stopPace(); this.closePart(p.sectionId); return; }
 
+    const spoken = p.pacing.spoken;
+    const last = st.index === p.items.length - 1;
+    /* Listening lasts as long as the recording and speaking starts on a button,
+       so only reading, thinking and Part B's writing run on a clock from here. */
     const seconds = this.phaseSeconds(p, st.phase);
-    if (!st.endsAt && seconds) st.endsAt = Date.now() + seconds * 1000;
+    const timed = seconds && !(spoken && st.phase === 'answer');
+    if (st.timer) { clearInterval(st.timer); st.timer = null; }
+    if (timed && !st.endsAt) st.endsAt = Date.now() + seconds * 1000;
 
     const noun = p.pacing.read ? 'Passage' : 'Item';
     PREP.qs('#ex-part').innerHTML =
       '<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">' +
         '<h3 class="font-extrabold text-xl tracking-tight">' + PREP.esc(p.name) + '</h3>' +
-        '<span class="text-[13px] font-semibold text-muted">' +
-          noun + ' ' + (st.index + 1) + ' of ' + p.items.length + '</span>' +
+        '<span class="badge badge-muted"><span>' + noun + '</span>&nbsp;' + (st.index + 1) + '/' + p.items.length + '</span>' +
       '</div>' +
       '<article class="card p-5">' +
         '<p class="flex flex-wrap items-center gap-2.5 text-[13px] font-semibold">' +
@@ -412,41 +417,58 @@ const PrepRunner = {
         '</p>' +
         this.phaseBody(p, it, st.phase) +
       '</article>' +
-      '<button type="button" id="ex-close" class="btn btn-ghost btn-md mt-6">Finish this part</button>';
+      (spoken
+        ? '<button type="button" id="ex-next" class="btn btn-ghost btn-md mt-6">' +
+            (last ? 'Finish this part' : 'Next item') + '</button>'
+        : '<button type="button" id="ex-close" class="btn btn-ghost btn-md mt-6">Finish this part</button>');
 
     const close = PREP.qs('#ex-close');
-    if (close) close.addEventListener('click', () => { this.stopPace(); this.closePart(p.sectionId); });
-    /* Before any phase returns early. The part clock is the one a candidate
-       checks to know how much of the whole thing is left, and a listening phase
-       that stopped painting it would look like a stopped exam. */
+    if (close) close.addEventListener('click', () => {
+      if (!last && !confirm(PREP.t('There are more items in this part. Finish it anyway?',
+        'Phần này vẫn còn câu chưa làm. Bạn vẫn muốn kết thúc?'))) return;
+      this.stopPace(); this.closePart(p.sectionId);
+    });
+    const next = PREP.qs('#ex-next');
+    if (next) next.addEventListener('click', () => this.nextItem(p));
     this.startClock(p);
 
-    if (st.phase === 'answer' && !p.pacing.spoken) {
+    if (st.phase === 'answer' && !spoken) {
       this.wireItems(p, false);
       const ta = PREP.qs('[data-answer="' + it.questionId + '"]');
       if (ta) ta.focus();
     }
+    const play = PREP.qs('[data-pace-play]');
+    if (play) play.addEventListener('click', () => this.playPaced(p, it, play));
+    const skip = PREP.qs('[data-pace-ready]');
+    if (skip) skip.addEventListener('click', () => { st.endsAt = Date.now(); this.paceTick(p); });
+    const rec = PREP.qs('[data-rec]');
+    if (rec) rec.addEventListener('click', () => this.toggleRecord(it.questionId, rec, p.pacing.answer));
 
-    /* Hearing it is a phase of its own, and it ends when the recording does
-       rather than after a number of seconds. Started here, not on a click:
-       "You will hear one sentence at a time" is not an invitation to press
-       play. */
-    if (st.phase === 'listen') {
-      this.playPaced(p, it);
-      return;
+    if (timed) {
+      st.timer = setInterval(() => this.paceTick(p), 250);
+      this.paceTick(p);
     }
+  },
 
-    /* The microphone opens by itself, because the exam does not ask twice. The
-       beep is what tells the candidate the window has started - Part I says so
-       explicitly, and Part H is the same shape without the sentence. */
-    if (st.phase === 'answer' && p.pacing.spoken) {
-      this.beep(880);
-      this.startPacedRecording(it);
-    }
+  /** On to the next spoken item, or out of the part after the last one. */
+  async nextItem(p) {
+    const st = this.pace;
+    if (!st || st.leaving) return;
+    st.leaving = true;
+    await this.stopRecording();
+    st.leaving = false;
+    if (this.pace !== st) return;                    // the part ended meanwhile
+    if (!p.items[st.index].hasRecording && !confirm(PREP.t(
+      'You have not recorded this item, and you cannot come back to it. Continue?',
+      'Bạn chưa ghi âm câu này và không thể quay lại. Vẫn tiếp tục?'))) return;
+    if (st.index === p.items.length - 1) { this.stopPace(); return this.closePart(p.sectionId); }
+    this.goToItem(p, st.index + 1);
+  },
 
-    if (st.timer) clearInterval(st.timer);
-    st.timer = setInterval(() => this.paceTick(p), 250);
-    this.paceTick(p);
+  goToItem(p, index) {
+    this.stopPace();
+    this.pace = { sectionId: p.sectionId, index, phase: this.firstPhase(p, p.items[index]), endsAt: 0, timer: null };
+    this.renderPaced(p);
   },
 
   phaseLabel(p, phase) {
@@ -464,29 +486,29 @@ const PrepRunner = {
           'The passage disappears when the time runs out. You cannot get it back.</p>';
     }
     if (phase === 'listen') {
-      return '<p class="text-[15px] leading-relaxed whitespace-pre-wrap mt-4">' + PREP.esc(it.prompt) + '</p>' +
-        '<p class="text-[13px] text-muted font-semibold mt-3">Playing once. There is no replay.</p>';
+      return this.promptHTML(p, it) +
+        '<div class="flex flex-wrap items-center gap-2.5 mt-4">' +
+          '<button type="button" class="btn btn-primary btn-md" data-pace-play>' +
+            PREP.icon('play', 'w-4 h-4') + '<span>Play</span></button>' +
+          '<span class="text-[13px] font-semibold text-muted" role="status" data-play-state>Plays once - no replay</span>' +
+        '</div>';
     }
     if (phase === 'think') {
-      return '<p class="text-[15px] leading-relaxed whitespace-pre-wrap mt-4">' + PREP.esc(it.prompt) + '</p>' +
-        '<p class="text-[13px] text-muted font-semibold mt-3">' +
-          'You will hear a beep, and then your time to answer begins.</p>';
+      return this.promptHTML(p, it) +
+        '<div class="flex flex-wrap items-center gap-2.5 mt-4">' +
+          '<button type="button" class="btn btn-soft btn-md" data-pace-ready>I am ready to speak</button>' +
+        '</div>';
     }
     if (p.pacing.spoken) {
-      /* The prompt stays up for a spoken answer. Part B hides its passage because
-         remembering it IS the task; nothing about repeating a sentence or
-         retelling a story is helped by taking the question away. */
-      return '<p class="text-[15px] leading-relaxed whitespace-pre-wrap mt-4">' + PREP.esc(it.prompt) + '</p>' +
-        '<p class="flex flex-wrap items-center gap-2.5 mt-4">' +
-          '<span class="badge badge-danger" data-rec-live>Recording</span>' +
-          '<span class="text-[13px] font-semibold text-muted" data-rec-state="' + it.questionId + '">' +
-            'The microphone is open</span>' +
-        '</p>' +
-        (p.pacing.startWithin
-          ? '<p class="text-[13px] text-muted font-semibold mt-3">Start speaking within <b>' +
-            p.pacing.startWithin + '</b> <span>seconds. Your answer is saved when the time runs out.</span></p>'
-          : '<p class="text-[13px] text-muted font-semibold mt-3">' +
-            'Your answer is saved when the time runs out.</p>');
+      return this.promptHTML(p, it) +
+        (this.pace.note ? '<p class="text-[13px] font-semibold text-danger mt-3">' + this.pace.note + '</p>' : '') +
+        '<div class="flex flex-wrap items-center gap-2.5 mt-4">' +
+          '<button type="button" class="btn btn-primary btn-md" data-rec="' + it.questionId + '"' +
+            (it.hasRecording ? ' disabled' : '') + '>' +
+            PREP.icon('mic', 'w-4 h-4') + '<span>Record</span></button>' +
+          '<span class="text-[13px] font-semibold text-muted" role="status" data-rec-state="' + it.questionId + '">' +
+            (it.hasRecording ? 'Recording saved' : 'Press Record, then speak') + '</span>' +
+        '</div>';
     }
     /* The prompt is deliberately absent here: this is Part B's writing phase. */
     return '<p class="text-[13px] text-muted font-semibold mt-1">' +
@@ -496,105 +518,79 @@ const PrepRunner = {
   },
 
   /**
-   * Play this item's recording, and move on when it ends.
+   * The prompt of a spoken item.
    *
-   * No button and no clock: the phase lasts exactly as long as the audio. An
-   * error - a missing file, a store that will not answer - moves on rather than
-   * stopping, because a candidate stuck on a silent screen with a part clock
-   * running is the worst of the available outcomes.
+   * Part G shows every question of the passage from the start, current one in
+   * bold: a passage this long cannot be held in memory for questions nobody has
+   * seen yet.
    */
-  playPaced(p, it) {
-    const done = () => {
-      if (!this.pace || this.pace.phase !== 'listen') return;
-      this.pace.phase = this.nextPhase(p, it, 'listen');
-      this.pace.endsAt = 0;
-      this.renderPaced(p);
-    };
-
-    /* An item can have two recordings and Part G is the reason.
-     *
-     * A Part G group is one passage and three questions, and the questions are
-     * ASKED out loud — "You will hear a passage. There will be three questions
-     * about the passage." Reading them off the screen instead quietly turns a
-     * listening item into a reading one, which is not what the part measures.
-     *
-     * So the listen phase plays, in order, whatever this item actually has: the
-     * passage where it carries one (the first item of a group), then its own
-     * question. Every other part has exactly one of the two and the sequence is
-     * a single play, exactly as before. */
-    const base = '/api/attempts/' + this.attempt.id + '/items/' + it.questionId + '/';
-    const queue = [];
-    if (it.hasAudio) queue.push(base + 'audio');
-    if (it.hasQuestionAudio) queue.push(base + 'question-audio');
-    if (!queue.length) return done();
-
-    /* `playing` is the element currently sounding, so a phase that ends early —
-       the part's clock running out — does not leave a question talking into the
-       microphone that opens next. */
-    const playNext = i => {
-      if (i >= queue.length) return done();
-      const audio = new Audio(queue[i]);
-      this.pace.playing = audio;
-
-      /* Once, whichever way this recording ends.
-       *
-       * A media resource that fails to load fires `error` at the element AND
-       * rejects the pending play() promise — the spec's media-source-failure
-       * steps do both — so an unguarded handler advanced the queue TWICE. On a
-       * Part G item that meant the spoken question was fetched twice: the first
-       * fetch played, the second met the 429 that "plays once" returns, and the
-       * queue ran off the end into the answer window while the first was still
-       * sounding. The candidate's own recording then contained the question
-       * being asked. It took an ordinary page reload to trigger — the passage
-       * had already been played, so its 429 started the whole chain. */
-      let moved = false;
-      const next = () => {
-        if (moved) return;
-        moved = true;
-        if (this.pace && this.pace.playing === audio) this.pace.playing = null;
-        playNext(i + 1);
-      };
-
-      audio.addEventListener('ended', next);
-      /* An error moves to the NEXT recording rather than ending the phase: a
-         missing passage must not also swallow the question that follows it. */
-      audio.addEventListener('error', next);
-      audio.play().catch(next);
-    };
-    playNext(0);
-  },
-
-  /**
-   * Open the microphone for this item, with no button pressed.
-   *
-   * Reuses toggleRecord so there is one recorder, one upload path and one set of
-   * failure messages. It expects a button to relabel; a spoken phase has none,
-   * so it is handed a detached one. That is deliberately cheap - the alternative
-   * is a second copy of the recording code, and two recorders is how a platform
-   * ends up uploading somebody's answer twice.
-   */
-  startPacedRecording(it, attempt) {
-    /* The previous item's recorder clears itself on its `stop` event, which is
-       asynchronous. Usually the upload in between is long enough; when it is
-       not, toggleRecord sees a recorder still in flight and refuses with
-       "Already recording another item" - and the candidate's window opens with
-       a dead microphone. So: wait for it, briefly, rather than assume. */
-    const tries = attempt || 0;
-    if (this._rec && tries < 20) {
-      setTimeout(() => this.startPacedRecording(it, tries + 1), 50);
-      return;
+  promptHTML(p, it) {
+    const size = p.pacing.group || 1;
+    const from = Math.floor(p.items.indexOf(it) / size) * size;
+    const group = p.items.slice(from, from + size);
+    if (group.length < 2) {
+      return '<p class="text-[15px] leading-relaxed whitespace-pre-wrap mt-4">' + PREP.esc(it.prompt) + '</p>';
     }
-    const ghost = document.createElement('button');
-    ghost.innerHTML = '<span></span>';
-    this.toggleRecord(it.questionId, ghost);
+    return '<p class="text-[13px] font-semibold text-muted mt-4">Questions about this passage</p>' +
+      '<ol class="text-[15px] leading-relaxed list-decimal ps-5 mt-1 grid gap-1">' +
+        group.map(q => '<li class="' + (q === it ? 'font-bold' : 'text-muted') + '">' + PREP.esc(q.prompt) + '</li>').join('') +
+      '</ol>';
   },
 
   /**
-   * One tick of the per-item clock.
+   * Play what this item has, then open the next phase.
    *
-   * Reading runs out into writing; a spoken window runs out into the next item,
-   * stopping the recorder on the way - which is what saves the answer, and is
-   * why the beep comes before the upload rather than after it.
+   * Part G's first item has two recordings, the passage and its own question;
+   * everything else has one. Each file is fetched whole before it sounds: the
+   * server counts a play when it sends the bytes, so holding them lets a play
+   * the browser refused be tried again without costing the one play allowed.
+   */
+  async playPaced(p, it, btn) {
+    const st = this.pace;
+    const state = PREP.qs('[data-play-state]');
+    const base = '/api/attempts/' + this.attempt.id + '/items/' + it.questionId + '/';
+    st.queue = st.queue || [it.hasAudio && 'audio', it.hasQuestionAudio && 'question-audio'].filter(Boolean);
+    const failed = why => { state.textContent = why; btn.disabled = false; };
+
+    btn.disabled = true;
+    while (st.queue.length) {
+      if (!st.clip) {
+        state.textContent = 'Loading…';
+        const res = await fetch(base + st.queue[0], { credentials: 'same-origin' }).catch(() => null);
+        const blob = res && res.ok ? await res.blob().catch(() => null) : null;
+        if (this.pace !== st) return;
+        /* Played before a reload, or never recorded: say so on the next screen
+           rather than leave somebody waiting for a sound. */
+        if (res && (res.status === 429 || res.status === 404)) {
+          st.note = 'This recording has already been played.';
+          st.queue.shift();
+          continue;
+        }
+        if (!blob) return failed('The recording did not load. Press Play again.');
+        st.clip = URL.createObjectURL(blob);
+      }
+      state.textContent = 'Playing…';
+      const heard = await new Promise(resolve => {
+        const audio = new Audio(st.clip);
+        st.playing = audio;
+        audio.addEventListener('ended', () => resolve(true));
+        audio.addEventListener('error', () => resolve(false));
+        audio.play().catch(() => resolve(false));
+      });
+      if (this.pace !== st) return;
+      st.playing = null;
+      if (!heard) return failed('No sound came out. Check your speakers, then press Play again.');
+      URL.revokeObjectURL(st.clip);
+      st.clip = null;
+      st.queue.shift();
+    }
+    st.phase = this.nextPhase(p, it, 'listen');
+    st.endsAt = 0;
+    this.renderPaced(p);
+  },
+
+  /**
+   * One tick of a timed phase: reading into writing, thinking into speaking.
    *
    * The written answer is flushed BEFORE the screen changes. What somebody typed
    * in the last second of a 90-second window is the part they were most rushed
@@ -612,29 +608,18 @@ const PrepRunner = {
     clearInterval(st.timer);
     st.timer = null;
 
-    const it = p.items[st.index];
-    const next = this.nextPhase(p, it, st.phase);
+    const next = this.nextPhase(p, p.items[st.index], st.phase);
     if (next) {
+      if (p.pacing.spoken) this.beep(880);
       st.phase = next;
       st.endsAt = 0;
       this.renderPaced(p);
       return;
     }
-
-    /* The item is over. A recording in progress is stopped first: that is what
-       uploads it. "After 30 seconds you will hear another beep and your answer
-       will be saved" - the beep, then the saving. */
-    if (p.pacing.spoken) {
-      this.beep(660);
-      if (this._rec) { try { this._rec.recorder.stop(); } catch (e) { /* already stopped */ } }
-    }
     this.flush().then(() => {
-      if (!this.pace) return;
-      this.pace.index += 1;
-      if (this.pace.index >= p.items.length) { this.stopPace(); this.closePart(p.sectionId); return; }
-      this.pace.phase = this.firstPhase(p, p.items[this.pace.index]);
-      this.pace.endsAt = 0;
-      this.renderPaced(p);
+      if (this.pace !== st) return;
+      if (st.index === p.items.length - 1) { this.stopPace(); this.closePart(p.sectionId); return; }
+      this.goToItem(p, st.index + 1);
     });
   },
 
@@ -764,6 +749,7 @@ const PrepRunner = {
   },
 
   async closePart(sectionId) {
+    await this.stopRecording();
     await this.flush();
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/parts/' + sectionId + '/close');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
@@ -779,8 +765,9 @@ const PrepRunner = {
     const box = PREP.qs('#ex-clock');
     if (!p.endsAt) { box.setAttribute('hidden', ''); return; }
     box.removeAttribute('hidden');
-    let left = p.secondsLeft == null ? 0 : p.secondsLeft;
+    let left = 0;
     const paint = () => {
+      left = Math.max(0, Math.ceil((p.clockEnds - Date.now()) / 1000));
       const m = Math.floor(left / 60), s = left % 60;
       PREP.qs('#ex-clock-text').textContent = m + ':' + String(s).padStart(2, '0');
       /* Change colour under a minute - the one moment the clock should draw the eye. */
@@ -788,10 +775,11 @@ const PrepRunner = {
     };
     paint();
     this._tick = setInterval(async () => {
-      left = Math.max(0, left - 1);
       paint();
       if (left === 0) {
         this.stopClock();
+        /* Whatever is being said right now is still an answer. */
+        await this.stopRecording();
         await this.flush();
         await this.refresh();
         PrepChrome.toast('Time is up for this part', 'error');
@@ -844,7 +832,7 @@ const PrepRunner = {
   /** Pull the real state back from the server (clock, replays, stored answers) */
   async refresh() {
     const r = await PrepApi.get('/api/attempts/' + this.attempt.id);
-    if (r.ok && r.data.attempt) this.attempt = r.data.attempt;
+    if (r.ok && r.data.attempt) this.setAttempt(r.data.attempt);
     this.renderParts();
   },
 
@@ -909,56 +897,102 @@ const PrepRunner = {
 
   /* ---------- Recording ---------- */
 
-  async toggleRecord(questionId, btn) {
+  /**
+   * Record / Stop / Upload again: one button.
+   *
+   * `limit` is the seconds a paced item allows. With it there is one take, and
+   * the recording stops by itself when they run out.
+   */
+  async toggleRecord(questionId, btn, limit) {
     const state = PREP.qs('[data-rec-state="' + questionId + '"]');
 
-    if (this._rec && this._rec.questionId === questionId) {
-      this._rec.recorder.stop();
-      return;
-    }
+    if (this._rec && this._rec.questionId === questionId) return this.stopRecording();
     if (this._rec) { PrepChrome.toast('Already recording another item', 'error'); return; }
+    if (this._unsent && this._unsent.questionId === questionId) return this.uploadRecording(btn, state, limit);
     if (!navigator.mediaDevices || !window.MediaRecorder) {
       state.textContent = 'This browser cannot record';
       return;
     }
 
     let stream;
+    btn.disabled = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
       /* Refusing microphone access is the candidate's choice, not a system fault
          - say what is needed instead of reporting a breakage. */
+      btn.disabled = false;
       state.textContent = 'This page has not been given microphone access';
       return;
     }
+    btn.disabled = false;
+    /* They moved on while the browser was still asking for permission. */
+    if (!btn.isConnected) { stream.getTracks().forEach(t => t.stop()); return; }
 
     const chunks = [];
     const recorder = new MediaRecorder(stream);
-    this._rec = { questionId, recorder, stream };
+    const rec = this._rec = { questionId, recorder };
     recorder.addEventListener('dataavailable', e => { if (e.data.size) chunks.push(e.data); });
-    recorder.addEventListener('stop', async () => {
+    rec.done = new Promise(resolve => recorder.addEventListener('stop', async () => {
+      clearInterval(rec.timer);
       stream.getTracks().forEach(t => t.stop());
       this._rec = null;
-      btn.querySelector('span').textContent = 'Record';
       btn.classList.remove('btn-danger');
-      state.textContent = 'Uploading…';
-      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-      const res = await fetch('/api/attempts/' + this.attempt.id + '/items/' + questionId + '/recording', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': blob.type || 'audio/webm', 'X-CSRF-Token': PrepApi.csrf() },
-        body: blob
-      }).catch(() => null);
-      if (res && res.ok) { state.textContent = 'Recording saved'; }
-      else {
-        const msg = res ? await res.json().catch(() => ({})) : {};
-        state.textContent = msg.error || 'Could not upload the recording';
-      }
-    });
+      this._unsent = { questionId, blob: new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }) };
+      await this.uploadRecording(btn, state, limit);
+      resolve();
+    }));
+    if (limit) {
+      this.beep(880);
+      const endsAt = Date.now() + limit * 1000;
+      const clock = PREP.qs('[data-pace-left]');
+      rec.timer = setInterval(() => {
+        const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+        if (clock) clock.textContent = left + 's';
+        if (!left) { this.beep(660); this.stopRecording(); }
+      }, 250);
+    }
     recorder.start();
     btn.querySelector('span').textContent = 'Stop';
     btn.classList.add('btn-danger');
     state.textContent = 'Recording…';
+  },
+
+  /** Stop whatever is being recorded; resolves once it is saved or has failed. */
+  async stopRecording() {
+    const rec = this._rec;
+    if (!rec) return;
+    if (rec.recorder.state !== 'inactive') rec.recorder.stop();
+    await rec.done;
+  },
+
+  /** Send the take in hand. Kept until the server has it, so a dropped
+      connection costs a second press and not the answer. */
+  async uploadRecording(btn, state, limit) {
+    const { questionId, blob } = this._unsent;
+    const label = btn.querySelector('span');
+    btn.disabled = true;
+    state.textContent = 'Uploading…';
+    const res = await fetch('/api/attempts/' + this.attempt.id + '/items/' + questionId + '/recording', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': blob.type || 'audio/webm', 'X-CSRF-Token': PrepApi.csrf() },
+      body: blob
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      const msg = res ? await res.json().catch(() => ({})) : {};
+      state.textContent = msg.error || 'Could not upload the recording';
+      label.textContent = 'Upload again';
+      btn.disabled = false;
+      return;
+    }
+    this._unsent = null;
+    for (const p of this.attempt.parts) for (const it of p.items) if (it.questionId === questionId) it.hasRecording = true;
+    state.textContent = 'Recording saved';
+    label.textContent = 'Record';
+    btn.disabled = !!limit;
+    const next = PREP.qs('#ex-next');
+    if (limit && next) { next.classList.replace('btn-ghost', 'btn-primary'); next.focus(); }
   },
 
   /* ---------- Handing in ---------- */
@@ -981,6 +1015,7 @@ const PrepRunner = {
   },
 
   async submit() {
+    await this.stopRecording();
     await this.flush();
     if (this._dirty.size) {
       PREP.qs('#submit-modal').classList.remove('show');

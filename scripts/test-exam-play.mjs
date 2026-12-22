@@ -9,7 +9,7 @@
  * PrepRunner.play(): fetch the file (so a 429 can be read), then play the bytes
  * through URL.createObjectURL. That second step is a policy decision the server
  * makes with one header, and no other test could see it: test-exam counts
- * replays over the API, test-exam-audio-queue uses a fake Audio. The document
+ * replays over the API, test-exam-ui drives the spoken parts. The document
  * CSP once had no media-src, CSP3's 'self' does not match blob:, and Chromium
  * refused every such play after the replay had been spent.
  *
