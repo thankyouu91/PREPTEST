@@ -5,11 +5,11 @@
  * No browser — plain fetch, keeping its own cookies.
  *
  * The focus is everything that must NOT be trusted to a browser: the per-part
- * clock, the replay count, the sitting quota, and answers never going out.
+ * clock, the replay count, and answers never going out.
  */
 import { launchChromium } from './_browser.mjs';
-import { signInStudent, issueCode } from './_code.mjs';
-import { DEMO_PASSWORD, ADMIN_PASSWORD } from './_demo.mjs';
+import { sit, codeFor, enterCode, issueCode } from './_code.mjs';
+import { ADMIN_PASSWORD } from './_demo.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 
@@ -95,7 +95,6 @@ let testId = null;
 try {
   /* ---------- Build a real paper to sit ---------- */
   head('Preparing the test paper');
-  await admin.req('GET', '/api/me');
   let r = await admin.req('POST', '/api/admin/login', { username: 'admin', password: ADMIN_PASSWORD });
   ok(r.status === 200, 'Administrator sign-in', 'status ' + r.status);
 
@@ -146,19 +145,9 @@ try {
 
   /* ---------- Starting a sitting ---------- */
   head('Starting a sitting');
-  await student.req('GET', '/api/me');
-  r = await student.req('POST', '/api/auth/login', { username: 'student', password: DEMO_PASSWORD });
-  ok(r.status === 200, 'Student sign-in', 'status ' + r.status);
-
-  /* The database is not rebuilt between runs: an abandoned sitting from last time
-     blocks this one. Clear it first, so the test measures the engine, not leftovers. */
-  const leftover = await student.req('GET', '/api/attempts/current');
-  if (leftover.data && leftover.data.attempt) {
-    await student.req('POST', '/api/attempts/' + leftover.data.attempt.id + '/submit');
-  }
-
-  r = await student.req('POST', '/api/attempts', { testId });
-  ok(r.status === 201 && r.data.attempt, 'A new sitting opens', JSON.stringify(r.data).slice(0, 120));
+  r = await sit(student, testId);
+  ok(r.status === 200 && r.data.attempt, 'A code opens a sitting', JSON.stringify(r.data).slice(0, 120));
+  const code = r.code;
   const att = r.data.attempt;
   const attemptId = att.id;
 
@@ -177,12 +166,10 @@ try {
     'The options are still sent, all three of them (they have to be rendered)',
     JSON.stringify(pF.items.map(i => (i.options || []).length)));
 
-  /* Opening another paper while one is unfinished must be blocked, or the one in progress vanishes */
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
-  ok(r.status === 409, 'Cannot open another paper while one is unsubmitted', 'status ' + r.status);
-
-  r = await student.req('POST', '/api/attempts', { testId });
-  ok(r.status === 200 && r.data.resumed === true, 'Reopening the unfinished one resumes it rather than starting a new sitting');
+  r = await student.req('POST', '/api/code/enter', { code });
+  const resumed = await student.req('GET', '/api/attempts/current');
+  ok(r.status === 200 && resumed.data.attempt.id === attemptId,
+    'Entering the same code again resumes the sitting rather than starting a new one', JSON.stringify(r.data));
 
   /* ---------- The per-part clock ---------- */
   head('The per-part clock');
@@ -309,8 +296,8 @@ try {
      marks back out of the database the result screen reads them from. */
   head('A paper with nothing written on it scores nothing');
 
-  const blankSit = await student.req('POST', '/api/attempts', { testId });
-  if (blankSit.status === 201 || blankSit.status === 200) {
+  const blankSit = await sit(student, testId);
+  if (blankSit.status === 200) {
     const blankId = blankSit.data.attempt.id;
     const handed = await student.req('POST', '/api/attempts/' + blankId + '/submit');
     ok(handed.status === 200, 'An untouched paper can still be handed in', String(handed.status));
@@ -342,150 +329,22 @@ try {
   /* ---------- Somebody else's sitting ---------- */
   head('Sitting permissions');
   const other = client();
-  await other.req('GET', '/api/me');
-  const email = 'engine.' + Date.now() + '@thu-nghiem.vn';
-  await other.req('POST', '/api/auth/register',
-    { name: 'Engine Test Person', email, password: 'Matkhau12345', phone: '0912345678', interests: [] });
+  await sit(other, testId);
   r = await other.req('GET', '/api/attempts/' + attemptId);
   ok(r.status === 404, 'Another person\'s sitting is not visible (404, not 403)', 'status ' + r.status);
 
-  r = await other.req('POST', '/api/attempts', { testId });
-  ok(r.status === 403 && r.data.need === 'plan',
-    'With no plan no sitting can be opened', JSON.stringify(r.data));
-
   /* ---------- Marking ---------- */
   head('Marking');
-  r = await student.req('GET', '/api/attempts/' + attemptId + '/result');
-  ok(r.status === 200, 'A result exists as soon as the paper is handed in', 'status ' + r.status);
-  const result = r.data;
-
-  /* The demo account holds a Plus plan, so it sees the detailed table. */
-  ok(result.detailed === true, 'A Plus plan sees the detailed report', JSON.stringify(result.detailed));
-  ok(/reference mark/.test(result.disclaimer || ''),
-    'The result says plainly that this is a practice score, not a real exam score', result.disclaimer);
-
-  const listen = (result.skills || []).find(x => x.skill === 'listening');
-  /* The test paper: 2 Listening multiple-choice items, 1 answered correctly above. */
-  ok(listen && listen.rawMax === 2, 'The Listening item total is right', JSON.stringify(listen));
-  ok(listen && listen.rawEarned === 1, 'Marks 1 of 2 Listening items', JSON.stringify(listen));
-  ok(listen && listen.score === 5, 'Linear conversion 1/2 → 5.0 on a scale of 10', String(listen && listen.score));
-
-  const speak = (result.skills || []).find(x => x.skill === 'speaking');
-  ok(speak && speak.pending === true, 'Speaking is left pending rather than scored zero',
-    JSON.stringify(speak));
-  ok(result.pending === true && result.overall === null,
-    'With fewer than four skills marked there is no overall score', JSON.stringify({ pending: result.pending, overall: result.overall }));
-
-  /* A blank item still counts in the denominator: many blanks and a high score is a serious fault. */
-  const fPart = (result.parts || []).find(x => x.part === 'F');
-  ok(fPart && fPart.max === 2, 'A blank item still counts in the denominator', JSON.stringify(fPart && { earned: fPart.earned, max: fPart.max }));
-
-  /* The correct answer stays hidden even on the result screen — the paper gets reused. */
-  ok(!/"answer"/.test(JSON.stringify(result)), 'The report carries no correct answers');
-  ok((fPart.items || []).every(i => typeof i.given === 'string'),
-    'The report does carry the student\'s own answer, for comparison');
-
-  /* Re-marking must not double the score or create new rows. */
-  r = await student.req('GET', '/api/attempts/' + attemptId + '/result');
-  const again = (r.data.skills || []).find(x => x.skill === 'listening');
-  ok(again && again.rawEarned === 1 && again.rawMax === 2,
-    'Reading the result again gives the same numbers', JSON.stringify(again));
-
-  r = await student.req('GET', '/api/attempts/999999/result');
-  ok(r.status === 404, 'The result of a sitting that does not exist is not readable', 'status ' + r.status);
-
-  /* ---------- The Starter plan's sitting quota ---------- */
-  head('Sitting quota');
-  /* The demo account's Plus plan is uncapped, so testing the 10-sitting cap needs
-     an account of its own holding a Starter plan. */
-  const capped = client();
-  await capped.req('GET', '/api/me');
-  const cappedEmail = 'han-muc.' + Date.now() + '@thu-nghiem.vn';
-  await capped.req('POST', '/api/auth/register',
-    { name: 'Quota Test Person', email: cappedEmail, password: 'Matkhau12345', phone: '0912345678', interests: [] });
-  r = await admin.req('GET', '/api/admin/users?q=' + encodeURIComponent(cappedEmail));
-  const cappedId = r.data.items[0] && r.data.items[0].id;
-  ok(!!cappedId, 'Finds the account just registered', String(cappedId));
-
-  r = await admin.req('POST', '/api/admin/codes', {
-    planId: 'starter-3m', unlockType: 'family', unlockRef: 'vpet', qty: 1, userId: cappedId
-  });
-  ok(r.status === 201, 'Issues a Starter code straight to that account', 'status ' + r.status);
-
-  r = await capped.req('GET', '/api/me');
-  ok(r.data.entitlement && r.data.entitlement.attemptsLeft === 10,
-    'A Starter plan begins with all 10 sittings', JSON.stringify(r.data.entitlement));
-
-  let used = 0;
-  for (let i = 0; i < 10; i++) {
-    const s1 = await capped.req('POST', '/api/attempts', { testId });
-    if (s1.status !== 201) break;
-    used++;
-    await capped.req('POST', '/api/attempts/' + s1.data.attempt.id + '/submit');
-  }
-  ok(used === 10, 'Exactly 10 sittings are allowed', 'saw ' + used);
-
-  r = await capped.req('GET', '/api/me');
-  ok(r.data.entitlement.attemptsUsed === 10 && r.data.entitlement.attemptsLeft === 0,
-    'The used count matches how many papers were really opened', JSON.stringify(r.data.entitlement));
-
-  r = await capped.req('POST', '/api/attempts', { testId });
-  ok(r.status === 403 && r.data.need === 'attempts',
-    'Out of sittings the server refuses to open an eleventh', JSON.stringify(r.data));
-
-  /* Starter buys "a normal banded report": a score and a band, no breakdown table.
-     That boundary has to live on the server, not in the interface. */
-  r = await capped.req('GET', '/api/attempts');
-  const cappedAttempt = r.data.items[0];
-  r = await capped.req('GET', '/api/attempts/' + cappedAttempt.id + '/result');
-  ok(r.status === 200 && r.data.detailed === false,
-    'A Starter plan receives only the short report', JSON.stringify(r.data.detailed));
-  ok(r.data.skills === undefined && r.data.parts === undefined,
-    'Breakdown data never leaves the server for a Starter plan',
-    JSON.stringify(Object.keys(r.data)));
-  ok(typeof r.data.upgradeHint === 'string', 'It says why the report is short', r.data.upgradeHint);
-
-  /* An uncapped plan has nothing to decrement — reopening a paper must cost
-     nothing at all. */
-  const beforeUnlimited = (await student.req('GET', '/api/me')).data.entitlement.attemptsUsed;
-  r = await student.req('POST', '/api/attempts', { testId });
-  const unlimitedAttempt = r.data.attempt && r.data.attempt.id;
-  const afterUnlimited = (await student.req('GET', '/api/me')).data.entitlement.attemptsUsed;
-  ok(afterUnlimited === beforeUnlimited,
-    'An uncapped plan: opening a paper decrements nothing', beforeUnlimited + ' → ' + afterUnlimited);
-  if (unlimitedAttempt) await student.req('POST', '/api/attempts/' + unlimitedAttempt + '/submit');
-
-  /* ---------- A reserved code belongs to one account ---------- */
-  head('Reserved codes');
-  /* An administrator can bind a code to a named account at issue time. Reserved
-     this way it stays unused until that account activates it — and no one else
-     can, which is the whole point of "one code, one account" decided up front. */
-  const alice = client(), bob = client();
-  await alice.req('GET', '/api/me'); await bob.req('GET', '/api/me');
-  const aliceEmail = 'alice.' + Date.now() + '@thu-nghiem.vn';
-  const bobEmail = 'bob.' + Date.now() + '@thu-nghiem.vn';
-  await alice.req('POST', '/api/auth/register',
-    { name: 'Alice Reserved', email: aliceEmail, password: 'Matkhau12345', phone: '0912345678', interests: [] });
-  await bob.req('POST', '/api/auth/register',
-    { name: 'Bob Other', email: bobEmail, password: 'Matkhau12345', phone: '0987654321', interests: [] });
-  r = await admin.req('GET', '/api/admin/users?q=' + encodeURIComponent(aliceEmail));
-  const aliceId = r.data.items[0] && r.data.items[0].id;
-  r = await admin.req('POST', '/api/admin/codes',
-    { planId: 'plus-6m', unlockType: 'family', unlockRef: 'vpet', qty: 1, userId: aliceId, reserve: true });
-  ok(r.status === 201 && r.data.reserved === true, 'Reserves a code to Alice at issue', 'status ' + r.status);
-  const reservedCode = r.data.created[0];
-
-  r = await bob.req('POST', '/api/redeem', { code: reservedCode });
-  ok(r.status === 409, 'Another account cannot activate a code reserved for someone else', 'status ' + r.status);
-  r = await bob.req('GET', '/api/me');
-  ok(!r.data.entitlement || r.data.entitlement.planId !== 'plus-6m',
-    'and gains nothing from the attempt', JSON.stringify(r.data.entitlement));
-
-  r = await alice.req('POST', '/api/redeem', { code: reservedCode });
-  ok(r.status === 200, 'The account it was reserved to activates it', 'status ' + r.status);
-  r = await alice.req('GET', '/api/me');
-  ok(r.data.entitlement && r.data.entitlement.planId === 'plus-6m',
-    'and receives the plan the code carried', JSON.stringify(r.data.entitlement));
+  const scores = await q.all('SELECT skill, raw_earned, raw_max, scaled, pending FROM attempt_scores WHERE attempt_id = ?', attemptId);
+  const listen = scores.find(x => x.skill === 'listening');
+  /* The test paper: 2 Listening multiple-choice items, 1 answered correctly above.
+     The blank one still counts in the denominator. */
+  ok(listen && listen.raw_max === 2 && listen.raw_earned === 1, 'Marks 1 of 2 Listening items, the blank one included', JSON.stringify(listen));
+  ok(listen && listen.scaled === 5, 'Linear conversion 1/2 → 5.0 on a scale of 10', String(listen && listen.scaled));
+  const speak = scores.find(x => x.skill === 'speaking');
+  ok(speak && !!speak.pending, 'Speaking is left pending rather than scored zero', JSON.stringify(speak));
+  const overall = scores.find(x => x.skill === 'overall');
+  ok(!overall || !!overall.pending, 'With fewer than four skills marked there is no overall score', JSON.stringify(overall));
 
   /* ---------- The exam runner really drives the engine ---------- */
   head('The exam runner');
@@ -497,14 +356,10 @@ try {
     const uiErrors = [];
     ctx.on('weberror', e => uiErrors.push(String(e.error())));
     const page = await ctx.newPage();
-    /* The fixture paper is not one an exam code opens, so the demo learner signs
-       in through the API (the sign-in page is gone) and opens it by plan. The
-       code path a real candidate takes is checked further down. */
-    await signInStudent(ctx, BASE, 'student', DEMO_PASSWORD);
-
-    await page.goto(BASE + '/prep/lam-bai/?test=' + encodeURIComponent(testId), { waitUntil: 'networkidle' });
+    await enterCode(ctx, BASE, (await codeFor(testId)).code);
+    await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
     await page.waitForTimeout(900);
-    ok(await page.locator('#runner').isVisible(), 'The Start button opens the runner');
+    ok(await page.locator('#runner').isVisible(), 'The runner opens on the sitting');
     ok((await page.locator('#ex-parts button').count()) === 2,
       'Both parts are shown', String(await page.locator('#ex-parts button').count()));
 
@@ -543,61 +398,11 @@ try {
     await page.waitForTimeout(400);
     ok(await page.locator('#submit-modal.show').count() === 1, 'It asks before handing in');
     await page.click('#sm-go');
-    await page.waitForTimeout(1200);
-    ok(await page.locator('#done').isVisible(), 'Handing in shows the submitted screen');
+    await page.waitForURL(u => u.pathname === '/prep/ket-qua/', { timeout: 10000 }).catch(() => {});
+    ok(new URL(page.url()).pathname === '/prep/ket-qua/', 'Handing in opens the report', page.url());
 
     ok(uiErrors.length === 0, 'No JavaScript errors on the runner', uiErrors.join(' | '));
-
-    /* ---- The result screen ---- */
-    head('The result screen');
-    const uiAttempt = (await (await page.request.get(BASE + '/api/attempts')).json())
-      .items.find(a => a.status === 'submitted');
-    await page.goto(BASE + '/prep/ket-qua/' + uiAttempt.id + '/', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(800);
-    ok(await page.locator('#report').isVisible(), 'The result screen opens');
-    ok(await page.locator('#r-skills article').count() > 0, 'Per-skill scores are shown');
-    ok(await page.locator('#r-parts article').count() > 0, 'The per-part breakdown is shown');
-    /* The speaking item was left untouched, so there is nothing for a marker to
-       wait on: a wholly blank skill is scored zero at hand-in (server/marking.js)
-       and the overall is a real number, with no "still to be marked" notice. */
-    ok(/^\d/.test((await page.locator('#r-overall').textContent()).trim()),
-      'A wholly blank skill is scored at once, so the overall is a number',
-      (await page.locator('#r-overall').textContent()).trim());
-    ok(!(await page.locator('#r-pending').isVisible()), 'and nothing claims to be awaiting marking');
-    ok(!(await page.locator('#r-upgrade').isVisible()), 'A Plus plan sees no upgrade panel');
-    const body = await page.locator('#r-parts').innerText();
-    ok(/Correct|Wrong|Left blank/.test(body), 'Every item is marked correct / wrong / blank');
-
-    /* An unsubmitted sitting is not an error but unfinished work — it must lead back in. */
-    const running = await page.request.post(BASE + '/api/attempts', {
-      data: { testId }, headers: { 'X-CSRF-Token': await page.evaluate(() => PrepApi.csrf()) }
-    });
-    const runningId = (await running.json()).attempt.id;
-    await page.goto(BASE + '/prep/ket-qua/' + runningId + '/', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(700);
-    ok(await page.locator('#none').isVisible(), 'An unsubmitted sitting has no result yet');
-    ok((await page.locator('#none-cta').getAttribute('href')) === '/prep/lam-bai/',
-      'And it leads straight back to where the work continues', await page.locator('#none-cta').getAttribute('href'));
-    await page.request.post(BASE + '/api/attempts/' + runningId + '/submit', {
-      headers: { 'X-CSRF-Token': await page.evaluate(() => PrepApi.csrf()) }
-    });
-
-    ok(uiErrors.length === 0, 'No JavaScript errors on the result screen', uiErrors.join(' | '));
     await ctx.close();
-
-    /* Starter: a short result screen, with the reason. This is where plan policy
-       becomes visible to a user, so it has to be checked on the screen itself. */
-    const ctx2 = await browser.newContext();
-    const page2 = await ctx2.newPage();
-    await signInStudent(ctx2, BASE, cappedEmail, 'Matkhau12345');
-    const cappedDone = (await (await page2.request.get(BASE + '/api/attempts')).json())
-      .items.find(a => a.status === 'submitted');
-    await page2.goto(BASE + '/prep/ket-qua/' + cappedDone.id + '/', { waitUntil: 'networkidle' });
-    await page2.waitForTimeout(800);
-    ok(await page2.locator('#report').isVisible(), 'A Starter plan still sees a result');
-    ok(await page2.locator('#r-upgrade').isVisible(), 'A Starter plan sees the panel explaining why the report is short');
-    ok(!(await page2.locator('#r-parts-box').isVisible()), 'A Starter plan gets no per-item breakdown');
-    await ctx2.close();
 
     /* ---- The way in for a real candidate: a code typed on the home page ---- */
     head('Entering an exam code');

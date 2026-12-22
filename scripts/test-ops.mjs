@@ -87,7 +87,7 @@ ok(d.distribution[2].reduce((a, b) => a + b.n, 0) === before.distribution[2].red
 
 const r = d.readiness;
 const st = k => (r.items.find(i => i.key === k) || {}).state;
-ok(['writing', 'speaking', 'storage', 'paper1', 'paper2', 'email'].every(k => st(k)), 'every readiness item is present', r.items.map(i => i.key));
+ok(['writing', 'speaking', 'storage', 'paper1', 'paper2'].every(k => st(k)), 'every readiness item is present', r.items.map(i => i.key));
 ok(r.items.every(i => ['ok', 'warn', 'bad', 'off'].includes(i.state) && i.label && i.detail), 'items carry state, label, detail');
 ok(r.items.every(i => i.state === 'ok' || i.state === 'off' || !i.href || String(i.href).startsWith('/admin/')), 'fix links go to admin pages');
 ok(st('writing') === 'warn' && st('speaking') === 'warn', 'no AI key: Writing and Speaking warn, not block');

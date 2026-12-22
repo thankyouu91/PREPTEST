@@ -116,19 +116,6 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   ua TEXT
 );
 
--- Single-use tokens sent by email: account verification and password reset.
--- The hash is stored, so a leaked database cannot rebuild the link in an inbox.
-CREATE TABLE IF NOT EXISTS user_tokens (
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL,                           -- verify | reset
-  created_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  used_at TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_user_tokens_user ON user_tokens(user_id, kind);
-
 -- Sign-in lockout and sliding-window rate limiting.
 --
 -- These lived in two Maps in one process's memory, which was wrong in two ways
@@ -170,228 +157,6 @@ CREATE TABLE IF NOT EXISTS admin_recovery_codes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_recovery_admin ON admin_recovery_codes(admin_id, used_at);
-
--- Self-study: the V1–V2–V3 irregular verb table.
--- Searchable on any column (typing "went" must find "go"), so all three are indexed.
-CREATE TABLE IF NOT EXISTS irregular_verbs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  v1 TEXT NOT NULL UNIQUE,
-  v2 TEXT NOT NULL,
-  v3 TEXT NOT NULL,
-  ving TEXT NOT NULL,
-  ipa_uk TEXT,
-  ipa_us TEXT,
-  vi TEXT NOT NULL,                             -- the Vietnamese gloss
-  grp TEXT NOT NULL,                            -- aaa | aba | abb | abc
-  level TEXT NOT NULL,                          -- A1…C2
-  note TEXT,                                    -- British/American variants, pronunciation traps
-  ex_en TEXT,
-  ex_vi TEXT,
-  sort INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE INDEX IF NOT EXISTS idx_irr_v2 ON irregular_verbs(v2);
-CREATE INDEX IF NOT EXISTS idx_irr_v3 ON irregular_verbs(v3);
-CREATE INDEX IF NOT EXISTS idx_irr_level ON irregular_verbs(level);
-
--- Linking words: arranged by function × register, with sentence position,
--- punctuation rules and warnings about misuse and overuse.
-CREATE TABLE IF NOT EXISTS linking_words (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  word TEXT NOT NULL,
-  fn TEXT NOT NULL,                             -- add | contrast | concession | cause | …
-  register TEXT NOT NULL,                       -- spoken | neutral | academic
-  pos TEXT NOT NULL,                            -- start | mid | end | start-mid | conj | prep
-  punct TEXT NOT NULL,                          -- punctuation rule
-  vi TEXT NOT NULL,
-  level TEXT NOT NULL,
-  ex_en TEXT NOT NULL,
-  ex_vi TEXT NOT NULL,
-  warn TEXT,                                    -- warning about overuse or misuse
-  sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(word, fn)                              -- one word can serve several functions
-);
-
-CREATE INDEX IF NOT EXISTS idx_link_fn ON linking_words(fn);
-CREATE INDEX IF NOT EXISTS idx_link_reg ON linking_words(register);
-CREATE INDEX IF NOT EXISTS idx_link_level ON linking_words(level);
-
--- Grammar points. Each carries all four cuts docs/LEARNING.md §2 requires:
--- the form, when to use it, when NOT to, and telling it apart from confusable points.
--- The *_json columns hold arrays or objects, read back with jparse().
-CREATE TABLE IF NOT EXISTS grammar_points (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  slug TEXT NOT NULL UNIQUE,
-  name_en TEXT NOT NULL,
-  name_vi TEXT NOT NULL,
-  grp TEXT NOT NULL,                            -- tense | noun | modal | passive | …
-  level TEXT NOT NULL,                          -- A1…C2
-  summary TEXT NOT NULL,                        -- a one-sentence Vietnamese summary
-  formula_json TEXT NOT NULL,                   -- {pos, neg, que, note}
-  signals_json TEXT NOT NULL,                   -- ["every day", "always", …]
-  use_when_json TEXT NOT NULL,                  -- ["use it when …", …]
-  use_not_json TEXT NOT NULL,                   -- [{what, why}]
-  confuse_json TEXT NOT NULL,                   -- [{with, tell, pair:[{en,vi},{en,vi}]}]
-  errors_json TEXT NOT NULL,                    -- [{wrong, right, why}]
-  sort INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE INDEX IF NOT EXISTS idx_gp_grp ON grammar_points(grp);
-CREATE INDEX IF NOT EXISTS idx_gp_level ON grammar_points(level);
-
--- Example sentences and practice items for each grammar point.
-CREATE TABLE IF NOT EXISTS grammar_examples (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  point_id INTEGER NOT NULL REFERENCES grammar_points(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL,                           -- example | practice
-  en TEXT NOT NULL,                             -- the English sentence; a practice item contains '___'
-  vi TEXT NOT NULL,
-  ok INTEGER,                                   -- 1 correct, 0 counter-example, NULL for a practice item
-  answer TEXT,                                  -- the answer, present only on a practice item
-  note TEXT,                                    -- the explanation
-  sort INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE INDEX IF NOT EXISTS idx_ge_point ON grammar_examples(point_id, kind, sort);
-
--- Self-study vocabulary, the five tables docs/LEARNING.md §6 sets out: the
--- headword, its meanings, example sentences under each meaning, its inflected
--- forms, and the chunks it lives in.
---
--- These are keyed on natural keys and upserted, not cleared and reloaded like
--- the other authored tables, for the reason seedVpetItems() gives about the
--- question bank. learn_progress will hold a sense id and a review date per
--- learner, so a row id has to survive a re-import: reloading the word list must
--- not reset somebody's spaced repetition. Clearing the table cannot promise
--- that; upserting on (headword, pos) can.
-CREATE TABLE IF NOT EXISTS vocab_entries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  headword TEXT NOT NULL,
-  pos TEXT NOT NULL,                            -- noun | verb | adj | adv | prep | conj | det | pron | phrase
-  level TEXT NOT NULL,                          -- A1…C2
-  level_source TEXT NOT NULL,                   -- ngsl-rank | nawl | tsl | bsl | corpus | manual
-  ipa_uk TEXT,
-  ipa_us TEXT,
-  freq_rank INTEGER,                            -- rank in the source list; NULL when the level came from a corpus count
-  source TEXT NOT NULL,                         -- which open list the entry came from
-  licence TEXT NOT NULL,                        -- and under what licence, per docs/LEARNING.md §1.3
-  sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(headword, pos)                         -- "book" the noun and "book" the verb are two entries
-);
-
-CREATE INDEX IF NOT EXISTS idx_vocab_level ON vocab_entries(level);
-CREATE INDEX IF NOT EXISTS idx_vocab_rank  ON vocab_entries(freq_rank);
-CREATE INDEX IF NOT EXISTS idx_vocab_head  ON vocab_entries(headword);
-
--- One meaning. A sense carries its own level because the headword's level is the
--- level of its commonest meaning: "book" the object is A1, "book" as in reserve
--- a table is A2, and docs/LEARNING.md §1.2 counts them as two items.
-CREATE TABLE IF NOT EXISTS vocab_senses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  entry_id INTEGER NOT NULL REFERENCES vocab_entries(id) ON DELETE CASCADE,
-  en TEXT NOT NULL,                             -- the English definition
-  vi TEXT NOT NULL,                             -- the Vietnamese gloss
-  level TEXT NOT NULL,
-  note TEXT,                                    -- register, usage traps, what it is not
-  sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(entry_id, en)
-);
-
-CREATE INDEX IF NOT EXISTS idx_vsense_entry ON vocab_senses(entry_id, sort);
-CREATE INDEX IF NOT EXISTS idx_vsense_level ON vocab_senses(level);
-
--- Bilingual example sentences, hung off the meaning rather than the headword so
--- a sentence illustrates the sense it was chosen for. Source and licence are per
--- row because these arrive from Tatoeba one sentence at a time.
-CREATE TABLE IF NOT EXISTS vocab_examples (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  sense_id INTEGER NOT NULL REFERENCES vocab_senses(id) ON DELETE CASCADE,
-  en TEXT NOT NULL,
-  vi TEXT NOT NULL,
-  source TEXT NOT NULL,
-  licence TEXT NOT NULL,
-  sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(sense_id, en)
-);
-
-CREATE INDEX IF NOT EXISTS idx_vex_sense ON vocab_examples(sense_id, sort);
-
--- Inflected and derived forms. Indexed on the form itself because a learner who
--- types "children" has to land on "child".
-CREATE TABLE IF NOT EXISTS vocab_forms (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  entry_id INTEGER NOT NULL REFERENCES vocab_entries(id) ON DELETE CASCADE,
-  form TEXT NOT NULL,
-  kind TEXT NOT NULL,                           -- plural | past | pastp | ving | third | comparative | superlative | derived
-  note TEXT,                                    -- irregular spellings, British and American splits
-  sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(entry_id, form, kind)
-);
-
-CREATE INDEX IF NOT EXISTS idx_vform_entry ON vocab_forms(entry_id, sort);
-CREATE INDEX IF NOT EXISTS idx_vform_form  ON vocab_forms(form);
-
--- Collocations, docs/LEARNING.md §3.1. Hung off the entry rather than the sense:
--- a chunk often spans meanings, and forcing a choice would drop the ones that do.
-CREATE TABLE IF NOT EXISTS collocations (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  entry_id INTEGER NOT NULL REFERENCES vocab_entries(id) ON DELETE CASCADE,
-  chunk TEXT NOT NULL,
-  kind TEXT NOT NULL,                           -- verb-noun | adj-noun | noun-noun | noun-prep | verb-prep | adj-prep | adv-adj | phrase
-  level TEXT NOT NULL,
-  ex_en TEXT NOT NULL,
-  ex_vi TEXT NOT NULL,
-  note TEXT,
-  sort INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(entry_id, chunk)
-);
-
-CREATE INDEX IF NOT EXISTS idx_colloc_entry ON collocations(entry_id, sort);
-CREATE INDEX IF NOT EXISTS idx_colloc_level ON collocations(level);
-CREATE INDEX IF NOT EXISTS idx_colloc_kind  ON collocations(kind);
-
--- One learner's schedule for one study item, docs/LEARNING.md §6. The numbers
--- are SM-2's and they are computed in server/srs.js, never here and never in
--- the browser: a schedule the client can write is a schedule that resets itself
--- the first time somebody wants an easier session.
---
--- item_type names the table item_id points into, and there is deliberately
--- NO foreign key: the three content tables are re-seeded from files, and a
--- cascade delete would mean a corrected spelling in a word list silently wiping
--- somebody's six months of review history. The reference is checked when a
--- review is graded and dangling rows are simply skipped when the queue is built,
--- which is the failure that loses nothing.
-CREATE TABLE IF NOT EXISTS learn_progress (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  item_type TEXT NOT NULL,                      -- vocab_sense | irregular_verb | linking_word
-  item_id INTEGER NOT NULL,
-  ease REAL NOT NULL DEFAULT 2.5,
-  interval_days INTEGER NOT NULL DEFAULT 0,     -- 0 means "still being learned"
-  reps INTEGER NOT NULL DEFAULT 0,              -- consecutive successes; reset by a failure
-  lapses INTEGER NOT NULL DEFAULT 0,            -- total failures, never reset
-  state TEXT NOT NULL DEFAULT 'learning',       -- learning | review
-  last_grade TEXT,
-  due_at TEXT NOT NULL,
-  reviewed_at TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  UNIQUE(user_id, item_type, item_id)
-);
-
--- The queue query is "my cards, due before now, soonest first", and the daily
--- new-card cap counts rows created today; both are covered here.
-CREATE INDEX IF NOT EXISTS idx_lp_due     ON learn_progress(user_id, due_at);
-CREATE INDEX IF NOT EXISTS idx_lp_created ON learn_progress(user_id, created_at);
-
--- Fingerprints of the authored content tables (irregular verbs, linking words, …).
--- Reloaded when a fingerprint changes, so correcting content or removing an entry
--- also reaches a running database — not only adding rows.
-CREATE TABLE IF NOT EXISTS seed_meta (
-  name TEXT PRIMARY KEY,
-  hash TEXT NOT NULL,
-  n INTEGER NOT NULL,
-  at TEXT NOT NULL
-);
 
 CREATE TABLE IF NOT EXISTS families (
   id TEXT PRIMARY KEY,
@@ -477,29 +242,6 @@ CREATE TABLE IF NOT EXISTS codes (
   created_by INTEGER REFERENCES admins(id)
 );
 
-CREATE TABLE IF NOT EXISTS packages (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  price INTEGER NOT NULL,
-  family_id TEXT,
-  description TEXT NOT NULL DEFAULT '',
-  perks_json TEXT NOT NULL DEFAULT '[]',
-  featured INTEGER NOT NULL DEFAULT 0,
-  active INTEGER NOT NULL DEFAULT 1,
-  sort INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS orders (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  package_id TEXT,
-  name TEXT NOT NULL,
-  amount INTEGER NOT NULL DEFAULT 0,
-  code_id INTEGER REFERENCES codes(id) ON DELETE SET NULL,
-  status TEXT NOT NULL DEFAULT 'paid',          -- paid | pending | failed | refunded
-  created_at TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   admin_id INTEGER REFERENCES admins(id) ON DELETE SET NULL,
@@ -515,7 +257,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id),
   test_id TEXT NOT NULL REFERENCES tests(id),
-  code_id INTEGER REFERENCES codes(id),         -- which purchase paid for this sitting
+  code_id INTEGER REFERENCES codes(id),         -- the exam code that opened it
   status TEXT NOT NULL DEFAULT 'in_progress',   -- in_progress | submitted
   started_at TEXT NOT NULL,
   submitted_at TEXT,
@@ -585,45 +327,6 @@ CREATE TABLE IF NOT EXISTS ai_marking_backlog (
   updated_at TEXT NOT NULL
 );
 
-/* Every graded thing this learner has done, wherever it was graded.
-
-   One table on purpose. The alternative arrives by itself if nobody decides
-   against it: the exam keeps attempt_scores, drills keep a table, vocabulary
-   keeps SRS counters, writing keeps rubric marks — five numbers for one person,
-   none of which agree, and a progress panel that has to pick one to believe.
-   Everything that marks anything writes a row here, and server/ability.js is
-   the only thing that turns rows into a claim about what somebody can do.
-
-   Deliberately one row per ITEM rather than per sitting. The estimator decays
-   each event by its own age, and a pre-aggregated SUM has already thrown away
-   the when; per-part ability could never be recovered from it either.
-
-   UNIQUE (source, ref_id, item_key) because marking is idempotent — markAttempt
-   says so in as many words — and a re-mark that appended rather than replaced
-   would double every score it touched. */
-CREATE TABLE IF NOT EXISTS skill_events (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  source    TEXT NOT NULL,                 -- exam | drill | vocab | writing | speaking
-  ref_id    TEXT NOT NULL,                 -- attempt id, drill id: what to trace back to
-  item_key  TEXT NOT NULL,                 -- question id, word id: unique within that ref
-  skill     TEXT NOT NULL,                 -- listening reading writing speaking grammar vocabulary
-  part      TEXT,                          -- 'A'..'J', null when it belongs to no part
-  topic     TEXT,                          -- grammar point or vocabulary group slug
-  level     TEXT,                          -- B1 | B2 | C1 | C2
-  earned    REAL NOT NULL,
-  max_score REAL NOT NULL,
-  weight    REAL NOT NULL DEFAULT 1,       -- an item under exam conditions counts for more
-  at        TEXT NOT NULL,
-  /* user_id FIRST, and it is not decoration. Without it the key identifies a
-     piece of work rather than a learner's piece of work, and any two learners
-     whose ref_id happens to match write onto one row — see widenSkillEventsKey
-     in the migrations below for how that happened and what it cost. */
-  UNIQUE (user_id, source, ref_id, item_key)
-);
-CREATE INDEX IF NOT EXISTS idx_se_user ON skill_events (user_id, at DESC);
-CREATE INDEX IF NOT EXISTS idx_se_part ON skill_events (user_id, part, at DESC);
-
 /* One row per criterion per marked item — the working behind a Writing or
    Speaking mark, kept so a learner can see WHY, and so a disputed score can be
    traced (docs/SCORING.md §2.1, principle 4).
@@ -649,107 +352,6 @@ CREATE TABLE IF NOT EXISTS rubric_scores (
   UNIQUE (attempt_id, question_id, criterion)
 );
 CREATE INDEX IF NOT EXISTS idx_rs_attempt ON rubric_scores (attempt_id);
-
-/* One placement per learner, sat once, before anything else.
-
-   UNIQUE on user_id rather than a history of attempts: a placement is a
-   starting point, and letting somebody re-sit it until they like the answer
-   would make it a score to farm rather than a measurement. Re-placing is a
-   deliberate act (delete the row) and belongs to whoever supports the learner.
-
-   asked_json is written BEFORE the items are answered, so a reload cannot draw
-   a different six and silently drop the ones already being thought about.
-   right_json holds one count per rung, which is what settle() reads to work out
-   the hardest level the learner actually held up at — different from the level
-   they finished on whenever somebody is pushed up, struggles, and comes back
-   down. */
-/* One drill: a short paper for one part, sat at the learner's own level.
-
-   item_ids_json is fixed when the drill is created, and submit() will only mark
-   answers to ids that are in it. Without that, a client can post answers to any
-   question in the bank and farm skill_events for items it chose itself — which
-   would make the ability model a number the learner controls.
-
-   No UNIQUE on user_id here, unlike placements: drilling repeatedly is the whole
-   point. The thing that stops it being a way to grind the estimate up is the
-   30-day cooldown in server/drills.js plus a weight below a real sitting. */
-/* One revision set: gap sentences from a grammar topic, plus one sentence the
-   learner writes themselves. Same shape and same guards as the drills table —
-   the id list is fixed at creation so submit() cannot be told which questions
-   to mark. The built column keeps what they wrote, because tier-3 marking
-   happens later and the text has to still be there when it does.
-   (No backticks anywhere in this comment: it lives inside the SCHEMA_SQL
-   template literal, where a backtick ends the string.) */
-CREATE TABLE IF NOT EXISTS revision_sets (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  topic         TEXT NOT NULL,
-  level         TEXT NOT NULL,
-  size          INTEGER NOT NULL,
-  item_ids_json TEXT NOT NULL,
-  status        TEXT NOT NULL DEFAULT 'open',
-  started_at    TEXT NOT NULL,
-  done_at       TEXT,
-  earned        REAL,
-  max_score     REAL,
-  built         TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_revsets_user ON revision_sets (user_id, done_at DESC);
-
-CREATE TABLE IF NOT EXISTS drills (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  part          TEXT NOT NULL,
-  level         TEXT NOT NULL,
-  size          INTEGER NOT NULL,
-  item_ids_json TEXT NOT NULL,
-  status        TEXT NOT NULL DEFAULT 'open',
-  started_at    TEXT NOT NULL,
-  done_at       TEXT,
-  earned        REAL,
-  max_score     REAL
-);
-CREATE INDEX IF NOT EXISTS idx_drills_user ON drills (user_id, done_at DESC);
-
-CREATE TABLE IF NOT EXISTS drill_answers (
-  drill_id    INTEGER NOT NULL REFERENCES drills(id) ON DELETE CASCADE,
-  question_id INTEGER NOT NULL REFERENCES questions(id),
-  answer      TEXT,
-  earned      REAL,
-  max_score   REAL,
-  note        TEXT,
-  PRIMARY KEY (drill_id, question_id)
-);
-
-CREATE TABLE IF NOT EXISTS placements (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id      INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-  status       TEXT NOT NULL DEFAULT 'open',
-  rung         INTEGER NOT NULL DEFAULT 1,
-  level        TEXT NOT NULL DEFAULT 'B1',
-  asked_json   TEXT NOT NULL DEFAULT '[]',
-  right_json   TEXT NOT NULL DEFAULT '[]',
-  started_at   TEXT NOT NULL,
-  done_at      TEXT,
-  placed_level TEXT,
-  placed_score REAL
-);
-
-/* One administrator's standing permission to act on their Google account —
-   today only Classroom. The refresh token is stored ENCRYPTED (AES-256-GCM,
-   see server/classroom.js): unlike a TOTP secret, which is useless without the
-   password, a Google refresh token is on its own a way into somebody's account
-   until they revoke it, and this row travels with every database export.
-   One grant per administrator; re-consenting replaces it. */
-CREATE TABLE IF NOT EXISTS google_grants (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  admin_id   INTEGER NOT NULL UNIQUE REFERENCES admins(id) ON DELETE CASCADE,
-  email      TEXT,
-  scopes     TEXT NOT NULL,
-  token_enc  TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
 
 /* One row per outgoing call to a model provider. A LEDGER, not a cache: it is
    what the daily spend ceilings in server/ai-budget.js are counted from, and
@@ -813,43 +415,9 @@ addColumnIfMissing('families', 'status', "TEXT NOT NULL DEFAULT 'ready'");
 /* VPET parts E, F, G, H and J play an MP3 to the candidate, so a question can
    own one audio file. Only the storage key lives here — the bytes are in
    whichever storage driver is configured (see server/storage.js). */
-/* A student can sign in with Google instead of a password. The subject id is
-   the stable identifier: it survives the person renaming their email address.
-   SQLite cannot add a UNIQUE column with ALTER, so the constraint comes from a
-   unique index — which also permits many NULLs, exactly what is wanted for
-   accounts that never link a Google identity. */
-addColumnIfMissing('users', 'google_sub', 'TEXT');
-addColumnIfMissing('users', 'phone', 'TEXT');
-addIndex('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)');
-
-/* Which emails a learner agrees to receive. Columns rather than a JSON blob
-   because the question the eventual mailer asks is "who wants this one", and
-   that has to be a WHERE clause — a preference nobody can select on is a
-   preference nobody will honour.
-   The defaults match what the account screen has always shown when there was
-   nowhere to store the answer: the two service emails on, marketing off. Off by
-   default is not a style choice — consent to marketing has to be given, and a
-   column that starts at 1 records a consent the person never gave.
-   notify_set_at is when they last decided. Kept because "did this address opt
-   in, and when" is the only defence when someone says they never did. */
-addColumnIfMissing('users', 'notify_new_tests', 'INTEGER NOT NULL DEFAULT 1');
-addColumnIfMissing('users', 'notify_reminder', 'INTEGER NOT NULL DEFAULT 1');
-addColumnIfMissing('users', 'notify_promo', 'INTEGER NOT NULL DEFAULT 0');
-addColumnIfMissing('users', 'notify_set_at', 'TEXT');
-
-/* A code now carries a subscription plan rather than a list of tests: what a
-   buyer picks is how long they practise and how much of the platform they get.
-   The access window is stamped at redemption, so a code bought in January and
-   redeemed in March starts counting in March. attempts_used is on the code
-   because the cap belongs to the purchase, not to the account. */
-addColumnIfMissing('codes', 'plan_id', 'TEXT');
-addColumnIfMissing('codes', 'access_expires_at', 'TEXT');
-addColumnIfMissing('codes', 'attempts_used', 'INTEGER NOT NULL DEFAULT 0');
-
 /* An exam code is now one sitting for one named candidate, and its result is
    looked up by a Test Identification Number printed on the report. UNIQUE comes
-   from an index for the same reason as google_sub above: SQLite's ALTER cannot
-   add it, and many NULLs (older codes) must be allowed. */
+   from an index: SQLite's ALTER cannot add it. */
 addColumnIfMissing('codes', 'candidate_name', 'TEXT');
 addColumnIfMissing('codes', 'candidate_dob', 'TEXT');
 addColumnIfMissing('codes', 'tin', 'TEXT');
@@ -896,23 +464,6 @@ addColumnIfMissing('questions', 'question_audio_sha', 'TEXT');
    budgets are independent and a candidate who hears question two has not
    thereby used up the passage they are answering about. */
 addColumnIfMissing('attempt_answers', 'question_replays_used', 'INTEGER NOT NULL DEFAULT 0');
-
-/* Part practice for the written and spoken parts (B, D and I).
-   A drill is no longer always six machine-marked items: parts B and D are
-   e-mails and part I is spoken, and those go to the marker rather than to an
-   answer key. `mode` records which kind a drill is, so the screen and the
-   submit path do not have to re-derive it from the blueprint every time and
-   cannot disagree about a drill already in flight. `audio_key` is where a
-   spoken answer's recording lives, exactly as attempt_answers stores one. */
-addColumnIfMissing('drills', 'mode', "TEXT NOT NULL DEFAULT 'instant'");
-addColumnIfMissing('drill_answers', 'audio_key', 'TEXT');
-
-/* The six items of the rung currently on screen — the placement's equivalent of
-   `drills.item_ids_json`, and there for the same reason. `asked_json` is every
-   item dealt across the whole sitting, so it cannot answer "may this rung be
-   marked with this item": it would let rung 1's six known-correct answers be
-   replayed into rung 3. See server/placement.js answer(). */
-addColumnIfMissing('placements', 'rung_json', "TEXT NOT NULL DEFAULT '[]'");
 
 /* Which lettered VPET part an item belongs to (A-J), or NULL for families that
    have no part table. Skill alone cannot separate them: parts B and D are both
@@ -989,145 +540,6 @@ addColumnIfMissing('attempt_answers', 'marked_at', 'TEXT');
    Nullable, and the note keeps its English sentences, so a mark made before
    this column existed still explains itself. */
 addColumnIfMissing('attempt_answers', 'mark_caps', 'TEXT');
-
-/* An order used to be a record of something that had already happened — the
-   admin issued a code, the row said 'paid'. With a gateway in front of it an
-   order is created BEFORE the money moves, so it needs the reference the
-   gateway knows it by, which provider that is, and when it settled.
-   `ref` is unique because it is what an incoming notification is matched on,
-   and two orders answering to one reference is how a payment settles the wrong
-   one. SQLite allows many NULLs in a unique index, so the rows that predate
-   this stay as they are. */
-addColumnIfMissing('orders', 'provider', 'TEXT');
-addColumnIfMissing('orders', 'ref', 'TEXT');
-addColumnIfMissing('orders', 'gateway_ref', 'TEXT');
-addColumnIfMissing('orders', 'paid_at', 'TEXT');
-addIndex('CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_ref ON orders (ref)');
-
-/* skill_events: put the learner INTO the key that is supposed to identify their
-   own work.
- *
- * The constraint was UNIQUE (source, ref_id, item_key), and ability.record()
- * upserts on that same triple — without user_id in either. It held only because
- * every producer happened to build ref_id from a global surrogate: an attempt
- * id, a drills row id, a placements row id. Nothing enforced that, and one
- * producer does not do it. server/learn-practice.js builds
- *
- *     ref_id = 'learn:' + kind + ':' + roundId
- *
- * from a round id SUPPLIED BY THE BROWSER, and its comment says it is
- * "namespaced by kind, so two kinds cannot collide" — which is true, and not
- * the collision that matters. Two LEARNERS practising the same kind on the same
- * round number produce the same triple, and the ON CONFLICT then fires across
- * accounts.
- *
- * What that does is worse than losing the second write. The DO UPDATE sets the
- * score and leaves user_id alone, because user_id is not in the SET either — so
- * one learner's answers are written on top of another learner's row, under the
- * first learner's name. The victim's estimate moves for work they never did,
- * and the author of the work sees nothing.
- *
- * Not yet triggered in production: nothing has used the self-study area, so
- * there are no `learn` rows to have collided. It would have started with the
- * first two learners who did.
- *
- * SQLite cannot alter a table-level UNIQUE, so the table is rebuilt. Widening a
- * unique tuple only ever permits more rows, so every existing row carries over.
- */
-(function widenSkillEventsKey() {
-  const wanted = ['user_id', 'source', 'ref_id', 'item_key'];
-  const already = db.prepare("PRAGMA index_list('skill_events')").all()
-    .filter(i => i.unique)
-    .some(i => {
-      const cols = db.prepare(`PRAGMA index_info('${i.name}')`).all().map(c => c.name);
-      return cols.length === wanted.length && wanted.every((w, n) => cols[n] === w);
-    });
-  if (already) return;
-
-  /* Foreign keys off for the swap, as SQLite requires for a table rebuild, and
-     restored afterwards whatever happens. Outside a transaction because the
-     pragma is a no-op inside one. */
-  const fk = db.prepare('PRAGMA foreign_keys').get();
-  db.exec('PRAGMA foreign_keys = OFF');
-  try {
-    db.exec('BEGIN');
-    db.exec(`
-      CREATE TABLE skill_events_rebuilt (
-        id        INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        source    TEXT NOT NULL,
-        ref_id    TEXT NOT NULL,
-        item_key  TEXT NOT NULL,
-        skill     TEXT NOT NULL,
-        part      TEXT,
-        topic     TEXT,
-        level     TEXT,
-        earned    REAL NOT NULL,
-        max_score REAL NOT NULL,
-        weight    REAL NOT NULL DEFAULT 1,
-        at        TEXT NOT NULL,
-        UNIQUE (user_id, source, ref_id, item_key)
-      );
-      INSERT INTO skill_events_rebuilt
-        (id,user_id,source,ref_id,item_key,skill,part,topic,level,earned,max_score,weight,at)
-        SELECT id,user_id,source,ref_id,item_key,skill,part,topic,level,earned,max_score,weight,at
-          FROM skill_events;
-      DROP TABLE skill_events;
-      ALTER TABLE skill_events_rebuilt RENAME TO skill_events;
-      CREATE INDEX IF NOT EXISTS idx_se_user ON skill_events (user_id, at DESC);
-      CREATE INDEX IF NOT EXISTS idx_se_part ON skill_events (user_id, part, at DESC);
-    `);
-    db.exec('COMMIT');
-    console.log('[schema] skill_events: unique key now includes user_id');
-  } catch (e) {
-    try { db.exec('ROLLBACK'); } catch (e2) {}
-    throw e;
-  } finally {
-    if (!fk || fk.foreign_keys) db.exec('PRAGMA foreign_keys = ON');
-  }
-})();
-
-/**
- * Re-file the events whose skill disagrees with their part.
- *
- * server/placement.js's part→skill lookup never matched anything and defaulted
- * every part to 'reading' (the note on skillOfPart says exactly how). So every
- * placement item and every drill item ever recorded went in as reading
- * evidence — including parts E, F and G, which are LISTENING, and A, B and D,
- * which are WRITING. On the dashboard that reads as "Nghe: chưa có" and
- * "Viết: chưa có" beside a reading band quietly carrying all of it.
- *
- * Fixing the function only fixes what comes next. The rows already written are
- * repairable exactly, without guessing, because `part` was stored correctly all
- * along and the blueprint says what each letter is — so this derives the skill
- * from the part rather than from anything about how the row was made.
- *
- * Confined to rows that HAVE a part. Revision and self-study events carry a
- * topic and no part; their skill was always set explicitly and is not in doubt.
- */
-(function refileEventsByPart() {
-  let map = {};
-  try {
-    const { FORMATS } = require('./data/exam-formats');
-    for (const f of FORMATS || []) {
-      for (const s of (f && f.sections) || []) if (s.part && s.skill) map[s.part] = s.skill;
-    }
-  } catch (e) {
-    console.error('[schema] skill_events: cannot read the blueprint, leaving skills alone', e);
-    return;
-  }
-  /* No map, no repair. Running with an empty one would rewrite every row to
-     nothing, which is worse than the fault being fixed. */
-  if (!Object.keys(map).length) return;
-
-  let moved = 0;
-  for (const [part, skill] of Object.entries(map)) {
-    const r = db.prepare(
-      'UPDATE skill_events SET skill = ? WHERE part = ? AND skill <> ?').run(skill, part, skill);
-    moved += Number(r.changes) || 0;
-  }
-  if (moved) console.log('[schema] skill_events: ' + moved + ' row(s) re-filed under the skill their part belongs to');
-})();
 
 /* ============================== HELPERS ============================== */
 const nowISO = () => new Date().toISOString();
@@ -1328,110 +740,6 @@ const FAMILIES = [
 /* Metadata only — the parts come from the blueprint. See the header of
    server/data/seed-tests.js for why the list lives in its own file. */
 const { SEED_TESTS } = require('./data/seed-tests');
-
-const PACKAGES = [
-  ['pk-single','One mock test',49000,null,'Unlocks any one mock test currently in the library.',
-   ['Pick the test when you activate the code','Valid for 6 months','Unlimited retakes within the term'],0,1],
-  ['pk-vpet','VPET bundle',129000,'vpet','Every VPET test there is, plus new ones as they are published.',
-   ['Every VPET test','New papers at no extra cost','Valid for 12 months'],0,2],
-  ['pk-toeic','TOEIC bundle',179000,'toeic','The full TOEIC Listening & Reading set, new papers included.',
-   ['Every TOEIC test','New papers at no extra cost','Valid for 12 months'],0,3],
-  ['pk-ielts','IELTS bundle',199000,'ielts','The full IELTS Academic set, new papers included as they land.',
-   ['Every IELTS test','New papers at no extra cost','Valid for 12 months'],0,4],
-  ['pk-combo','Two-exam combo',329000,null,'Pick any two exams and unlock every test in both.',
-   ['Any two exams','Saves 49.000đ against two separate bundles','Valid for 12 months'],1,5]
-];
-
-/* A sample question bank: enough for the paper generator to run straight away.
-   This is placeholder content produced by the platform; real items replace it.
-   Left in Vietnamese on purpose — the VPET item bank replaces every row of it, and
-   translating throwaway exam items would mean writing exam content carelessly. */
-function seedQuestions() {
-  const LEVELS = ['A2', 'B1', 'B2', 'C1'];
-  const MCQ = {
-    listening: [
-      ['Nghe đoạn hội thoại. Người nói đang ở đâu?', ['Ở sân bay','Ở nhà ga','Ở bến xe buýt','Ở bến phà'], 'Ở sân bay'],
-      ['Nghe thông báo. Chuyến bay bị hoãn bao lâu?', ['30 phút','45 phút','1 giờ','2 giờ'], '45 phút'],
-      ['Nghe đoạn ghi âm. Người nói đề nghị điều gì?', ['Đổi lịch họp','Huỷ hợp đồng','Tăng ngân sách','Tuyển thêm người'], 'Đổi lịch họp'],
-      ['Nghe bài giảng ngắn. Chủ đề chính là gì?', ['Biến đổi khí hậu','Lịch sử kiến trúc','Kinh tế vĩ mô','Tâm lý học trẻ em'], 'Biến đổi khí hậu'],
-      ['Nghe đoạn hội thoại. Hai người sẽ gặp nhau lúc mấy giờ?', ['9 giờ','10 giờ 30','11 giờ','1 giờ chiều'], '10 giờ 30']
-    ],
-    reading: [
-      ['Đọc đoạn văn. Từ "significant" trong dòng 3 gần nghĩa nhất với từ nào?', ['important','unclear','frequent','temporary'], 'important'],
-      ['Theo đoạn văn, nguyên nhân chính của hiện tượng là gì?', ['Đô thị hoá nhanh','Thời tiết cực đoan','Chính sách thuế','Thiếu lao động'], 'Đô thị hoá nhanh'],
-      ['Chọn từ đúng: The report ____ that sales had risen sharply.', ['indicated','indicating','indicate','indication'], 'indicated'],
-      ['Chọn giới từ đúng: She has been working here ____ 2019.', ['since','for','from','during'], 'since'],
-      ['Đoạn văn chủ yếu nhằm mục đích gì?', ['So sánh hai phương pháp','Kể một câu chuyện','Quảng cáo sản phẩm','Hướng dẫn lắp đặt'], 'So sánh hai phương pháp'],
-      ['Chọn dạng đúng: If he ____ earlier, he would have caught the train.', ['had left','has left','leaves','would leave'], 'had left']
-    ]
-  };
-  const GAP = {
-    listening: ['Nghe và điền từ còn thiếu: The meeting will start at ______ o\'clock.',
-                'Nghe và điền số: The total cost is ______ dollars.',
-                'Nghe và điền tên phòng: Please go to room ______.'],
-    reading:   ['Điền từ vào chỗ trống: Applicants must submit their forms ______ Friday.',
-                'Điền từ vào chỗ trống: The company plans to ______ its workforce next year.',
-                'Điền từ vào chỗ trống: This policy applies ______ all employees.']
-  };
-  const ESSAY = [
-    'Some people believe university education should be free for everyone. To what extent do you agree or disagree?',
-    'Viết thư cho quản lý toà nhà phản ánh về tiếng ồn và đề xuất hướng xử lý (khoảng 150 từ).',
-    'Biểu đồ cho thấy lượng khách du lịch tới ba thành phố trong 10 năm. Tóm tắt các đặc điểm chính.',
-    'Many companies now allow staff to work from home. Discuss the advantages and disadvantages.'
-  ];
-  const SPEAK = [
-    'Hãy giới thiệu về quê hương bạn và điều bạn thích nhất ở đó (1 phút).',
-    'Mô tả một cuốn sách đã ảnh hưởng tới bạn. Nói trong 2 phút.',
-    'Bạn nghĩ mạng xã hội tác động thế nào tới cách sinh viên học tập?',
-    'Đọc to đoạn văn sau, chú ý trọng âm và ngữ điệu.'
-  ];
-
-  const ins = db.prepare(`INSERT INTO questions
-    (family_id, skill, level, type, prompt, options_json, answer, explanation, tags_json, status, created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,'active',?)`);
-  const at = nowISO();
-  let n = 0;
-
-  for (const [famId, , , , skills] of FAMILIES) {
-    if (famId !== 'vpet') continue;               // VPET-only platform: no sample items for the parked families
-    for (const skill of skills) {
-      LEVELS.forEach((level, li) => {
-        if (skill === 'listening' || skill === 'reading') {
-          MCQ[skill].forEach((item, i) => {
-            ins.run(famId, skill, level, 'mcq',
-              `[${famId.toUpperCase()} ${level}] ${item[0]}`,
-              JSON.stringify(item[1]), item[2],
-              'A sample item generated by the platform, for exercising the paper generator.',
-              JSON.stringify(['mẫu', skill]), at);
-            n++;
-          });
-          GAP[skill].forEach((p, i) => {
-            if (i > li) return;                       // a higher level gets more gap-fill items
-            ins.run(famId, skill, level, 'gap',
-              `[${famId.toUpperCase()} ${level}] ${p}`, '[]', '',
-              'A sample item generated by the platform.', JSON.stringify(['mẫu', skill]), at);
-            n++;
-          });
-        }
-        if (skill === 'writing') {
-          ESSAY.forEach(p => {
-            ins.run(famId, skill, level, 'essay', `[${famId.toUpperCase()} ${level}] ${p}`, '[]', '',
-              'A sample writing task, marked against the exam criteria.', JSON.stringify(['mẫu','writing']), at);
-            n++;
-          });
-        }
-        if (skill === 'speaking') {
-          SPEAK.forEach(p => {
-            ins.run(famId, skill, level, 'speaking', `[${famId.toUpperCase()} ${level}] ${p}`, '[]', '',
-              'A sample speaking task; the candidate records an answer.', JSON.stringify(['mẫu','speaking']), at);
-            n++;
-          });
-        }
-      });
-    }
-  }
-  return n;
-}
 
 /* ------------------------------------------------------------------ *
  * Building a paper from the published blueprint
@@ -1664,6 +972,10 @@ async function attachBankAudio() {
         at: 'question_audio_at', sha: 'question_audio_sha' }
     : { ext: key, key: 'audio_key', bytes: 'audio_bytes', at: 'audio_at', sha: 'audio_sha' };
 
+  const stored = new Map((await q.all(
+    `SELECT id, ext_key, audio_key, audio_sha, question_audio_key, question_audio_sha
+       FROM questions WHERE ext_key IS NOT NULL`)).map(r => [r.ext_key, r]));
+
   for (const it of items) {
     const file = path.join(dir, it.key + '.mp3');
     if (!fs.existsSync(file)) { missing++; continue; }
@@ -1671,9 +983,9 @@ async function attachBankAudio() {
     const slot = slotFor(it.key);
     const buf = fs.readFileSync(file);
     const sha = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16);
-    const row = await q.get(
-      `SELECT id, ${slot.key} k, ${slot.sha} sha FROM questions WHERE ext_key=?`, slot.ext);
-    if (!row) { missing++; continue; }
+    const held = stored.get(slot.ext);
+    if (!held) { missing++; continue; }
+    const row = { id: held.id, k: held[slot.key], sha: held[slot.sha] };
     if (row.k && row.sha === sha) continue;
 
     try {
@@ -1722,50 +1034,6 @@ function seed() {
     }
   }
 
-  if (!qs.val('SELECT COUNT(*) c FROM packages')) {
-    const ins = db.prepare('INSERT INTO packages (id,name,price,family_id,description,perks_json,featured,active,sort) VALUES (?,?,?,?,?,?,?,1,?)');
-    for (const [id, name, price, fam, desc, perks, feat, sort] of PACKAGES) {
-      ins.run(id, name, price, fam, desc, JSON.stringify(perks), feat, sort);
-    }
-  }
-
-  /* A parked family must not have anything on sale. Seeds above only run on an
-     empty table, so an existing database needs the rule applied directly —
-     otherwise tests published before a family was parked stay in the
-     catalogue and students can still buy them. */
-  const pulled = qs.run(`UPDATE tests SET status='draft', updated_at=?
-                         WHERE status='published'
-                           AND family_id IN (SELECT id FROM families WHERE status='coming_soon')`, at);
-  if (pulled.changes) {
-    console.warn(`[seed] ${pulled.changes} test(s) of a parked family pulled back to draft.`);
-  }
-
-  /* The shop sells subscription plans now, not per-exam bundles. The plan
-     table in server/data/plans.js is the single source: packages are synced
-     from it on every boot, and anything not in it is retired rather than
-     deleted, because historical orders point at those rows. */
-  const PLANS = require('./data/plans');
-  const insPkg = db.prepare(
-    'INSERT INTO packages (id,name,price,family_id,description,perks_json,featured,active,sort) VALUES (?,?,?,NULL,?,?,?,1,?)');
-  const updPkg = db.prepare(
-    'UPDATE packages SET name=?, price=?, family_id=NULL, description=?, perks_json=?, featured=?, active=1, sort=? WHERE id=?');
-  PLANS.PLANS.forEach((p, i) => {
-    const perks = JSON.stringify(p.perks);
-    /* Plus is the one most people should buy: long enough to matter, and the
-       step that opens the study material. */
-    const featured = p.id === 'plus-6m' ? 1 : 0;
-    if (qs.val('SELECT 1 FROM packages WHERE id=?', p.id)) {
-      updPkg.run(p.name, p.price, p.tagline, perks, featured, i, p.id);
-    } else {
-      insPkg.run(p.id, p.name, p.price, p.tagline, perks, featured, i);
-    }
-  });
-  const retired = qs.run(
-    `UPDATE packages SET active=0 WHERE active=1 AND id NOT IN (${PLANS.PLANS.map(() => '?').join(',')})`,
-    ...PLANS.PLANS.map(p => p.id));
-  if (retired.changes) console.warn(`[seed] ${retired.changes} old bundle(s) retired in favour of the time-limited plans.`);
-
-  if (!qs.val('SELECT COUNT(*) c FROM questions')) seedQuestions();
   seedVpetItems();
 
   /* The seeded papers, reconciled on EVERY boot rather than only on an empty
@@ -1846,167 +1114,7 @@ function seed() {
     }
   }
 
-  /* Focus on VPET (owner, 2026-08-19). The other five families stay in the
-     catalogue as coming_soon, but their demo tests and sample questions are
-     removed — from the student library, the admin board and the database alike.
-     This runs on EVERY boot, not only a fresh one, so an existing database (the
-     production box included) is scrubbed the next time it starts, not just new
-     installs. Order is dictated by the foreign keys: a test's attempts go first
-     (their parts, answers and scores cascade on attempt_id), then the tests
-     themselves (sections and section_items cascade on the test), and finally the
-     sample questions, whose stray answers are cleared just before them. */
-  const strayTests = qs.all("SELECT id FROM tests WHERE family_id <> 'vpet'").map(r => r.id);
-  if (strayTests.length) {
-    const ph = strayTests.map(() => '?').join(',');
-    qs.run(`DELETE FROM attempts WHERE test_id IN (${ph})`, ...strayTests);
-    qs.run(`DELETE FROM tests WHERE id IN (${ph})`, ...strayTests);
-    console.warn(`[seed] removed ${strayTests.length} non-VPET demo test(s): ${strayTests.join(', ')}`);
-  }
-  qs.run("DELETE FROM attempt_answers WHERE question_id IN (SELECT id FROM questions WHERE family_id <> 'vpet')");
-  const strayQ = qs.run("DELETE FROM questions WHERE family_id <> 'vpet'");
-  if (strayQ.changes) console.warn(`[seed] removed ${strayQ.changes} non-VPET sample question(s).`);
-
-  /* The demo fixtures — accounts, a code batch and their orders — are planted
-     ONCE and then never again.
-   *
-   * They used to be guarded on "is the table empty?", which is the same thing
-   * on a fresh install and the opposite of it afterwards: an owner who clears
-   * the six fixture orders gets them back on the next boot, and cannot ever be
-   * rid of them. That is not a hypothetical. Every order on the production box
-   * was a fixture — 884.000 đ of revenue that never happened, in the report the
-   * owner opens — and `scripts/demo-purge.mjs` could delete them all evening
-   * and the next restart would put them back, now with a NULL user_id because
-   * the accounts they belonged to are gone. Fake sales, and untraceable ones.
-   *
-   * So the marker records that the planting has HAPPENED, not that the tables
-   * are full. Both empty-table checks stay inside it, because an install that
-   * already has users must not be planted into either — it gets the marker
-   * without the fixtures, which is exactly right: it has been seen, and it will
-   * never be planted into again. */
-  const fixturesPlanted = !!qs.val("SELECT hash FROM seed_meta WHERE name='demo-fixtures'");
-
-  if (!fixturesPlanted && !qs.val('SELECT COUNT(*) c FROM users')) {
-    // The demo student account (matching the seed account on the front end)
-    const ins = db.prepare(`INSERT INTO users (username,email,name,verified,status,interests_json,created_at)
-                            VALUES (?,?,?,?,?,?,?)`);
-    const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString();
-    ins.run('student', 'student@vpetprep.vn', 'Demo Student', 1, 'active', JSON.stringify(['vpet','ielts']), daysAgo(21));
-    /* The same list DEMO_USERNAMES exports below. Kept as one array rather than
-       two, because `scripts/attempts.js` decides what counts as a simulated
-       sitting from it — and a second copy of "who is a fixture" is how a purge
-       eventually spares an account it should have cleared, or clears a real one. */
-    const DEMO = [
-      ['thuhang.nt','thuhang.nt@ftu.edu.vn','Nguyễn Thu Hằng',1,['ielts'],14],
-      ['khanhqd','khanh.qd@hcmut.edu.vn','Quốc Khánh',1,['toeic','ielts'],11],
-      ['mailinh.hu','mailinh@hutech.edu.vn','Mai Linh',0,['vpet'],8],
-      ['baolong.tb','long.tb@sinhvien.edu.vn','Trần Bảo Long',1,['pte'],6],
-      ['ngocanh.study','ngocanh.study@gmail.com','Ngọc Ánh',1,['ielts','toeic'],4],
-      ['huyphan','huy.phan@uel.edu.vn','Phan Gia Huy',0,['ote'],2],
-      ['thaovy.dn','thaovy@dut.udn.vn','Đỗ Thảo Vy',1,['vept'],1]
-    ];
-    for (const [u, e, n2, v, itr, d] of DEMO) {
-      ins.run(u, e, n2, v, 'active', JSON.stringify(itr), daysAgo(d));
-    }
-  }
-
-  if (!fixturesPlanted && !qs.val('SELECT COUNT(*) c FROM codes')) {
-    const insB = db.prepare('INSERT INTO batches (name,unlock_type,unlock_ref,qty,expires_at,created_at) VALUES (?,?,?,?,?,?)');
-    const insC = db.prepare(`INSERT INTO codes (code,batch_id,unlock_type,unlock_ref,status,expires_at,user_id,redeemed_at,note,created_at)
-                             VALUES (?,?,?,?,?,?,?,?,?,?)`);
-    const daysFromNow = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-    const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString();
-
-    // A demo batch for a class
-    insB.run('Lớp IELTS K62 - đợt 1', 'family', 'ielts', 8, daysFromNow(120), nowISO());
-    const b1 = qs.val('SELECT id FROM batches ORDER BY id DESC LIMIT 1');
-    for (let i = 0; i < 8; i++) insC.run(makeCode(), b1, 'family', 'ielts', 'unused', daysFromNow(120), null, null, null, nowISO());
-
-    // Fixed codes, matching the demo codes on the front end
-    const studentId = qs.val("SELECT id FROM users WHERE username='student'");
-    insC.run('VPET-B1MK-24TR', null, 'test', 'vpet-b1-01', 'redeemed', daysFromNow(144), studentId, daysAgo(8), 'Issued to the demo account', daysAgo(10));
-    insC.run('IELT-AC12-96HD', null, 'family', 'ielts', 'unused', daysFromNow(67), null, null, null, daysAgo(9));
-    insC.run('TOEC-LR20-26CB', null, 'family', 'toeic', 'unused', daysFromNow(200), null, null, null, daysAgo(7));
-    insC.run('PREP-HHAN-2025', null, 'family', 'pte', 'unused', '2025-12-31', null, null, 'An illustrative code, past its date', daysAgo(300));
-    insC.run('PREP-DUNG-ROI1', null, 'test', 'vpet-b1-01', 'redeemed', daysFromNow(140),
-      qs.val("SELECT id FROM users WHERE username='thuhang.nt'"), daysAgo(12), null, daysAgo(13));
-
-    // A few spent codes so the reports have something to show
-    const users = qs.all("SELECT id FROM users WHERE username IN ('khanhqd','ngocanh.study','baolong.tb')");
-    const refs = [['family','toeic'], ['family','ielts'], ['test','vpet-b1-01']];
-    users.forEach((u, i) => {
-      insC.run(makeCode(), null, refs[i][0], refs[i][1], 'redeemed', daysFromNow(180), u.id, daysAgo(i + 2), null, daysAgo(i + 3));
-    });
-  }
-
-  /* The demo codes' plans are reconciled on every boot, not only at seed time. The
-     block above only runs while the codes table is empty, so a database created
-     before the plan model existed would keep plan_id NULL for ever — and a code
-     with no plan opens nothing when redeemed. The symptom was the demo account
-     silently losing all access after an upgrade, with no error anywhere.
-
-     This has to sit AFTER the insert, and used to sit before it. On a fresh
-     database the loop then ran while the codes table was still empty, found
-     nothing to reconcile, and the INSERT below it named no plan_id column — so a
-     brand-new install shipped sixteen codes that opened nothing, and only the
-     SECOND boot repaired them. Redeeming one answered "This code has no plan
-     attached. Ask your centre to issue a replacement", which is exactly the
-     sentence you do not want a new customer reading on day one.
-
-     Only the five fixed demo codes are touched: a real buyer's code missing its
-     plan is something to settle by hand, not by issuing a plan automatically. */
-  const DEMO_CODE_PLANS = [
-    ['VPET-B1MK-24TR', 'plus-6m', 6],
-    ['IELT-AC12-96HD', 'starter-3m', 0],
-    ['TOEC-LR20-26CB', 'pro-12m', 0],
-    ['PREP-HHAN-2025', 'starter-3m', 0],
-    ['PREP-DUNG-ROI1', 'starter-3m', 3]
-  ];
-  const monthsFromNow = n => {
-    const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString();
-  };
-  let reattached = 0;
-  for (const [code, planId, months] of DEMO_CODE_PLANS) {
-    const row = qs.get('SELECT id, plan_id FROM codes WHERE code=?', code);
-    if (!row || row.plan_id) continue;
-    qs.run('UPDATE codes SET plan_id=?, access_expires_at=? WHERE id=?',
-      planId, months ? monthsFromNow(months) : null, row.id);
-    reattached++;
-  }
-  if (reattached) console.warn(`[seed] ${reattached} demo code(s) had their plan reattached.`);
-
-  if (!fixturesPlanted && !qs.val('SELECT COUNT(*) c FROM orders')) {
-    const ins = db.prepare('INSERT INTO orders (user_id,package_id,name,amount,status,created_at) VALUES (?,?,?,?,?,?)');
-    const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString();
-    const rows = [
-      ['ngocanh.study','pk-ielts','IELTS bundle',199000,2],
-      ['khanhqd','pk-toeic','TOEIC bundle',179000,3],
-      ['baolong.tb','pk-single','One mock test',49000,5],
-      ['thuhang.nt','pk-ielts','IELTS bundle',199000,12],
-      ['mailinh.hu','pk-vpet','VPET bundle',129000,7],
-      ['student','pk-vpet','VPET bundle',129000,10]
-    ];
-    for (const [u, pk, name, amt, d] of rows) {
-      ins.run(qs.val('SELECT id FROM users WHERE username=?', u), pk, name, amt, 'paid', daysAgo(d));
-    }
-  }
-
-  /* Written whether or not anything was actually planted above — see the note
-     at the top of the block. `n` is what the tables hold now rather than what
-     was inserted, so the row says something true on an install that already had
-     its own data. */
-  if (!fixturesPlanted) {
-    qs.run(`INSERT INTO seed_meta (name,hash,n,at) VALUES ('demo-fixtures','once',?,?)
-              ON CONFLICT(name) DO NOTHING`,
-      Number(qs.val('SELECT COUNT(*) c FROM users')) || 0, nowISO());
-  }
-
-  if (!qs.val("SELECT COUNT(*) c FROM settings")) {
-    const ins = db.prepare('INSERT INTO settings (key,value) VALUES (?,?)');
-    ins.run('brand.name', 'Test Prep');
-    ins.run('brand.tenant', 'default');
-    ins.run('platform.notice', '');
-  }
-
+  qs.run("INSERT INTO settings (key,value) VALUES ('brand.name','Test Prep') ON CONFLICT(key) DO NOTHING");
 }
 
 /* The VPET item bank.
@@ -2064,39 +1172,6 @@ function seedVpetItems() {
 }
 
 seed();
-
-/**
- * Every learner account the seed creates, demo student first.
- *
- * Exported so the purge tool can say what a "simulated" sitting is without
- * keeping its own copy of the list. Read by scripts/attempts.js.
- */
-const DEMO_USERNAMES = ['student', 'thuhang.nt', 'khanhqd', 'mailinh.hu',
-  'baolong.tb', 'ngocanh.study', 'huyphan', 'thaovy.dn'];
-
-/**
- * 'YYYY-MM-DD' for the local day an ISO-8601 TEXT column falls in, spelled for
- * whichever engine is answering.
- *
- * The one place in the codebase where the two dialects genuinely diverge, and
- * it earns a helper rather than a rewrite. `date(at, '+7 hours')` is SQLite's
- * and Postgres has no such function; the portable alternative is to select the
- * raw rows and group them in JavaScript, which is what this replaced — measured
- * on an account with 5,863 events, moving the grouping into SQL took the report
- * from 23.6ms to 11.4ms. Throwing that away to avoid four lines here would be
- * paying twelve milliseconds on the first page every signed-in learner loads,
- * for tidiness.
- *
- * `shift` is the same string sqlTzShift() already builds ('+7 hours'), so the
- * caller does not have to know which engine it is talking to either.
- */
-function localDaySql(column, shift) {
-  if (engine !== 'postgres') return `date(${column}, ?)`;
-  /* ::timestamptz reads the stored ISO-8601 as UTC, the interval shifts it, and
-     to_char formats it — the same three steps SQLite's date() does in one. The
-     interval is bound rather than pasted, so this stays parameterised. */
-  return `to_char((${column})::timestamptz + (?)::interval, 'YYYY-MM-DD')`;
-}
 
 /**
  * Prove the connection before anything is served.
@@ -2164,13 +1239,13 @@ async function connectEngine() {
   return { engine, tables: Number(n), idTables: info.idTables.length };
 }
 
-module.exports = { db, q, tx, engine, connectEngine, pg: pgHandle, localDaySql,
+module.exports = { db, q, tx, engine, connectEngine, pg: pgHandle,
   /* The SQLite interface by name, whatever engine is configured. Exported for
      scripts/test-pg-driver.mjs alone: that suite's whole method is running an
      operation on BOTH engines and comparing, and once `q` follows DATABASE_URL
      it would otherwise have been comparing Postgres with itself and passing. */
   sqliteQ,
-  nowISO, jparse, makeCode, audit, DB_FILE, DEMO_USERNAMES,
+  nowISO, jparse, makeCode, audit, DB_FILE,
   SCHEMA_SQL, ADDED_COLUMNS, ADDED_INDEXES,
   /* Exported for scripts/test-paper.mjs, which checks a stored paper against
      the same plan the builder works from. */

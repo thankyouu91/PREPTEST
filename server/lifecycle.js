@@ -37,9 +37,6 @@ const GRACE_MS = parseInt(process.env.SHUTDOWN_GRACE_MS, 10) || 8000;
 
 let shuttingDown = false;
 
-/** For tests: a fresh process is a fresh state, but a suite reuses one. */
-function _reset() { shuttingDown = false; }
-
 /**
  * Stop serving and leave with `code`.
  *
@@ -113,4 +110,4 @@ function install(server, opts) {
   process.on('SIGINT', () => shutdown(server, 0, 'SIGINT'));
 }
 
-module.exports = { install, shutdown, describeFatal, GRACE_MS, _reset };
+module.exports = { install, shutdown, describeFatal, GRACE_MS };

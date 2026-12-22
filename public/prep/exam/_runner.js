@@ -24,30 +24,12 @@ const PrepRunner = {
   /* ---------- Lifecycle ---------- */
 
   async mount() {
-    const params = new URLSearchParams(location.search);
-    const wantTest = params.get('test');
-
-    let res = await PrepApi.get('/api/attempts/current');
-    let att = res.ok ? res.data.attempt : null;
-
-    /* Arriving to sit test B while test A is unfinished: the server allows one
-       open attempt, so silently attaching to A means they press "start" on B
-       and get A with no idea why. Say so, and let them choose. */
-    if (att && wantTest && att.testId !== wantTest) {
-      return this.showBusy(att);
-    }
-
-    /* Arrived from a specific test's "Start the test" button: open a new attempt. */
-    if (!att && wantTest) {
-      const started = await PrepApi.post('/api/attempts', { testId: wantTest });
-      if (!started.ok) return this.showNone(started.data || {});
-      att = started.data.attempt;
-    }
-    if (!att) return this.showNone({});
+    const res = await PrepApi.get('/api/attempts/current');
+    const att = res.ok ? res.data.attempt : null;
+    if (!att) return this.showNone();
 
     this.setAttempt(att);
     PREP.qs('#loading').setAttribute('hidden', '');
-    if (att.status === 'submitted') return this.showDone(null);
 
     PREP.qs('#runner').removeAttribute('hidden');
     PREP.qs('#ex-title').textContent = att.testTitle;
@@ -68,58 +50,9 @@ const PrepRunner = {
     addEventListener('pagehide', () => this.flush());
   },
 
-  showNone(err) {
+  showNone() {
     PREP.qs('#loading').setAttribute('hidden', '');
     PREP.qs('#none').removeAttribute('hidden');
-    /* When the server says why it refused, show exactly that reason. */
-    if (err.error) PREP.qs('#none-why').textContent = err.error;
-  },
-
-  /** The printable report for a sitting opened by code (see /prep/ket-qua/). */
-  reportUrl(tin) { return '/prep/ket-qua/?tin=' + encodeURIComponent(tin); },
-
-  /** Another test is unfinished: say so, and offer both ways out. */
-  showBusy(att) {
-    this.attempt = att;
-    PREP.qs('#loading').setAttribute('hidden', '');
-    PREP.qs('#none').removeAttribute('hidden');
-    PREP.qs('#none').querySelector('h2').textContent = 'You have another test unfinished';
-    PREP.qs('#none-why').textContent =
-      '"' + att.testTitle + '" has not been handed in. Only one test can be open at a time, so carry on with it or hand it in first.';
-    const alt = PREP.qs('#none-alt');
-    alt.removeAttribute('hidden');
-    alt.href = '/prep/lam-bai/';
-    alt.textContent = 'Carry on with it';
-    /* The primary button becomes "hand in the unfinished one" - that is the
-    action that clears the way to the new test, and without it they are
-    stuck with nothing to press. */
-    const main = PREP.qs('#none a.btn-primary');
-    if (main) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn btn-primary btn-md w-full';
-      btn.textContent = 'Hand in the unfinished test';
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        await PrepApi.post('/api/attempts/' + att.id + '/submit');
-        location.href = '/prep/lam-bai/' + location.search;
-      });
-      main.replaceWith(btn);
-    }
-  },
-
-  showDone(summary) {
-    PREP.qs('#runner').setAttribute('hidden', '');
-    PREP.qs('#loading').setAttribute('hidden', '');
-    PREP.qs('#done').removeAttribute('hidden');
-    PREP.qs('#done-count').textContent = summary
-      ? 'You answered ' + summary.answered + '/' + summary.total + ' items.'
-      : 'This test was handed in earlier.';
-    /* Once it is handed in the next thing wanted is the result, so the primary
-       button goes straight there instead of dumping them in the library. */
-    const link = PREP.qs('#done-result');
-    if (link && this.attempt) link.href = this.attempt.tin ? this.reportUrl(this.attempt.tin) : '/prep/ket-qua/' + this.attempt.id + '/';
-    this.stopClock();
   },
 
   /** Take the server's state, and pin each part's deadline to this machine's clock. */
@@ -1062,9 +995,6 @@ const PrepRunner = {
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/submit');
     PREP.qs('#submit-modal').classList.remove('show');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
-    /* Code sittings go straight to their report; without a TIN keep the old screen */
-    const tin = r.data.tin || this.attempt.tin;
-    if (tin) { location.href = this.reportUrl(tin); return; }
-    this.showDone(r.data);
+    location.href = '/prep/ket-qua/?tin=' + encodeURIComponent(r.data.tin);
   }
 };

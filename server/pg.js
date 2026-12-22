@@ -148,77 +148,13 @@ function insertTarget(sql) {
 }
 
 /**
- * The password, fetched per connection, because a managed one MOVES.
- *
- * RDS was asked to manage the master password, which means Secrets Manager
- * rotates it — every seven days, by default, and it does not ask. A password
- * read once at boot and held in a DSN is therefore correct for a week and then
- * wrong forever, and the failure lands at 23:59 on a Tuesday, on a service
- * nobody is watching, as `password authentication failed`. Copying the password
- * into a second secret has the same fault with an extra place to forget.
- *
- * node-postgres takes `password` as a function and calls it for EVERY new
- * connection, which turns the whole problem into a fetch. This is that function
- * — with a short cache, because a pool filling ten connections at once should
- * make one call to Secrets Manager and not ten, and because the value is
- * needed on a path a user is waiting on.
- *
- * The cache is deliberately short rather than clever. Sixty seconds is the
- * longest a rotation can keep new connections failing, existing ones are
- * already authenticated and unaffected, and the alternative — invalidating on
- * an authentication error — needs the failure to be visible at a layer that
- * does not see it. `invalidate()` is exported into the pool's error handler so
- * a dropped connection also clears it, which covers the common case sooner.
- */
-function secretPassword(secretId, field) {
-  let cached = null;
-  let until = 0;
-  let inflight = null;
-  const key = field || 'password';
-  const TTL_MS = Number(process.env.DB_PASSWORD_TTL_MS || 60000);
-
-  const fetchNow = async () => {
-    /* Required lazily: server/secrets.js pulls in the signer, and a SQLite
-       install should not load either of them to open a file. */
-    const secrets = require('./secrets');
-    const json = await secrets.fetchSecret(secretId);
-    const value = json && json[key];
-    if (!value) {
-      /* Never the secret's contents, and never the value — just which name was
-         looked for, which is the only part that helps. */
-      throw new Error(`the secret has no "${key}" field`);
-    }
-    return String(value);
-  };
-
-  const get = async () => {
-    if (cached && Date.now() < until) return cached;
-    /* One fetch in flight at a time. Ten connections opening together is the
-       normal case, not the exception. */
-    if (!inflight) {
-      inflight = fetchNow()
-        .then(v => { cached = v; until = Date.now() + TTL_MS; return v; })
-        .finally(() => { inflight = null; });
-    }
-    return inflight;
-  };
-
-  get.invalidate = () => { cached = null; until = 0; };
-  return get;
-}
-
-/**
  * One connection pool, and the state that rides with it.
  *
  * `idTables` is filled at connect from the live catalogue rather than from a
  * list kept here. A list would be a second copy of the schema, and the schema
  * is already generated from one place on purpose.
  *
- * The connection itself comes from one of two places. A DSN — `DATABASE_URL` —
- * is what a laptop, the test suite and a self-hosted Postgres all use. The
- * separate `PG*` variables are what a managed database wants, because there the
- * password is not a constant and does not belong in a string: `DB_PASSWORD_SECRET`
- * names a Secrets Manager secret and the password is fetched per connection.
+ * A DSN — `DATABASE_URL` — or the separate `PG*` variables.
  */
 function createPg(opts) {
   const o = opts || {};
@@ -229,7 +165,6 @@ function createPg(opts) {
      catch it passed, because it connected to the right server by the wrong
      route. Only when the caller says nothing does the environment decide. */
   const url = o.url || (o.host ? '' : (process.env.DATABASE_URL || process.env.PG_URL));
-  const secretId = o.passwordSecret || process.env.DB_PASSWORD_SECRET || '';
 
   const config = {
     max: Number(o.max || process.env.PG_POOL_MAX || 10),
@@ -256,11 +191,8 @@ function createPg(opts) {
     if (o.password !== undefined && o.password !== null && o.password !== '') {
       config.password = String(o.password);
     }
-    /* TLS on, and VERIFIED. The certificate authority is Amazon's, which is not
-       in Node's default trust store — the image carries the RDS root bundle and
-       `NODE_EXTRA_CA_CERTS` points at it, which is a whole-process setting and
-       so covers `scripts/pg-migrate.mjs` and its bare `new Client()` too.
-     *
+    /* TLS on, and verified against Node's own trust store.
+
        Two escape hatches, both explicit. `PGSSLMODE=disable` is plaintext, for
        the local cluster the test suite starts, which has no TLS at all.
        `PGSSLMODE=no-verify` encrypts without checking who answered, which is
@@ -272,21 +204,6 @@ function createPg(opts) {
     else if (mode !== 'disable') config.ssl = { rejectUnauthorized: true };
   }
 
-  let password = null;
-  if (secretId) {
-    password = secretPassword(secretId, o.passwordField || process.env.DB_PASSWORD_FIELD);
-    config.password = password;
-    /* A DSN with a password in it AND a secret naming another one is a
-       configuration nobody meant. The secret wins — it is the one that rotates
-       — and it is said out loud, because the other way round is an incident. */
-    if (url && /:\/\/[^@/]*:[^@/]+@/.test(url)) {
-      console.warn('[pg] DB_PASSWORD_SECRET is set, so the password in the connection string is ignored.');
-    }
-    if (!url && o.password) {
-      console.warn('[pg] DB_PASSWORD_SECRET is set, so the password passed in the options is ignored.');
-    }
-  }
-
   const pool = new Pool(config);
 
   /* A pool emits errors for idle clients the server has dropped. Unhandled,
@@ -294,10 +211,6 @@ function createPg(opts) {
      was using. */
   pool.on('error', e => {
     console.error('[pg] idle client error:', e && e.message);
-    /* A dropped connection is the commonest way a rotation announces itself
-       before the TTL is up. Clearing here means the next connection re-fetches
-       rather than waiting out the cache. */
-    if (password) password.invalidate();
   });
 
   let idTables = new Set();
@@ -393,4 +306,4 @@ function createPg(opts) {
   return { q, tx, connect, pool, loadIdTables, close: () => pool.end() };
 }
 
-module.exports = { createPg, secretPassword, toDollars, orIgnore, insertTarget };
+module.exports = { createPg, toDollars, orIgnore, insertTarget };

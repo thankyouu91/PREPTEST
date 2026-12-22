@@ -163,7 +163,6 @@ const AD = {
       { key: 'formats', label: 'Formats', href: '/admin/format/', cap: 'tests.read' },
       { key: 'bank', label: 'Question Bank', href: '/admin/ngan-hang/', cap: 'bank.read' }
     ] },
-    { key: 'accounts', label: 'Account Management', icon: 'users', href: '/admin/hoc-vien/', cap: 'users.read', activeFor: ['users'] },
     { key: 'codes', label: 'Mã thi', icon: 'ticket', href: '/admin/code/', cap: 'codes.read' },
     /* No capability: every level manages its own password and second factor
        here, and the screen shows each of them only the tabs they can use.
@@ -212,7 +211,6 @@ const AD = {
       for (const n of this.NAV) {
         if (n.key === active) return n.key;
         if (n.tabs && n.tabs.some(t => t.key === active)) return n.key;
-        if (n.activeFor && n.activeFor.indexOf(active) >= 0) return n.key;
       }
       return active;
     })();

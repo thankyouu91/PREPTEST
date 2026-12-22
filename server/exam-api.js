@@ -12,7 +12,6 @@
  *     a candidate who opens the console has infinite listens to a dictation.
  *   · Items go out with the answer key stripped. Nothing on this router ever
  *     serialises `answer` or `explanation` — the mark comes later, server side.
- *   · A sitting is charged against the buyer's plan here, once, at the start.
  *
  * What is deliberately NOT here: marking. Scoring lives in its own pass
  * (docs/SCORING.md, tiers 1-3) and runs over the saved answers after submit, so
@@ -24,10 +23,7 @@ const express = require('express');
 const { asyncRoutes } = require('./async-route');
 const { q, tx, nowISO } = require('./db');
 const A = require('./auth');
-const analytics = require('./analytics');
 const storage = require('./storage');
-const { entitlementOf } = require('./entitlements');
-const PLANS = require('./data/plans');
 const marking = require('./marking');
 
 const router = asyncRoutes(express.Router());
@@ -284,9 +280,7 @@ async function paperFor(testId) {
 
 /**
  * Open a sitting: the attempt row and one row per part, in one transaction.
- * Shared by POST /attempts (a plan pays) and the exam-code entry (the code IS
- * the entitlement). `inTx` runs inside the same transaction — the plan charge,
- * or the code's single-use claim. Joins the caller's transaction if one is open.
+ * `inTx` runs inside the same transaction: the code's single-use claim.
  * Returns `{ attemptId, test }` or `{ error: { status, body } }`.
  */
 async function openAttempt(userId, testId, codeId, inTx) {
@@ -309,81 +303,8 @@ async function openAttempt(userId, testId, codeId, inTx) {
 }
 
 /* ------------------------------------------------------------------ *
- * Start / resume
+ * Resume
  * ------------------------------------------------------------------ */
-
-/**
- * Start a sitting, or hand back the one already running.
- *
- * A sitting is charged when it starts, not when it is submitted. Charging on
- * submit would make abandoning free and unlimited, which empties the meaning of
- * "ten sittings". Resuming never charges twice — the running attempt is
- * returned as it stands.
- */
-router.post('/attempts', A.requireUser, A.csrfGuard, async (req, res) => {
-  const testId = str(req.body && req.body.testId, 60);
-
-  const running = await q.get(
-    "SELECT * FROM attempts WHERE user_id=? AND status='in_progress' ORDER BY id DESC LIMIT 1",
-    req.user.id);
-  if (running) {
-    /* One sitting at a time: opening another while one is unfinished is a reliable
-    way to lose the first without anyone noticing. */
-    if (testId && running.test_id !== testId) {
-      return res.status(409).json({
-        error: 'You have a test that has not been handed in. Hand it in or finish it before opening another.',
-        attemptId: running.id, testId: running.test_id
-      });
-    }
-    return res.json({ resumed: true, attempt: await attemptState(running) });
-  }
-
-  /* Refuse an unopenable paper before charging anything. openAttempt() checks
-     again inside its transaction; this is only so the 404/400 comes first. */
-  const paper = await paperFor(testId);
-  if (paper.error) return res.status(paper.error.status).json(paper.error.body);
-
-  const ent = await entitlementOf(req.user.id);
-  if (!ent) {
-    return res.status(403).json({ error: 'You have no plan in force. Enter a code to start practising.', need: 'plan' });
-  }
-  if (ent.attemptsLeft !== null && ent.attemptsLeft <= 0) {
-    return res.status(403).json({
-      error: 'You have used all ' + ent.attemptsLimit + ' sittings your plan allows. Move up a plan to practise without a cap.',
-      need: 'attempts'
-    });
-  }
-
-  /* Charge the code that actually paid for this sitting: the cap belongs to the
-  purchase, not to the account. Someone holding two capped codes is charged
-  the one with room left rather than always the first — the total would still
-  be right, but the per-code number would be meaningless, and that is exactly
-  the number shown on the "My codes" screen. */
-  const liveCodes = (await q.all(
-    `SELECT * FROM codes
-      WHERE user_id=? AND status='redeemed' AND plan_id IS NOT NULL
-        AND (access_expires_at IS NULL OR access_expires_at > ?)
-      ORDER BY id ASC`, req.user.id, nowISO()))
-    .map(c => ({ row: c, plan: PLANS.byId(c.plan_id) }))
-    .filter(x => x.plan);
-  const capped = liveCodes.filter(x => x.plan.attempts !== PLANS.UNLIMITED);
-  const chargeable = capped.find(x => (x.row.attempts_used || 0) < x.plan.attempts) || null;
-  /* The code stamped on a sitting is the one that paid for it — an uncapped plan
-  has nothing to decrement, but which purchase it belongs to still matters. */
-  const chargeCode = (chargeable && chargeable.row) || (liveCodes[0] && liveCodes[0].row) || null;
-
-  const opened = await openAttempt(req.user.id, testId, chargeCode ? chargeCode.id : null, async () => {
-    /* Only decrement when the plan is capped. An uncapped plan still records how
-       many sittings were used, for reporting, but has nothing to run out of. */
-    if (ent.attemptsLimit !== null && chargeable) {
-      await q.run('UPDATE codes SET attempts_used = attempts_used + 1 WHERE id=?', chargeable.row.id);
-    }
-  });
-  if (opened.error) return res.status(opened.error.status).json(opened.error.body);
-  const att = await q.get('SELECT * FROM attempts WHERE id=?', opened.attemptId);
-  analytics.track(req, 'exam_start', { test_id: opened.test.id, family_id: opened.test.family_id });
-  res.status(201).json({ resumed: false, attempt: await attemptState(att) });
-});
 
 /** The unfinished sitting, if there is one — used to resume after closing the browser. */
 router.get('/attempts/current', A.requireUser, async (req, res) => {
@@ -470,7 +391,7 @@ async function itemOf(attemptId, questionId) {
  * closed is refused item by item, and the response says which ones were kept,
  * so the runner can show the candidate the truth instead of a silent loss.
  */
-router.patch('/attempts/:id/answers', A.requireUser, A.csrfGuard, async (req, res) => {
+router.patch('/attempts/:id/answers', express.json({ limit: '256kb' }), A.requireUser, A.csrfGuard, async (req, res) => {
   const att = await ownAttempt(req);
   if (!att) return res.status(404).json({ error: 'No such sitting.' });
   if (att.status !== 'in_progress') return bad(res, 'This sitting has been handed in and cannot be changed.');
@@ -663,7 +584,6 @@ router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res)
        JOIN attempt_parts ap ON ap.section_id = si.section_id
       WHERE ap.attempt_id=?`, att.id);
 
-  analytics.track(req, 'exam_submit', { test_id: att.test_id, answered, total });
   res.json({ ok: true, submittedAt: at, answered, total, tin });
 
   /* Writing and speaking go to the rubric marker AFTER the receipt has gone. A
@@ -671,43 +591,6 @@ router.post('/attempts/:id/submit', A.requireUser, A.csrfGuard, async (req, res)
      spinner, and a closed tab would lose the lot. Deliberately not awaited; the
      result screen fills in as the marks land. No-op when no key is configured. */
   require('./ai-marking-run').kick(att.id);
-});
-
-/**
- * The result of one sitting.
- *
- * How much detail depends on the plan bought, and that decision belongs on the
- * server: Starter buys "the ordinary mark-and-band report", so it gets the mark and
- * the band; Plus and above get the part-by-part and item-by-item breakdown. Hiding
- * it in the interface is undone by anyone who opens the page source, so that data
- * must not leave here at all.
- */
-router.get('/attempts/:id/result', A.requireUser, async (req, res) => {
-  const att = await ownAttempt(req);
-  if (!att) return res.status(404).json({ error: 'No such sitting.' });
-  if (att.status !== 'submitted') {
-    return res.status(409).json({ error: 'This sitting has not been handed in, so there is no result yet.' });
-  }
-  const ent = await entitlementOf(req.user.id);
-  const detailed = !!(ent && ent.features && ent.features.detailedReport);
-  const out = await marking.resultOf(att.id, detailed);
-  if (!out) return res.status(404).json({ error: 'No such sitting.' });
-  /* Say plainly why the report is short, rather than letting it look like a fault. */
-  if (!detailed) out.upgradeHint = 'The part-by-part breakdown comes with Plus and above.';
-  res.set('Cache-Control', 'no-store').json(out);
-});
-
-/** The history of past sittings — the progress screen reads this. */
-router.get('/attempts', A.requireUser, async (req, res) => {
-  const rows = await q.all(
-    `SELECT a.*, t.title FROM attempts a LEFT JOIN tests t ON t.id = a.test_id
-      WHERE a.user_id=? ORDER BY a.id DESC LIMIT 50`, req.user.id);
-  res.set('Cache-Control', 'no-store').json({
-    items: rows.map(r => ({
-      id: r.id, testId: r.test_id, testTitle: r.title || r.test_id, status: r.status,
-      startedAt: r.started_at, submittedAt: r.submitted_at
-    }))
-  });
 });
 
 module.exports = router;

@@ -124,7 +124,7 @@ try {
   await c.end();
 
   const info = await pg.connect();
-  ok(Array.isArray(info.idTables) && info.idTables.length > 20,
+  ok(Array.isArray(info.idTables) && info.idTables.length > 10,
     'The driver connects and reads which tables carry an id column',
     String(info.idTables.length));
   ok(info.idTables.includes('users') && info.idTables.includes('questions'),
@@ -285,60 +285,12 @@ try {
     'an unset column is null, not undefined — callers test it with == null', JSON.stringify(nulled));
 
   /* ---------------------------------------------------------------- *
-   * The password, when it is not in the connection string
-   * ---------------------------------------------------------------- *
-   * A managed database rotates its password, so the driver fetches one per
-   * connection instead of holding one. These checks are about the two ways
-   * that goes wrong: fetching too often, on a path a user is waiting on, and
-   * not fetching again after a rotation. */
-  head('A rotating password');
+   * Connection details from parts
+   * ---------------------------------------------------------------- */
+  head('PGHOST and friends');
 
-  const { secretPassword } = require_('../server/pg.js');
-
-  /* Stand in for Secrets Manager by pre-loading the module the resolver asks
-     for. It is required lazily inside the resolver precisely so this is
-     possible — and so a SQLite install never loads the signer at all. */
-  const secretsPath = require_.resolve('../server/secrets.js');
-  const realSecrets = require_.cache[secretsPath];
-  let fetches = 0;
-  let payload = { password: 'first-one' };
-  require_.cache[secretsPath] = {
-    id: secretsPath, filename: secretsPath, loaded: true, exports: {
-      async fetchSecret() { fetches++; return payload; }
-    }
-  };
-
-  try {
-    const resolve = secretPassword('a-secret-arn');
-    ok(await resolve() === 'first-one', 'The password comes from the secret');
-    ok(fetches === 1, 'one fetch so far', String(fetches));
-
-    await resolve(); await resolve();
-    ok(fetches === 1, 'and repeated connections inside the TTL reuse it rather than re-fetching',
-      String(fetches));
-
-    /* Ten connections opening at once is the normal case for a pool filling,
-       not an edge case. It must be one call, not ten. */
-    fetches = 0;
-    const burst = secretPassword('a-secret-arn');
-    const all = await Promise.all(Array.from({ length: 10 }, () => burst()));
-    ok(all.every(v => v === 'first-one'), 'A burst of connections all get the password');
-    ok(fetches === 1, 'and share ONE fetch between them', String(fetches));
-
-    /* The rotation. */
-    payload = { password: 'rotated-one' };
-    ok(await resolve() === 'first-one', 'A rotation is not seen while the cached value is still fresh');
-    resolve.invalidate();
-    ok(await resolve() === 'rotated-one', 'and IS seen once the cache is cleared — which is what the pool error handler does');
-
-    /* The failure has to be legible without being a leak. */
-    const wrongField = secretPassword('a-secret-arn', 'no-such-field');
-    let message = '';
-    try { await wrongField(); } catch (e) { message = e.message; }
-    ok(/no-such-field/.test(message), 'A missing field says which field was missing', message);
-    ok(!/first-one|rotated-one/.test(message), 'and does not put the secret in the error', message);
-
-    /* The other half: config assembled from PGHOST and friends rather than a
+  {
+    /* Config assembled from PGHOST and friends rather than a
        DSN. This is what runs in production, so it is checked against the real
        server rather than by reading a config object back.
      *
@@ -416,9 +368,6 @@ try {
     await insecure.close().catch(() => {});
     ok(/SSL|ssl/.test(sslErr),
       'With PGSSLMODE unset the driver demands TLS and does not fall back to plaintext', sslErr);
-  } finally {
-    if (realSecrets) require_.cache[secretsPath] = realSecrets;
-    else delete require_.cache[secretsPath];
   }
 
 } catch (e) {

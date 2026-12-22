@@ -48,12 +48,7 @@
      the copy on the screen is the one people quote back at you. */
   const pick = pair => (pair && (AD.isVi() ? pair.vi : pair.en)) || '';
 
-  /* The three cards below the Platform tab — the model key, the backups and the
-     Google Classroom link — are all `secrets.manage`, which is the top level
-     only. They used to be inserted for everybody and then each fetched its own
-     data, so a manager opening this screen got three 403s in the console and a
-     card that said nothing. Not rendering them is both the honest interface and
-     three requests nobody needed to make. */
+  /* The model key card is `secrets.manage`: a level that cannot use it is not shown it. */
   const canSecrets = AD.can('secrets.manage');
 
   /* Tabs a level cannot use are not rendered. `admins.manage` is the top level
@@ -99,15 +94,6 @@
         '<div><label class="label" for="g-name">Display name</label>' +
           '<input class="input" id="g-name" value="' + AD.esc(S.settings['brand.name'] || '') + '">' +
           '<p class="help">Shown at the top of the sidebar and on the landing page.</p></div>' +
-        '<div><label class="label" for="g-tenant">Tenant palette</label>' +
-          '<select class="input" id="g-tenant">' +
-            ['default', 'evergreen', 'sunrise'].map(t2 =>
-              '<option value="' + t2 + '"' + ((S.settings['brand.tenant'] || 'default') === t2 ? ' selected' : '') + '>' +
-              (t2 === 'default' ? 'Default (navy + teal)' : t2 === 'evergreen' ? 'Evergreen (green)' : 'Sunrise (burnt orange)') +
-              '</option>').join('') + '</select></div>' +
-        '<div><label class="label" for="g-notice">Platform-wide notice</label>' +
-          '<input class="input" id="g-notice" value="' + AD.esc(S.settings['platform.notice'] || '') + '" placeholder="Leave blank to show nothing">' +
-          '<p class="help">A short line for students, a maintenance window for instance.</p></div>' +
         '<div class="banner banner-success" id="g-ok"><span>Configuration saved.</span></div>' +
         '<button type="button" id="g-save" class="btn btn-primary btn-md justify-self-start">Save configuration</button>' +
       '</div>' +
@@ -177,11 +163,9 @@
        into the env file by the shell, and this screen never sees it. */
     const status = !a.canStore
       ? '<div class="banner banner-warn show"><span>This server has no <code>TOKEN_ENCRYPTION_KEY</code>, ' +
-          'so a key cannot be stored safely. On the server, generate one:<br>' +
-          '<code class="text-[12px]">openssl rand -base64 32</code><br>' +
-          'add it to <code>/etc/vpet-prep.env</code> as <code>TOKEN_ENCRYPTION_KEY=&lt;value&gt;</code>, then ' +
-          '<code class="text-[12px]">set -a; . /etc/vpet-prep.env; set +a &amp;&amp; pm2 restart preptest --update-env &amp;&amp; pm2 save</code>' +
-          ' and reload this page. Full steps in <code>docs/VAN-HANH.md</code> §1.</span></div>'
+          'so a key cannot be stored safely. Generate one with <code class="text-[12px]">openssl rand -base64 32</code> ' +
+          'and save it as a Worker secret: <code class="text-[12px]">npx wrangler secret put TOKEN_ENCRYPTION_KEY</code>. ' +
+          'Full steps in <code>docs/VAN-HANH.md</code> §1.</span></div>'
       /* A key that is stored but no longer opens is the worst of the three
          states and used to look like the best one: green banner, nothing being
          marked, one line in a log nobody is reading. It is called out on its
@@ -392,222 +376,11 @@
   }
   if (canSecrets) aiLoad();
 
-  /* ---------------- Backups ----------------
-     The database is one file. Until there is a copy of it somewhere else, every
-     other feature on this platform is one failed disk away from nothing.
-
-     This card exists because of how a backup system actually fails. It does not
-     usually break loudly on the day it is needed; it stops quietly months
-     earlier while everybody carries on believing it runs. A cron job checks that
-     too, but a cron job's warning goes to a log nobody opens. Something on a
-     screen the owner already visits is the cheaper defence. */
-  if (canSecrets) AD.qs('#p-general').insertAdjacentHTML('beforeend',
-    '<div class="card p-6 sm:p-7 mt-6 grid gap-4 content-start" id="bk-card">' +
-      '<div class="grid gap-1">' +
-        '<h2 class="text-lg font-extrabold tracking-tight">Database backups</h2>' +
-        '<p class="text-[13px] text-muted">Accounts, codes sold and every paper anybody has sat live in one ' +
-          'file. This says whether a copy of it exists anywhere else.</p>' +
-      '</div>' +
-      '<div id="bk-body"><div class="skeleton h-20 w-full rounded-2xl"></div></div>' +
-    '</div>');
-
-  const mb = n => (n / 1048576).toFixed(1) + ' MB';
-  const ago = ms => {
-    const h = ms / 3.6e6;
-    if (h < 1) return Math.max(1, Math.round(ms / 6e4)) + ' min ago';
-    if (h < 48) return h.toFixed(1) + ' h ago';
-    return Math.round(h / 24) + ' days ago';
-  };
-
-  async function bkLoad(flash) {
-    const box = AD.qs('#bk-body');
-    let d;
-    try { d = await AD.get('/admin/backup'); }
-    catch (e) {
-      box.innerHTML = e.status === 403
-        ? '<p class="text-[13px] text-muted">Only the owner account can see the backup state.</p>'
-        : AD.errorBox(e.message);
-      return;
-    }
-    const h = d.health;
-
-    /* Green only when there is genuinely nothing to say. A fresh backup written
-       to the same disk as the database is NOT green: it protects against a
-       mistake, not against the disk failing, and calling that "backed up" is
-       the reassurance that costs somebody their data. */
-    const banner = h.ok
-      ? '<div class="banner banner-success show"><span>' + d.count + ' backup(s), newest ' +
-          AD.esc(ago(h.ageMs)) + ', going to <b>' + AD.esc(h.driver) + '</b>.</span></div>'
-      : '<div class="banner banner-error show"><span><b>Backups are not healthy.</b> ' +
-          AD.esc(h.problems.join(' · ')) + '</span></div>';
-
-    const rows = d.recent.length
-      ? '<ul class="mt-1">' + d.recent.map(b =>
-          '<li class="flex items-baseline gap-3 py-1.5 border-b border-line last:border-0 text-[13px]">' +
-            '<span class="font-mono">' + AD.esc(b.name) + '</span>' +
-            '<span class="ms-auto text-muted tabular-nums">' + AD.esc(mb(b.bytes)) + '</span>' +
-            '<span class="text-muted w-24 text-end">' + AD.esc(ago(Date.now() - b.at)) + '</span>' +
-          '</li>').join('') + '</ul>'
-      : '<p class="text-[13px] text-muted">Nothing has been backed up yet.</p>';
-
-    box.innerHTML = banner +
-      '<p class="text-[13px] text-muted">Kept ' + d.keepDays + ' days, and never fewer than ' + d.minKeep +
-        '. Flagged when the newest is over ' + d.staleHours + ' hours old.</p>' +
-      rows +
-      '<div class="flex flex-wrap gap-2.5 mt-3">' +
-        '<button type="button" class="btn btn-soft btn-md" id="bk-run">Back up now</button>' +
-      '</div>' +
-      '<div id="bk-out"></div>';
-
-    const out = AD.qs('#bk-out');
-    if (flash) {
-      out.innerHTML = '<div class="banner banner-' + (flash.bad ? 'error' : 'success') + ' show"><span>' +
-        AD.esc(flash.text) + '</span></div>';
-    }
-
-    /* Not a substitute for the schedule — a backup somebody has to remember is
-       not a backup. This is for the minute before a risky change. */
-    AD.qs('#bk-run').addEventListener('click', async (ev) => {
-      const btn = ev.currentTarget;
-      btn.disabled = true;
-      out.innerHTML = '<p class="text-[13px] text-muted">Taking a consistent copy…</p>';
-      try {
-        const r = await AD.post('/admin/backup', {});
-        await bkLoad({ text: 'Backed up ' + r.name + ' — ' + mb(r.bytes) + ', ' + r.users + ' accounts.' });
-      } catch (e) {
-        out.innerHTML = '<div class="banner banner-error show"><span>' + AD.esc(e.message) + '</span></div>';
-        btn.disabled = false;
-      }
-    });
-  }
-  if (canSecrets) bkLoad();
-
-  /* ---------------- Google Classroom ----------------
-     Read-only for now: connect a teacher's account, list their courses, pull a
-     roster and show which students already have an account here. Publishing
-     coursework and pushing scores need a scope this does not ask for yet. */
-  if (canSecrets) AD.qs('#p-general').insertAdjacentHTML('beforeend',
-    '<div class="card p-6 sm:p-7 mt-6 grid gap-4 content-start" id="cr-card">' +
-      '<div class="grid gap-1">' +
-        '<h2 class="text-lg font-extrabold tracking-tight">Google Classroom</h2>' +
-        '<p class="text-[13px] text-muted">Connect a teacher account to read its courses and rosters. ' +
-          'Nothing is written to Classroom.</p>' +
-      '</div>' +
-      '<div id="cr-body"><div class="skeleton h-16 w-full rounded-2xl"></div></div>' +
-    '</div>');
-
-  const CR_MESSAGES = {
-    linked: ['success', 'Google Classroom connected.'],
-    disabled: ['warn', 'Classroom is not configured on this server.'],
-    refused: ['warn', 'Google was not given permission, so nothing was connected.'],
-    state: ['error', 'That sign-in did not match the one this browser started. Try again.'],
-    'wrong-admin': ['error', 'That consent belonged to a different administrator.'],
-    'no-refresh-token': ['error', 'Google returned no lasting permission. Remove the app under your Google account and connect again.'],
-    exchange: ['error', 'Google refused the exchange.'],
-    'no-code': ['error', 'Google sent nothing back to exchange.'],
-    failed: ['error', 'The connection could not be completed.']
-  };
-
-  async function renderClassroom() {
-    const body = AD.qs('#cr-body');
-    let st;
-    try { st = await AD.get('/admin/classroom'); }
-    catch (e) { body.innerHTML = '<p class="text-[13px] text-danger">' + AD.esc(e.message) + '</p>'; return; }
-
-    if (!st.enabled) {
-      body.innerHTML =
-        '<p class="text-[13px] text-muted">Not available on this server. Missing: ' +
-        '<span class="font-mono">' + AD.esc((st.missing || []).join(', ')) + '</span>.</p>';
-      return;
-    }
-    if (!st.linked) {
-      body.innerHTML =
-        '<div class="grid gap-3 justify-items-start">' +
-          '<p class="text-[13px] text-muted">No account is connected. You will be asked to allow reading ' +
-            'your course list and rosters.</p>' +
-          '<a class="btn btn-primary btn-md" href="/auth/google/classroom">Connect a Google account</a>' +
-        '</div>';
-      return;
-    }
-
-    body.innerHTML =
-      '<div class="grid gap-4">' +
-        '<div class="flex flex-wrap items-center gap-3">' +
-          '<span class="badge badge-ok">Connected</span>' +
-          '<span class="text-[13px] font-semibold">' + AD.esc(st.email || 'a Google account') + '</span>' +
-          '<button type="button" class="btn btn-ghost btn-sm" id="cr-unlink">Disconnect</button>' +
-        '</div>' +
-        '<div class="grid sm:grid-cols-[1fr_auto] gap-3 items-end">' +
-          '<div><label class="label" for="cr-course">Course</label>' +
-            '<select class="input" id="cr-course"><option value="">Loading…</option></select></div>' +
-          '<button type="button" class="btn btn-soft btn-md" id="cr-load">Show roster</button>' +
-        '</div>' +
-        '<div id="cr-roster"></div>' +
-      '</div>';
-
-    AD.qs('#cr-unlink').addEventListener('click', async () => {
-      if (!confirm('Disconnect this Google account? Its permission is revoked at Google too.')) return;
-      try { await AD.post('/admin/classroom/unlink', {}); AD.toast('Disconnected'); renderClassroom(); }
-      catch (e) { AD.toast(e.message, 'error'); }
-    });
-
-    const select = AD.qs('#cr-course');
-    try {
-      const list = await AD.get('/admin/classroom/courses');
-      select.innerHTML = list.courses.length
-        ? list.courses.map(c => '<option value="' + AD.esc(c.id) + '">' + AD.esc(c.name) +
-            (c.section ? ' · ' + AD.esc(c.section) : '') + '</option>').join('')
-        : '<option value="">No active courses</option>';
-    } catch (e) {
-      select.innerHTML = '<option value="">' + AD.esc(e.message) + '</option>';
-    }
-
-    AD.qs('#cr-load').addEventListener('click', async () => {
-      const id = select.value;
-      const out = AD.qs('#cr-roster');
-      if (!id) { out.innerHTML = ''; return; }
-      out.innerHTML = '<div class="skeleton h-24 w-full rounded-2xl"></div>';
-      try {
-        const r = await AD.get('/admin/classroom/courses/' + encodeURIComponent(id) + '/roster');
-        out.innerHTML = r.students.length
-          ? '<div class="card overflow-hidden scroll-card"><div class="overflow-x-auto">' +
-              '<table class="w-full text-[14px]"><thead><tr>' +
-                '<th class="th">Student</th><th class="th">Email</th><th class="th">Account here</th>' +
-              '</tr></thead><tbody>' +
-              r.students.map(stu =>
-                '<tr class="border-t border-line">' +
-                  '<td class="td font-semibold">' + AD.esc(stu.name || '-') + '</td>' +
-                  '<td class="td text-muted">' + AD.esc(stu.email || 'not shared') + '</td>' +
-                  '<td class="td">' + (stu.localUserId
-                    ? '<span class="badge badge-ok">' + AD.esc(stu.localName || 'linked') + '</span>'
-                    : '<span class="text-muted">no account yet</span>') + '</td>' +
-                '</tr>').join('') +
-              '</tbody></table></div></div>' +
-              (r.more ? '<p class="help mt-2">Only the first page is shown.</p>' : '')
-          : '<p class="text-[13px] text-muted">This course has no students.</p>';
-      } catch (e) {
-        out.innerHTML = '<p class="text-[13px] text-danger">' + AD.esc(e.message) + '</p>';
-      }
-    });
-  }
-
-  const crParam = new URLSearchParams(location.search).get('classroom');
-  if (crParam) {
-    const said = CR_MESSAGES[crParam] || ['warn', 'Classroom: ' + crParam];
-    AD.toast(said[1], said[0] === 'success' ? undefined : 'error');
-    /* Taken back out of the address bar, so a reload does not re-announce it
-       and the reference does not end up in a bookmark. */
-    history.replaceState(null, '', location.pathname);
-  }
-  if (canSecrets) renderClassroom();
-
   AD.qs('#g-save').addEventListener('click', async () => {
     AD.qs('#g-ok').classList.remove('show');
     try {
       await AD.put('/admin/settings', { settings: {
-        'brand.name': AD.qs('#g-name').value,
-        'brand.tenant': AD.qs('#g-tenant').value,
-        'platform.notice': AD.qs('#g-notice').value
+        'brand.name': AD.qs('#g-name').value
       }});
       AD.qs('#g-ok').classList.add('show');
       AD.toast('Platform configuration saved');

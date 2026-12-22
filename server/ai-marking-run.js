@@ -671,19 +671,15 @@ let sweepTimer = null;
  */
 function startSweeper(opts) {
   if (sweepTimer) return sweepTimer;
-  const go = () => (queue.length ? Promise.resolve() : sweep(opts))
-    .catch(e => console.warn('[ai] sweep: ' + ai.scrub(e && e.message)));
+  const go = async () => {
+    try { if (!queue.length) await sweep(opts); }
+    catch (e) { console.warn('[ai] sweep: ' + ai.scrub(e && e.message)); }
+  };
   setTimeout(() => adopt().catch(e => console.warn('[ai] adopt: ' + ai.scrub(e && e.message))).then(go),
     (opts && opts.firstMs) || SWEEP_FIRST_MS).unref();
   sweepTimer = setInterval(go, (opts && opts.everyMs) || SWEEP_EVERY_MS);
   sweepTimer.unref();
   return sweepTimer;
-}
-
-/** For tests, which must not inherit a timer from the suite before them. */
-function stopSweeper() {
-  if (sweepTimer) clearInterval(sweepTimer);
-  sweepTimer = null;
 }
 
 /** Mark everything outstanding on one paper, then re-score it. */
@@ -864,5 +860,5 @@ function runNow(attemptId, opts) {
 
 module.exports = {
   kick, runNow, pending, clearRubricMarks, RUBRIC_PARTS,
-  sweep, due, startSweeper, stopSweeper, noteOutcome, enqueue, claim, load, BACKOFF_MIN, SWEEP_LIMIT, CONCURRENCY
+  sweep, due, startSweeper, noteOutcome, enqueue, claim, load, BACKOFF_MIN, SWEEP_LIMIT, CONCURRENCY
 };

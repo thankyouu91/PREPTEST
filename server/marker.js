@@ -12,7 +12,6 @@
 const http = require('node:http');
 
 (async () => {
-  await require('./secrets').load();
   const db = require('./db');
   await db.connectEngine();
 

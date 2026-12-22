@@ -220,10 +220,10 @@ try {
     'A descending index keeps its direction', JSON.stringify(auditIdx));
 
   /* A unique index over a nullable column: many NULLs must still be allowed,
-     which is what lets orders that predate the payment work keep a null ref. */
-  await psql("INSERT INTO orders (name,amount,status,created_at) VALUES ('a',1,'paid','2026-01-01')");
-  await psql("INSERT INTO orders (name,amount,status,created_at) VALUES ('b',1,'paid','2026-01-01')");
-  const nulls = await psql('SELECT count(*) FROM orders WHERE ref IS NULL');
+     which is what lets codes issued without a TIN exist side by side. */
+  await psql("INSERT INTO codes (code,unlock_type,unlock_ref,created_at) VALUES ('a','test','t','2026-01-01')");
+  await psql("INSERT INTO codes (code,unlock_type,unlock_ref,created_at) VALUES ('b','test','t','2026-01-01')");
+  const nulls = await psql('SELECT count(*) FROM codes WHERE tin IS NULL');
   ok(nulls[0][0] === '2', 'A unique index over a nullable column still allows many NULLs', nulls[0][0]);
 } catch (e) {
   fail++;

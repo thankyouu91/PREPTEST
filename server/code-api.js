@@ -145,7 +145,30 @@ async function enterCode(raw) {
  * `overall` is null until the sitting is handed in and every skill is marked.
  */
 async function scoresOf(att, testLevel) {
-  const rows = att ? await q.all('SELECT skill, scaled, pending FROM attempt_scores WHERE attempt_id=?', att.id) : [];
+  return grade(att, testLevel,
+    att ? await q.all('SELECT skill, scaled, pending FROM attempt_scores WHERE attempt_id=?', att.id) : []);
+}
+
+/** The same for a whole list of codes in two queries: code id -> { att, scores }. */
+async function sittingsOf(codes) {
+  const out = new Map();
+  if (!codes.length) return out;
+  const marks = n => Array(n).fill('?').join(',');
+  const atts = await q.all(`SELECT id, code_id, status, submitted_at FROM attempts
+                             WHERE code_id IN (${marks(codes.length)}) ORDER BY id`, ...codes.map(c => c.id));
+  if (!atts.length) return out;
+  const rows = await q.all(`SELECT attempt_id, skill, scaled, pending FROM attempt_scores
+                             WHERE attempt_id IN (${marks(atts.length)})`, ...atts.map(a => a.id));
+  const by = new Map(atts.map(a => [Number(a.id), []]));
+  for (const r of rows) by.get(Number(r.attempt_id)).push(r);
+  const level = new Map(codes.map(c => [Number(c.id), c.test_level]));
+  for (const att of atts) {                    // in id order, so the latest sitting of a code wins
+    out.set(att.code_id, { att, scores: grade(att, level.get(Number(att.code_id)), by.get(Number(att.id))) });
+  }
+  return out;
+}
+
+function grade(att, testLevel, rows) {
   const by = new Map(rows.map(r => [r.skill, r]));
   const band = r => {
     if (!r || r.pending || r.scaled == null) return null;
@@ -294,9 +317,9 @@ router.get('/admin/codes/results.csv', A.requireAdmin, roles.requireCap('codes.r
   const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [['Mã', 'TIN', 'Họ tên', 'Ngày sinh', 'Cấp độ', 'Trạng thái', 'Ngày nộp', 'Điểm tổng', 'CEFR',
     'Nói', 'Nghe', 'Viết', 'Đọc', 'CEFR Nói', 'CEFR Nghe', 'CEFR Viết', 'CEFR Đọc'].map(esc).join(',')];
+  const sat = await sittingsOf(rows);
   for (const c of rows) {
-    const att = await q.get('SELECT id, status, submitted_at FROM attempts WHERE code_id=? ORDER BY id DESC LIMIT 1', c.id);
-    const sc = att ? await scoresOf(att, c.test_level) : null;
+    const { att, scores: sc } = sat.get(c.id) || {};
     const st = !att ? 'none' : (sc.overall ? 'marked' : att.status);
     const sk = name => (sc ? sc.skills.find(x => x.skill === name) : null) || {};
     lines.push([c.code, c.tin, c.candidate_name, c.candidate_dob, 'Level ' + levelOfTest(c.unlock_ref), STATUS_VI[st] || st,
@@ -357,5 +380,6 @@ module.exports.enterCode = enterCode;
 module.exports.issueCodes = issueCodes;
 module.exports.reportOf = reportOf;
 module.exports.scoresOf = scoresOf;
+module.exports.sittingsOf = sittingsOf;
 module.exports.makeTin = makeTin;
 module.exports.LEVEL_TEST = LEVEL_TEST;

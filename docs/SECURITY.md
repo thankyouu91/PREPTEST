@@ -457,27 +457,19 @@ guard đăng nhập, 8 route còn lại là danh sách ở mục 3.
 | POST | `/api/admin/ai/test` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | yes |
 | POST | `/api/admin/attempts/:id/mark` | `requireAdmin` + `csrfGuard` + `requireCap(marking.run)` | yes |
 | GET | `/api/admin/audit` | `requireAdmin` + `csrfGuard` + `requireCap(audit.read)` | n/a (read) |
-| GET | `/api/admin/backup` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | n/a (read) |
-| POST | `/api/admin/backup` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | yes |
-| GET | `/api/admin/batches` | `requireAdmin` + `csrfGuard` + `requireCap(codes.read)` | n/a (read) |
-| GET | `/api/admin/classroom` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | n/a (read) |
-| GET | `/api/admin/classroom/courses` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | n/a (read) |
-| GET | `/api/admin/classroom/courses/:courseId/roster` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | n/a (read) |
-| POST | `/api/admin/classroom/unlink` | `requireAdmin` + `csrfGuard` + `requireCap(secrets.manage)` | yes |
 | GET | `/api/admin/codes` | `requireAdmin` + `csrfGuard` + `requireCap(codes.read)` | n/a (read) |
-| POST | `/api/admin/codes` | `requireAdmin` + `csrfGuard` + `requireCap(codes.write)` | yes |
-| POST | `/api/admin/codes/:id/refund` | `requireAdmin` + `csrfGuard` + `requireCap(codes.write)` | yes |
 | POST | `/api/admin/codes/:id/revoke` | `requireAdmin` + `csrfGuard` + `requireCap(codes.write)` | yes |
-| GET | `/api/admin/codes/export` | `requireAdmin` + `csrfGuard` + `requireCap(codes.read)` | n/a (read) |
+| POST | `/api/admin/codes/issue` | `requireAdmin` + `csrfGuard` + `requireCap(codes.write)` | yes |
+| POST | `/api/admin/codes/parse-xlsx` | `requireAdmin` + `csrfGuard` + `requireCap(codes.write)` | yes |
+| GET | `/api/admin/codes/results.csv` | `requireAdmin` + `requireCap(codes.read)` | n/a (read) |
+| GET | `/api/admin/codes/template.xlsx` | `requireAdmin` + `requireCap(codes.read)` | n/a (read) |
 | GET | `/api/admin/exam-formats` | `requireAdmin` + `csrfGuard` + `requireCap(tests.read)` | n/a (read) |
 | DELETE | `/api/admin/items/:itemId` | `requireAdmin` + `csrfGuard` + `requireCap(tests.write)` | yes |
 | POST | `/api/admin/login` | `csrfGuard` | yes |
 | POST | `/api/admin/logout` | `csrfGuard` | yes |
 | GET | `/api/admin/me` | — | n/a (read) |
 | POST | `/api/admin/me` | `requireAdmin` + `csrfGuard` | yes |
-| PUT | `/api/admin/packages/:id` | `requireAdmin` + `csrfGuard` + `requireCap(settings.write)` | yes |
 | POST | `/api/admin/password` | `requireAdmin` + `csrfGuard` | yes |
-| POST | `/api/admin/preview-student` | `requireAdmin` + `csrfGuard` + `requireCap(users.read)` | yes |
 | GET | `/api/admin/questions` | `requireAdmin` + `csrfGuard` + `requireCap(bank.read)` | n/a (read) |
 | POST | `/api/admin/questions` | `requireAdmin` + `csrfGuard` + `requireCap(bank.write)` | yes |
 | PUT | `/api/admin/questions/:id` | `requireAdmin` + `csrfGuard` + `requireCap(bank.write)` | yes |
@@ -509,46 +501,15 @@ guard đăng nhập, 8 route còn lại là danh sách ở mục 3.
 | POST | `/api/admin/totp/disable` | `requireAdmin` + `csrfGuard` | yes |
 | POST | `/api/admin/totp/enable` | `requireAdmin` + `csrfGuard` | yes |
 | POST | `/api/admin/totp/start` | `requireAdmin` + `csrfGuard` | yes |
-| GET | `/api/admin/users` | `requireAdmin` + `csrfGuard` + `requireCap(users.read)` | n/a (read) |
-| POST | `/api/admin/users` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| GET | `/api/admin/users/:id` | `requireAdmin` + `csrfGuard` + `requireCap(users.read)` | n/a (read) |
-| PUT | `/api/admin/users/:id` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| POST | `/api/admin/users/:id/grant` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| POST | `/api/admin/users/:id/password` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| POST | `/api/admin/users/:id/status` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| POST | `/api/admin/users/:id/verify` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| POST | `/api/admin/users/bulk` | `requireAdmin` + `csrfGuard` + `requireCap(users.write)` | yes |
-| GET | `/api/attempts` | `requireUser` | n/a (read) |
-| POST | `/api/attempts` | `requireUser` + `csrfGuard` | yes |
 | GET | `/api/attempts/:id` | `requireUser` | n/a (read) |
 | PATCH | `/api/attempts/:id/answers` | `requireUser` + `csrfGuard` | yes |
 | GET | `/api/attempts/:id/items/:questionId/:slot(audio\|question-audio)` | `requireUser` | n/a (read) |
 | POST | `/api/attempts/:id/items/:questionId/recording` | `requireUser` + `csrfGuard` | yes |
 | POST | `/api/attempts/:id/parts/:sectionId/close` | `requireUser` + `csrfGuard` | yes |
 | POST | `/api/attempts/:id/parts/:sectionId/start` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/attempts/:id/result` | `requireUser` | n/a (read) |
 | POST | `/api/attempts/:id/submit` | `requireUser` + `csrfGuard` | yes |
 | GET | `/api/attempts/current` | `requireUser` | n/a (read) |
-| POST | `/api/auth/forgot` | `csrfGuard` | yes |
-| POST | `/api/auth/login` | `csrfGuard` | yes |
-| POST | `/api/auth/logout` | `csrfGuard` | yes |
-| POST | `/api/auth/register` | `csrfGuard` | yes |
-| POST | `/api/auth/reset` | `csrfGuard` | yes |
-| POST | `/api/auth/verify` | `csrfGuard` | yes |
-| POST | `/api/auth/verify/send` | `requireUser` + `csrfGuard` | yes |
 | GET | `/api/catalog` | — | n/a (read) |
-| POST | `/api/checkout` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/checkout/providers` | — | n/a (read) |
-| GET | `/api/me` | — | n/a (read) |
-| PATCH | `/api/me` | `requireUser` + `csrfGuard` | yes |
-| GET | `/api/me/ability` | `requireUser` | n/a (read) |
-| PATCH | `/api/me/notifications` | `requireUser` + `csrfGuard` | yes |
-| POST | `/api/me/password` | `requireUser` + `csrfGuard` | yes |
-| POST | `/api/redeem` | `requireUser` + `csrfGuard` | yes |
-| GET | `/auth/google` | — | n/a (read) |
-| GET | `/auth/google/callback` | — | n/a (read) |
-| GET | `/auth/google/classroom` | `requireAdmin` | n/a (read) |
-| GET | `/auth/google/classroom/callback` | `requireAdmin` | n/a (read) |
-| GET | `/payments/:provider/ipn` | `gatewaySigned` | n/a (read) |
-| POST | `/payments/:provider/ipn` | `gatewaySigned` | yes |
-| GET | `/payments/:provider/return` | — | n/a (read) |
+| POST | `/api/code/enter` | `csrfGuard` | yes |
+| GET | `/api/report/:tin` | — | n/a (read) |
+| POST | `/api/report/lookup` | `csrfGuard` | yes |

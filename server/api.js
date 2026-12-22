@@ -9,15 +9,12 @@
 'use strict';
 const express = require('express');
 const { asyncRoutes } = require('./async-route');
-const { q, tx, nowISO, jparse, makeCode, audit } = require('./db');
+const { q, tx, nowISO, jparse, audit } = require('./db');
 const A = require('./auth');
 const roles = require('./roles');
 const totp = require('./totp');
 const EXAM_FORMATS = require('./data/exam-formats');
 const storage = require('./storage');
-const PLANS = require('./data/plans');
-const { entitlementOf } = require('./entitlements');
-const classroom = require('./classroom');
 const codeApi = require('./code-api');
 const ops = require('./ops-api');
 
@@ -37,28 +34,7 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const slug = s => str(s, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/* Candidates who entered an exam code get a hidden account (code-<id>,
-   @codes.invalid). They are not students to manage, so lists and counts skip them. */
-const REAL_USER = "email NOT LIKE '%@codes.invalid'";
-
 async function familyExists(id) { return !!await q.val('SELECT 1 FROM families WHERE id=?', id); }
-
-/** Describe in words what a code unlocks */
-async function unlockLabel(type, ref) {
-  if (type === 'test') {
-    const t = await q.get('SELECT title FROM tests WHERE id=?', ref);
-    return t ? t.title : 'Test ' + ref;
-  }
-  if (type === 'family') {
-    const f = await q.get('SELECT name FROM families WHERE id=?', ref);
-    return 'All of ' + (f ? f.name : ref);
-  }
-  const names = await Promise.all(String(ref).split(',').map(async id => {
-    const f = await q.get('SELECT name FROM families WHERE id=?', id);
-    return f ? f.name : id;
-  }));
-  return 'Combo ' + names.join(' + ');
-}
 
 /* ======================= Admin sign-in ======================= */
 router.post('/admin/login', A.csrfGuard, async (req, res) => {
@@ -1576,468 +1552,35 @@ router.post('/admin/sections/:sid/reshuffle', roles.requireCap('tests.write'), a
   res.json({ ok: true, count: want });
 });
 
-/* ============================= USER ============================= */
-router.get('/admin/users', roles.requireCap('users.read'), async (req, res) => {
-  const where = [REAL_USER];
-  const args = [];
-  if (req.query.status) { where.push('status = ?'); args.push(str(req.query.status, 20)); }
-  if (req.query.verified === '1') where.push('verified = 1');
-  if (req.query.verified === '0') where.push('verified = 0');
-  if (req.query.q) {
-    where.push('(name LIKE ? OR email LIKE ? OR username LIKE ?)');
-    const like = '%' + str(req.query.q, 80) + '%';
-    args.push(like, like, like);
-  }
-  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const limit = clamp(int(req.query.limit, 25), 1, 200);
-  const offset = clamp(int(req.query.offset, 0), 0, 1e6);
-  const total = await q.val('SELECT COUNT(*) c FROM users ' + w, ...args);
-  const rows = await q.all(`
-    SELECT u.*,
-           (SELECT COUNT(*) FROM codes c WHERE c.user_id=u.id AND c.status='redeemed') codes,
-           (SELECT COALESCE(SUM(o.amount),0) FROM orders o WHERE o.user_id=u.id AND o.status='paid') spent
-      FROM users u ${w} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
-  res.json({
-    total, limit, offset,
-    items: rows.map(u => ({
-      id: u.id, username: u.username, email: u.email, name: u.name, phone: u.phone || null,
-      verified: !!u.verified, status: u.status, interests: jparse(u.interests_json, []),
-      codes: u.codes, spent: u.spent, note: u.note, createdAt: u.created_at, lastLoginAt: u.last_login_at
-    }))
-  });
-});
-
-router.get('/admin/users/:id', roles.requireCap('users.read'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  const u = await q.get('SELECT * FROM users WHERE id=?', id);
-  if (!u) return res.status(404).json({ error: 'No such student.' });
-  const codes = await q.all('SELECT * FROM codes WHERE user_id=? ORDER BY redeemed_at DESC', id);
-  const orders = await q.all('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC', id);
-  res.json({
-    user: {
-      id: u.id, username: u.username, email: u.email, name: u.name, phone: u.phone || null,
-      verified: !!u.verified, status: u.status, interests: jparse(u.interests_json, []), note: u.note,
-      createdAt: u.created_at, lastLoginAt: u.last_login_at
-    },
-    codes: await Promise.all(codes.map(async c => ({
-      id: c.id, code: c.code, unlockType: c.unlock_type, unlockRef: c.unlock_ref,
-      label: await unlockLabel(c.unlock_type, c.unlock_ref), status: c.status,
-      redeemedAt: c.redeemed_at, expiresAt: c.expires_at
-    }))),
-    orders: orders.map(o => ({ id: o.id, name: o.name, amount: o.amount, status: o.status, createdAt: o.created_at }))
-  });
-});
-
-/* ==================================================================== *
- * Making and looking after a student account, from the admin side
- *
- * Students normally sign themselves up. A centre needs the other way round:
- * somebody pays at a desk, or a class of thirty arrives at once, and an
- * administrator makes the account and puts a term on it there and then.
- * ==================================================================== */
-
-/** A code nobody holds yet. Shared with the batch issuer below. */
-async function unusedCode() {
-  let code = makeCode();
-  while (await q.val('SELECT 1 FROM codes WHERE code=?', code)) code = makeCode();
-  return code;
-}
-
-/**
- * Put a term on an account: mint a code and activate it in one go.
- *
- * The term runs from NOW, not from the end of any term already held — the same
- * rule as a student redeeming a code themselves (`POST /api/redeem`). It would
- * be kinder to renewals to extend from the current expiry, but making the admin
- * path behave differently from the student path is how two answers to "when
- * does this run out" get into one system. `entitlementOf()` already takes the
- * furthest date across live codes and adds the attempts up, so an early renewal
- * loses nothing except the overlap.
- */
-async function grantPlan(userId, plan, adminId, note) {
-  const at = nowISO();
-  const until = new Date(at);
-  until.setMonth(until.getMonth() + plan.months);
-  const code = await unusedCode();
-  await q.run(
-    `INSERT INTO codes (code, batch_id, unlock_type, unlock_ref, plan_id, status,
-                        expires_at, access_expires_at, user_id, redeemed_at, note, created_at, created_by)
-     VALUES (?, NULL, 'family', 'vpet', ?, 'redeemed', NULL, ?, ?, ?, ?, ?, ?)`,
-    code, plan.id, until.toISOString(), userId, at, note || null, at, adminId || null);
-  return { code, accessUntil: until.toISOString() };
-}
-
-/**
- * POST /admin/users — create a student account.
- *
- * Verified on creation: an administrator typing the address in has already
- * confirmed it by other means, and leaving it unverified would lock the person
- * out of the thing that was just made for them.
- */
-router.post('/admin/users', roles.requireCap('users.write'), async (req, res) => {
-  const b = req.body || {};
-  const name = str(b.name, 120);
-  const email = str(b.email, 160).toLowerCase();
-  const phone = str(b.phone, 24);
-  const note = str(b.note, 500);
-  const planId = str(b.planId, 40);
-
-  if (!name) return bad(res, 'Give the student a name.');
-  if (!A.EMAIL_RE.test(email)) return bad(res, 'That email address is not valid.');
-  if (phone) { const phErr = A.phoneProblem(phone); if (phErr) return bad(res, phErr); }
-  if (await q.val('SELECT 1 FROM users WHERE email=?', email)) {
-    return res.status(409).json({ error: 'An account with that email already exists.' });
-  }
-  /* A term is optional, but a plan id that means nothing is a typo worth
-     refusing rather than an account quietly created with no access. */
-  const plan = planId ? PLANS.byId(planId) : null;
-  if (planId && !plan) return bad(res, 'That plan does not exist.');
-
-  /* Given a password, it has to pass the same rule a student's would. Given
-     none, one is generated and returned ONCE — which is the only moment it
-     exists in readable form, since the column holds a scrypt hash. */
-  const chosen = typeof b.password === 'string' && b.password ? b.password : '';
-  if (chosen) {
-    const problem = A.passwordProblem(chosen);
-    if (problem) return bad(res, problem);
-  }
-  const password = chosen || A.generatedPassword();
-
-  const at = nowISO();
-  let userId = 0;
-  let granted = null;
-  await tx(async () => {
-    await q.run(
-      `INSERT INTO users (username, email, name, phone, pass_hash, verified, status, interests_json, note, created_at)
-       VALUES (?,?,?,?,?,1,'active','[]',?,?)`,
-      await A.freeUsername(email), email, name, A.normalizePhone(phone) || null, A.hashPassword(password), note || null, at);
-    userId = await q.val('SELECT id FROM users WHERE email=?', email);
-    if (plan) granted = await grantPlan(userId, plan, req.admin.id, 'Created with the account');
-  });
-
-  await audit(req, 'user.create', 'users/' + userId, { email, plan: plan ? plan.id : null });
-  res.status(201).json({
-    ok: true,
-    user: { id: userId, name, email },
-    /* Shown once, in the response to the administrator who asked for it. Never
-       logged, and there is no way to read it back afterwards. */
-    password: chosen ? null : password,
-    grant: granted && { plan: plan.id, months: plan.months, accessUntil: granted.accessUntil }
-  });
-});
-
-/* POST /admin/users/bulk — create many accounts at once, for a class or a
-   company intake. The browser sends rows it has already split from a pasted
-   list or a CSV it read itself, so there is no file upload and no CSV parser on
-   the server. Each row needs a name, a valid email and a phone; a generated
-   password comes back per account, shown once. Bad rows are reported by line
-   number rather than failing the whole batch. */
-router.post('/admin/users/bulk', roles.requireCap('users.write'), async (req, res) => {
-  const b = req.body || {};
-  const rows = Array.isArray(b.rows) ? b.rows.slice(0, 500) : [];
-  const planId = str(b.planId, 40);
-  const plan = planId ? PLANS.byId(planId) : null;
-  if (planId && !plan) return bad(res, 'That plan does not exist.');
-  if (!rows.length) return bad(res, 'There is nothing to create.');
-
-  const created = [], errors = [], seen = new Set();
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i] || {};
-    const line = int(row.line, i + 1);
-    const name = str(row.name, 120);
-    const email = str(row.email, 160).toLowerCase();
-    const phone = str(row.phone, 24);
-    if (!name || !A.EMAIL_RE.test(email)) { errors.push({ line, email, error: 'Missing name or invalid email' }); continue; }
-    const phErr = A.phoneProblem(phone);
-    if (phErr) { errors.push({ line, email, error: phErr }); continue; }
-    if (seen.has(email)) { errors.push({ line, email, error: 'Duplicated within this list' }); continue; }
-    seen.add(email);
-    if (await q.val('SELECT 1 FROM users WHERE email=?', email)) { errors.push({ line, email, error: 'Email already registered' }); continue; }
-    const password = A.generatedPassword();
-    try {
-      await tx(async () => {
-        await q.run(`INSERT INTO users (username, email, name, phone, pass_hash, verified, status, interests_json, created_at)
-                     VALUES (?,?,?,?,?,1,'active','[]',?)`,
-          await A.freeUsername(email), email, name, A.normalizePhone(phone), A.hashPassword(password), nowISO());
-        const userId = await q.val('SELECT id FROM users WHERE email=?', email);
-        if (plan) await grantPlan(userId, plan, req.admin.id, 'Bulk-created');
-      });
-      created.push({ email, name, password });
-    } catch (e) { errors.push({ line, email, error: 'Could not create this account' }); }
-  }
-  await audit(req, 'user.bulk_create', 'users', { created: created.length, errors: errors.length, plan: plan ? plan.id : null });
-  res.status(201).json({ ok: true, created, errors, plan: plan ? { id: plan.id, months: plan.months, name: plan.name } : null });
-});
-
-/** POST /admin/users/:id/grant — put a term on an existing account. */
-router.post('/admin/users/:id/grant', roles.requireCap('users.write'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  const plan = PLANS.byId(str(req.body && req.body.planId, 40));
-  if (!plan) {
-    return bad(res, 'Choose a term: ' + PLANS.PLANS.map(p => p.id).join(', ') + '.');
-  }
-  if (!await q.val('SELECT 1 FROM users WHERE id=?', id)) {
-    return res.status(404).json({ error: 'No such student.' });
-  }
-  const note = str(req.body && req.body.note, 200) || 'Granted by an administrator';
-  const granted = await tx(async () => await grantPlan(id, plan, req.admin.id, note));
-  await audit(req, 'user.grant', 'users/' + id, { plan: plan.id, months: plan.months });
-  res.status(201).json({
-    ok: true,
-    plan: { id: plan.id, name: plan.name, months: plan.months },
-    code: granted.code,
-    accessUntil: granted.accessUntil,
-    entitlement: await entitlementOf(id)
-  });
-});
-
-/**
- * POST /admin/users/:id/password — set a student's password.
- *
- * Every session that account holds is dropped: whoever the password was reset
- * because of must not still be signed in somewhere.
- */
-router.post('/admin/users/:id/password', roles.requireCap('users.write'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  if (!await q.val('SELECT 1 FROM users WHERE id=?', id)) {
-    return res.status(404).json({ error: 'No such student.' });
-  }
-  const chosen = typeof (req.body && req.body.password) === 'string' && req.body.password
-    ? req.body.password : '';
-  if (chosen) {
-    const problem = A.passwordProblem(chosen);
-    if (problem) return bad(res, problem);
-  }
-  const password = chosen || A.generatedPassword();
-  await q.run('UPDATE users SET pass_hash=? WHERE id=?', A.hashPassword(password), id);
-  await A.dropUserSessions(id);
-  await audit(req, 'user.password', 'users/' + id, { generated: !chosen });
-  res.json({ ok: true, password: chosen ? null : password });
-});
-
-router.post('/admin/users/:id/status', roles.requireCap('users.write'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  const status = str(req.body && req.body.status, 20);
-  if (!['active', 'locked'].includes(status)) return bad(res, 'That status is not valid.');
-  const r = await q.run('UPDATE users SET status=? WHERE id=?', status, id);
-  if (!r.changes) return res.status(404).json({ error: 'No such student.' });
-  await audit(req, 'user.status', 'users/' + id, { status });
-  res.json({ ok: true });
-});
-
-router.post('/admin/users/:id/verify', roles.requireCap('users.write'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  const r = await q.run('UPDATE users SET verified=1 WHERE id=?', id);
-  if (!r.changes) return res.status(404).json({ error: 'No such student.' });
-  await audit(req, 'user.verify', 'users/' + id, {});
-  res.json({ ok: true });
-});
-
-router.put('/admin/users/:id', roles.requireCap('users.write'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  const u = await q.get('SELECT * FROM users WHERE id=?', id);
-  if (!u) return res.status(404).json({ error: 'No such student.' });
-  const b = req.body || {};
-  const name = str(b.name, 120) || u.name;
-  const note = str(b.note, 500);
-  /* One at a time, awaited. This was `.filter(familyExists)` — an async
-     predicate returns a Promise, a Promise is truthy, and the filter kept
-     every string it was handed. */
-  let interests = jparse(u.interests_json, []);
-  if (Array.isArray(b.interests)) {
-    interests = [];
-    for (const x of b.interests.map(v => str(v, 20)).filter(Boolean)) {
-      if (await familyExists(x) && !interests.includes(x)) interests.push(x);
-    }
-  }
-  /* Phone is editable so an older account can be brought up to the standard a
-     bound code needs: a valid number is normalised and kept; an omitted or empty
-     field leaves whatever was there, rather than silently wiping it. */
-  const phoneRaw = str(b.phone, 24);
-  let phone = u.phone;
-  if (phoneRaw) {
-    const phErr = A.phoneProblem(phoneRaw);
-    if (phErr) return bad(res, phErr);
-    phone = A.normalizePhone(phoneRaw);
-  }
-  await q.run('UPDATE users SET name=?, note=?, phone=?, interests_json=? WHERE id=?',
-    name, note, phone || null, JSON.stringify(interests), id);
-  await audit(req, 'user.update', 'users/' + id, {});
-  res.json({ ok: true });
-});
-
 /* ============================= CODE ============================= */
-async function validUnlock(type, ref) {
-  if (type === 'test') return !!await q.val('SELECT 1 FROM tests WHERE id=?', ref);
-  if (type === 'family') return await familyExists(ref);
-  if (type === 'bundle') {
-    const ids = String(ref).split(',').map(s => s.trim()).filter(Boolean);
-    if (ids.length < 2) return false;
-    /* A loop, not `.every(familyExists)`: `every` cannot await, a Promise is
-       truthy, and every combo naming two words passed — including words that
-       are not exam families, which redeem into nothing. */
-    for (const id of ids) if (!await familyExists(id)) return false;
-    return true;
-  }
-  return false;
-}
-
 router.get('/admin/codes', roles.requireCap('codes.read'), async (req, res) => {
-  const where = [];
+  const where = ["c.unlock_type='test'"];
   const args = [];
-  if (req.query.status) { where.push('c.status = ?'); args.push(str(req.query.status, 20)); }
-  if (req.query.type) { where.push('c.unlock_type = ?'); args.push(str(req.query.type, 20)); }
-  if (req.query.batch) { where.push('c.batch_id = ?'); args.push(int(req.query.batch, 0)); }
   if (req.query.q) {
     const term = str(req.query.q, 60);
     where.push('(c.code LIKE ? OR c.tin LIKE ? OR lower(c.candidate_name) LIKE ?)');
     args.push('%' + term.toUpperCase() + '%', '%' + term + '%', '%' + term.toLowerCase() + '%');
   }
-  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const w = 'WHERE ' + where.join(' AND ');
   const limit = clamp(int(req.query.limit, 30), 1, 500);
   const offset = clamp(int(req.query.offset, 0), 0, 1e6);
-  const total = await q.val('SELECT COUNT(*) c FROM codes c ' + w, ...args);
-  const rows = await q.all(`
-    SELECT c.*, u.name user_name, u.email user_email, b.name batch_name, t.level test_level
-      FROM codes c LEFT JOIN users u ON u.id=c.user_id LEFT JOIN batches b ON b.id=c.batch_id
-      LEFT JOIN tests t ON t.id=c.unlock_ref
-      ${w} ORDER BY c.id DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
+  const [total, rows] = await Promise.all([
+    q.val('SELECT COUNT(*) c FROM codes c ' + w, ...args),
+    q.all(`SELECT c.*, t.level test_level FROM codes c LEFT JOIN tests t ON t.id=c.unlock_ref
+            ${w} ORDER BY c.id DESC LIMIT ? OFFSET ?`, ...args, limit, offset)]);
+  const sat = await codeApi.sittingsOf(rows);
   res.json({
     total, limit, offset,
-    items: await Promise.all(rows.map(async c => {
-      const plan = PLANS.byId(c.plan_id);
+    items: rows.map(c => {
+      const { att, scores } = sat.get(c.id) || {};
       return {
-        id: c.id, code: c.code, unlockType: c.unlock_type, unlockRef: c.unlock_ref,
-        planId: c.plan_id || null,
-        /* The label in the admin table is the plan name where there is one; an older
-           code with no plan falls back to an exam label, and says so plainly. */
-        label: plan ? plan.name + ' plan · ' + plan.months + ' months'
-                    : await unlockLabel(c.unlock_type, c.unlock_ref) + ' (no plan attached)',
-        status: c.status,
-        expiresAt: c.expires_at, accessExpiresAt: c.access_expires_at,
-        redeemedAt: c.redeemed_at, note: c.note,
-        batchId: c.batch_id, batchName: c.batch_name,
-        user: c.user_id ? { id: c.user_id, name: c.user_name, email: c.user_email } : null,
-        createdAt: c.created_at,
-        /* The exam-code fields: who the code is for, its TIN, and how far the
-           one sitting it opens has got. */
+        id: c.id, code: c.code, unlockRef: c.unlock_ref, status: c.status, createdAt: c.created_at,
         tin: c.tin || null, candidateName: c.candidate_name || '', candidateDob: c.candidate_dob || '',
-        level: c.unlock_type === 'test' ? (c.unlock_ref === codeApi.LEVEL_TEST[2] ? 2 : 1) : null,
-        ...await (async () => {
-          const att = await q.get('SELECT id, status FROM attempts WHERE code_id=? ORDER BY id DESC LIMIT 1', c.id);
-          if (!att) return { attemptStatus: 'none', overall: null };
-          const sc = await codeApi.scoresOf(att, c.test_level);
-          return { attemptStatus: sc.overall ? 'marked' : att.status, overall: sc.overall };
-        })()
+        level: c.unlock_ref === codeApi.LEVEL_TEST[2] ? 2 : 1,
+        attemptStatus: !att ? 'none' : scores.overall ? 'marked' : att.status,
+        overall: scores ? scores.overall : null
       };
-    }))
-  });
-});
-
-router.get('/admin/batches', roles.requireCap('codes.read'), async (req, res) => {
-  const rows = await q.all(`
-    SELECT b.*, (SELECT COUNT(*) FROM codes c WHERE c.batch_id=b.id) total,
-           (SELECT COUNT(*) FROM codes c WHERE c.batch_id=b.id AND c.status='redeemed') used
-      FROM batches b ORDER BY b.id DESC LIMIT 50`);
-  res.json({
-    items: await Promise.all(rows.map(async b => ({
-      id: b.id, name: b.name, unlockType: b.unlock_type, unlockRef: b.unlock_ref,
-      label: await unlockLabel(b.unlock_type, b.unlock_ref), qty: b.qty, total: b.total, used: b.used,
-      expiresAt: b.expires_at, createdAt: b.created_at
-    })))
-  });
-});
-
-/**
- * Issue codes. Three shapes, one endpoint:
- *   · a batch of many unassigned codes, sold or handed out, redeemed first-come;
- *   · one code RESERVED to a named account — bound at issue, so only that account
- *     can activate it, and the term does not start until they do;
- *   · one code activated on a named account there and then.
- *
- * Binding a code to an account is the model a school asked for: each code goes to
- * exactly one student, and that student has to be a real, reachable account —
- * hence the requirement that it carry both an email and a phone number. The
- * "one code, one account" rule is enforced again at redemption; reserving simply
- * decides the owner up front instead of letting whoever types it first win.
- */
-router.post('/admin/codes', roles.requireCap('codes.write'), async (req, res) => {
-  const b = req.body || {};
-  const type = str(b.unlockType, 20);
-  const ref = str(b.unlockRef, 200);
-  const qty = clamp(int(b.qty, 1), 1, 500);
-  const note = str(b.note, 200);
-  const expiresAt = str(b.expiresAt, 10) || null;
-  const assignTo = int(b.userId, 0) || null;
-  /* Reserve = bind to the account but leave it for them to activate. Off by
-     default, so issuing straight to an account activates it there and then, the
-     way admin-side grants have always worked; reserving is the explicit ask. */
-  const reserve = assignTo ? (b.reserve === true || b.reserve === 'true') : false;
-  /* What a code actually grants is a PLAN. It has to be chosen, with no default:
-     a code with no plan redeems into nothing, and that mistake only surfaces once
-     the buyer is holding the code. */
-  const plan = PLANS.byId(str(b.planId, 40));
-
-  if (!plan) {
-    return bad(res, 'Choose a plan for the code: ' + PLANS.PLANS.map(p => p.id).join(', ') + '.');
-  }
-  if (!await validUnlock(type, ref)) return bad(res, 'That unlock is not valid.');
-  if (expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) return bad(res, 'The expiry date must be YYYY-MM-DD.');
-  if (assignTo && qty !== 1) return bad(res, 'Issuing straight to one account means one code at a time.');
-
-  /* A code bound to an account needs a real account behind it — one that
-     registered with an email AND a phone. An older account with no phone on
-     file is refused here rather than quietly bound to something half-reachable. */
-  let boundUser = null;
-  if (assignTo) {
-    boundUser = await q.get('SELECT id, email, name, phone FROM users WHERE id=?', assignTo);
-    if (!boundUser) return bad(res, 'No such student.');
-    if (!boundUser.phone) {
-      return bad(res, 'That account has no phone number on file. A code bound to one account needs the account to have registered an email and a phone.');
-    }
-  }
-
-  const at = nowISO();
-  /* Activating now starts the access term now. Left empty, entitlementOf() reads
-     it as never expiring — a plan given away for good — so it is set only on the
-     activate-now path. A reserved code carries no term until the student redeems it. */
-  const accessUntil = (() => {
-    if (!assignTo || reserve) return null;
-    const d = new Date(at);
-    d.setMonth(d.getMonth() + plan.months);
-    return d.toISOString();
-  })();
-  const activatedNow = !!assignTo && !reserve;
-  let batchId = null;
-  const created = [];
-
-  await tx(async () => {
-    if (qty > 1) {
-      const made = await q.run('INSERT INTO batches (name,unlock_type,unlock_ref,qty,expires_at,created_at,created_by) VALUES (?,?,?,?,?,?,?)',
-        str(b.batchName, 120) || (plan.name + ' batch ' + at.slice(0, 10)),
-        type, ref, qty, expiresAt, at, req.admin.id);
-      batchId = Number(made.lastInsertRowid);
-    }
-    for (let i = 0; i < qty; i++) {
-      let code = makeCode();
-      while (await q.val('SELECT 1 FROM codes WHERE code=?', code)) code = makeCode();
-      /* Reserved codes keep status 'unused' but carry the account they belong to,
-         so redemption can refuse anyone else. Activated codes are 'redeemed' now. */
-      await q.run(`INSERT INTO codes (code,batch_id,unlock_type,unlock_ref,plan_id,status,expires_at,access_expires_at,user_id,redeemed_at,note,created_at,created_by)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        code, batchId, type, ref, plan.id, activatedNow ? 'redeemed' : 'unused', expiresAt,
-        accessUntil, assignTo, activatedNow ? at : null, note || null, at, req.admin.id);
-      created.push(code);
-    }
-  });
-
-  await audit(req, 'code.issue', batchId ? 'batches/' + batchId : 'codes',
-    { qty, plan: plan.id, type, ref, assignTo, mode: assignTo ? (reserve ? 'reserved' : 'activated') : 'batch' });
-  res.status(201).json({
-    created, batchId, qty,
-    plan: { id: plan.id, name: plan.name, months: plan.months },
-    boundTo: boundUser ? { id: boundUser.id, email: boundUser.email, name: boundUser.name } : null,
-    reserved: reserve
+    })
   });
 });
 
@@ -2051,132 +1594,6 @@ router.post('/admin/codes/:id/revoke', roles.requireCap('codes.write'), async (r
   res.json({ ok: true });
 });
 
-/**
- * Refund a bought code: withdraw it and write the refund down against the order.
- *
- * Revoking on its own was never enough. It stops the code being used, which is
- * the half that protects us, and leaves `orders.status` reading 'paid' — so the
- * revenue report counts a sale that was handed back, and nothing anywhere says
- * why the code died. The schema has had a 'refunded' state all along and no code
- * path that could ever write it.
- *
- * Both writes go in one transaction. A revoked code beside an order still
- * reading 'paid' is the worst of the three possible outcomes: the customer has
- * lost the code and the books say they were not refunded.
- *
- * It does NOT refuse a redeemed code. The published policy says an activated
- * code is not refundable, but it also says our own faults are refundable whether
- * activated or not — charged twice, charged with no code issued, a long outage.
- * An endpoint that hard-blocks those would push the administrator into editing
- * the database by hand, which is worse than the thing it prevents. So the rule
- * is enforced by recording rather than by refusing: `withinPolicy` says whether
- * this one followed the ordinary rule, and the audit row keeps the reason, the
- * redemption state and the age of the order. A refund outside the rule is then a
- * thing somebody can find later, which is the point.
- */
-router.post('/admin/codes/:id/refund', roles.requireCap('codes.write'), async (req, res) => {
-  const id = int(req.params.id, 0);
-  const reason = str(req.body && req.body.reason, 300);
-  if (!reason) return bad(res, 'Say why this is being refunded — it goes in the audit log.');
-
-  const c = await q.get('SELECT * FROM codes WHERE id=?', id);
-  if (!c) return res.status(404).json({ error: 'No such code.' });
-
-  const order = await q.get('SELECT * FROM orders WHERE code_id=?', id);
-  if (!order) return bad(res, 'That code was not bought online, so there is no payment to refund.');
-  if (order.status === 'refunded') return bad(res, 'That order was already refunded.');
-  if (order.status !== 'paid') return bad(res, `That order is "${order.status}", so there is nothing to refund.`);
-
-  /* The two conditions the policy actually names, evaluated rather than assumed:
-     never activated, and asked for inside the refund window. */
-  const ageDays = (Date.now() - Date.parse(order.created_at)) / 86400e3;
-  const withinPolicy = c.status === 'unused' && ageDays <= PLANS.REFUND_DAYS;
-
-  await tx(async () => {
-    if (c.status !== 'revoked') await q.run("UPDATE codes SET status='revoked' WHERE id=?", id);
-    await q.run("UPDATE orders SET status='refunded' WHERE id=?", order.id);
-  });
-
-  await audit(req, 'code.refund', 'codes/' + id, {
-    code: c.code, order: order.id, amount: order.amount, reason,
-    wasStatus: c.status, orderAgeDays: Math.round(ageDays * 10) / 10, withinPolicy
-  });
-  res.json({ ok: true, withinPolicy, order: { id: order.id, amount: order.amount } });
-});
-
-/** Export the codes as CSV (by batch, or by status filter) */
-router.get('/admin/codes/export', roles.requireCap('codes.read'), async (req, res) => {
-  const where = [];
-  const args = [];
-  if (req.query.batch) { where.push('c.batch_id = ?'); args.push(int(req.query.batch, 0)); }
-  if (req.query.status) { where.push('c.status = ?'); args.push(str(req.query.status, 20)); }
-  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const rows = await q.all(`SELECT c.code, c.plan_id, c.unlock_type, c.unlock_ref, c.status,
-                             c.expires_at, c.access_expires_at, c.redeemed_at,
-                             u.email user_email
-                        FROM codes c LEFT JOIN users u ON u.id=c.user_id ${w}
-                       ORDER BY c.id DESC LIMIT 5000`, ...args);
-  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  /* This file gets handed out to a class, so it has to say which PLAN a code grants.
-     It used to carry only the per-exam unlock column — under the new model that is
-     wrong information passed straight to the buyer. */
-  const csv = ['ma,goi,so_thang,quyen_mo_khoa,doi_tuong,trang_thai,han_kich_hoat,han_truy_cap,ngay_kich_hoat,email_hoc_vien']
-    .concat(rows.map(r => {
-      const plan = PLANS.byId(r.plan_id);
-      return [r.code, plan ? plan.name : '', plan ? plan.months : '',
-        r.unlock_type, r.unlock_ref, r.status,
-        r.expires_at, r.access_expires_at, r.redeemed_at, r.user_email].map(esc).join(',');
-    }))
-    .join('\r\n');
-  await audit(req, 'code.export', 'codes', { rows: rows.length });
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="codes.csv"');
-  res.send('﻿' + csv);            // a BOM so Excel reads the accents correctly
-});
-
-/* ==================== GOOGLE CLASSROOM ====================
- *
- * All four sit under the router-wide requireAdmin + csrfGuard registered at the
- * top of this file. The consent round trip itself is not here — it is two GET
- * browser navigations in server/google-auth.js, because a redirect to Google
- * cannot carry a CSRF header and is guarded by the state cookie instead.
- *
- * The grant belongs to the administrator who made it, and every route below
- * reads req.admin.id rather than taking an id from the request. One
- * administrator must not be able to spend another's Google permission.
- */
-
-router.get('/admin/classroom', roles.requireCap('secrets.manage'), async (req, res) => {
-  res.set('Cache-Control', 'no-store').json(await classroom.status(req.admin.id));
-});
-
-router.get('/admin/classroom/courses', roles.requireCap('secrets.manage'), async (req, res) => {
-  try {
-    res.set('Cache-Control', 'no-store').json(await classroom.courses(req.admin.id));
-  } catch (e) {
-    /* A Google failure is not a fault in this server, and the administrator can
-       act on it — reconnect, or grant the missing scope — so the reason is
-       passed on rather than swallowed into a 500. */
-    res.status(502).json({ error: (e && e.message) || 'Google Classroom could not be reached' });
-  }
-});
-
-router.get('/admin/classroom/courses/:courseId/roster', roles.requireCap('secrets.manage'), async (req, res) => {
-  const courseId = str(req.params.courseId, 60);
-  if (!courseId) return bad(res, 'Which course?');
-  try {
-    res.set('Cache-Control', 'no-store').json(await classroom.roster(req.admin.id, courseId));
-  } catch (e) {
-    res.status(502).json({ error: (e && e.message) || 'Google Classroom could not be reached' });
-  }
-});
-
-router.post('/admin/classroom/unlink', roles.requireCap('secrets.manage'), async (req, res) => {
-  const had = await classroom.unlink(req.admin.id);
-  if (had) await audit(req, 'classroom.unlinked', 'admins/' + req.admin.id, {});
-  res.json({ ok: true, wasLinked: had });
-});
-
 /* ======================= SETTINGS · AUDIT LOG ======================= */
 /* What the settings screen is allowed to see.
    This was `SELECT key, value FROM settings` and everything it found went to the
@@ -2185,7 +1602,7 @@ router.post('/admin/classroom/unlink', roles.requireCap('secrets.manage'), async
    row added tomorrow would have been published by default rather than withheld
    by default. A whitelist inverts that: a new key is invisible until somebody
    decides it may be seen, which is the direction that fails safe. */
-const PUBLIC_SETTING_KEYS = ['brand.name', 'brand.tenant', 'platform.notice'];
+const PUBLIC_SETTING_KEYS = ['brand.name'];
 
 router.get('/admin/settings', roles.requireCap('reports.read'), async (req, res) => {
   const rows = await q.all(
@@ -2195,11 +1612,6 @@ router.get('/admin/settings', roles.requireCap('reports.read'), async (req, res)
   rows.forEach(r => { settings[r.key] = r.value; });
   res.json({
     settings,
-    packages: (await q.all('SELECT * FROM packages ORDER BY sort')).map(p => ({
-      id: p.id, name: p.name, price: p.price, familyId: p.family_id,
-      description: p.description, perks: jparse(p.perks_json, []),
-      featured: !!p.featured, active: !!p.active
-    })),
     families: (await q.all('SELECT * FROM families ORDER BY sort')).map(f => ({
       id: f.id, name: f.name, sub: f.sub, format: f.format, skills: jparse(f.skills_json, [])
     }))
@@ -2411,71 +1823,6 @@ router.post('/admin/attempts/:id/mark', roles.requireCap('marking.run'), async (
   res.json({ ok: true, ...out });
 });
 
-/* ======================= BACKUPS =======================
-   Whether the database is actually being copied anywhere, answerable from a
-   screen instead of from a shell on the box.
-
-   The reason this route exists rather than "the operator can check with ssh":
-   the commonest way a backup system fails is not by breaking loudly on the day
-   it is needed. It stops quietly months earlier, and everybody keeps believing
-   it runs. Something a person sees every time they open Settings is the cheapest
-   possible defence against that.
-
-   Read-only, and owner-only. It names buckets and file names, which is a map of
-   where the data lives — not something every admin role needs. */
-
-const backup = require('./backup');
-
-router.get('/admin/backup', roles.requireCap('secrets.manage'), async (req, res) => {
-  const health = await backup.backupHealth();
-  const list = await backup.list().catch(() => []);
-  res.set('Cache-Control', 'no-store').json({
-    health,
-    /* Ten is enough to see a schedule running and to spot a gap in it. The full
-       list is a bucket listing and belongs in a bucket listing. */
-    recent: list.slice(0, 10).map(b => ({ name: b.name, bytes: b.bytes, at: b.at })),
-    count: list.length,
-    keepDays: backup.config().keepDays,
-    minKeep: backup.MIN_KEEP,
-    staleHours: Math.round(backup.STALE_MS / 3.6e6)
-  });
-});
-
-/**
- * Take one now.
- *
- * Not a substitute for the schedule — a backup somebody has to remember is not a
- * backup. It is here for the moment before a risky change, which is exactly when
- * a person wants one and exactly when waiting six hours for the next cron is the
- * wrong answer.
- */
-router.post('/admin/backup', roles.requireCap('secrets.manage'), async (req, res) => {
-  try {
-    const out = await backup.backup();
-    await audit(req, 'backup.run', 'database', { name: out.name, driver: out.driver, bytes: out.bytes });
-    res.json({ ok: true, ...out });
-  } catch (e) {
-    /* The reason goes back to the owner because the owner is the only one who
-       can fix it — a missing bucket, a permission, an unset variable. It is the
-       same class of message as the marking connection test. */
-    await audit(req, 'backup.failed', 'database', { error: String(e && e.message).slice(0, 200) });
-    res.status(502).json({ ok: false, error: String(e && e.message || e).slice(0, 300) });
-  }
-});
-
-router.put('/admin/packages/:id', roles.requireCap('settings.write'), async (req, res) => {
-  const id = str(req.params.id, 40);
-  const p = await q.get('SELECT * FROM packages WHERE id=?', id);
-  if (!p) return res.status(404).json({ error: 'No such plan.' });
-  const b = req.body || {};
-  const price = clamp(int(b.price, p.price), 0, 100000000);
-  await q.run('UPDATE packages SET name=?, price=?, description=?, active=? WHERE id=?',
-    str(b.name, 120) || p.name, price, str(b.description, 400) || p.description,
-    b.active === false ? 0 : 1, id);
-  await audit(req, 'package.update', 'packages/' + id, { price });
-  res.json({ ok: true });
-});
-
 /* ==================== ADMINISTRATORS ====================
  *
  * Making other administrators, and setting what they may do. Owner-only, all of
@@ -2656,28 +2003,6 @@ router.post('/admin/me', async (req, res) => {
   res.json({ ok: true, name });
 });
 
-/* POST /admin/preview-student — look at the student site with real data.
-   It signs THIS browser into the demo student alongside the admin session
-   (prep_user and prep_admin are separate cookies and never collide), and raises
-   a prep_preview flag the student pages read to show a "back to admin" banner.
-   Scoped to the demo account by design: an administrator can walk the platform,
-   never open a real student's private dashboard. Ending the preview is an
-   ordinary student sign-out, which clears the flag too.
-
-   It is NOT read-only — this comment used to say it was, and the word was doing
-   no work: the session it creates is an ordinary student session, so a paper sat
-   during a preview is really sat, by `student`. That is fine while the preview
-   is a preview, which is why the session is a SHORT one (see
-   PREVIEW_SESSION_HOURS in server/auth.js). Anyone wanting to test as a learner
-   for longer than that should sign in as one. */
-router.post('/admin/preview-student', roles.requireCap('users.read'), async (req, res) => {
-  const demo = await q.get('SELECT id FROM users WHERE username=?', A.DEMO_STUDENT_USER);
-  if (!demo) return res.status(404).json({ error: 'There is no demo student on this server to preview.' });
-  await A.createUserSession(demo.id, req, res, { preview: true });
-  await audit(req, 'admin.preview_student', 'users/' + demo.id, {});
-  res.json({ ok: true });
-});
-
 router.post('/admin/password', async (req, res) => {
   const b = req.body || {};
   const cur = typeof b.current === 'string' ? b.current : '';
@@ -2775,9 +2100,8 @@ router.get('/admin/audit', roles.requireCap('audit.read'), async (req, res) => {
   });
 });
 
-/* =================== THE PUBLIC CATALOGUE (read) ===================
-   The shape matches the student-side mock, so the front end could move to the API
-   without rewriting its markup. // TODO(frontend): replace _mock.js with this endpoint */
+/* =================== THE CATALOGUE (read) ===================
+   Exams, their parts and the published papers, for the admin screens. */
 router.get('/catalog', async (req, res) => {
   /* Owner's decision, 2026-08-13: while the platform is VPET-only, the other
      five are not merely unbuyable, they are not shown at all. A "coming soon"
@@ -2836,33 +2160,21 @@ router.get('/catalog', async (req, res) => {
      exam in the library belonging to a family the filter chips cannot even
      name — and one the engine would refuse to open. */
   const shown = new Set(families.map(f => f.id));
-  const tests = await Promise.all((await q.all("SELECT * FROM tests WHERE status='published' ORDER BY family_id, id"))
-    .filter(t => shown.has(t.family_id)).map(async t => {
-    const sections = await Promise.all((await q.all('SELECT * FROM sections WHERE test_id=? ORDER BY sort, id', t.id)).map(async s => ({
-      name: s.name, type: s.type, minutes: s.minutes,
-      items: await q.val('SELECT COUNT(*) c FROM section_items WHERE section_id=?', s.id)
-    })));
-    return {
-      id: t.id, familyId: t.family_id, title: t.title, level: t.level,
-      durationMin: t.duration_min, scoring: t.scoring, guide: jparse(t.guide_json, []),
-      skills: [...new Set((await q.all('SELECT skill FROM sections WHERE test_id=?', t.id)).map(r => r.skill))],
-      sections,
-      comingSoon: sections.some(s => !s.items)
-    };
-  }));
-  const packages = (await q.all('SELECT * FROM packages WHERE active=1 ORDER BY sort')).map(p => ({
-    id: p.id, name: p.name, price: p.price, familyId: p.family_id,
-    desc: p.description, perks: jparse(p.perks_json, []), featured: !!p.featured
-  }));
-  /* The price list is public information and both sides need it: the student's sales
-     screens and the admin's code-issuing screen. Sending it with the catalogue means
-     one call covers both, and nowhere has to keep its own copy of a price. */
-  const plans = PLANS.PLANS.map(p => ({
-    id: p.id, name: p.name, price: p.price, listPrice: p.listPrice || null, months: p.months,
-    attempts: p.attempts || null, features: p.features,
-    tagline: p.tagline, perks: p.perks, limits: p.limits
-  }));
-  res.set('Cache-Control', 'no-store').json({ families, tests, packages, plans });
+  const parts = await q.all(
+    `SELECT s.test_id, s.name, s.type, s.minutes, s.skill, (SELECT COUNT(*) FROM section_items WHERE section_id=s.id) items
+       FROM sections s JOIN tests t ON t.id=s.test_id WHERE t.status='published' ORDER BY s.sort, s.id`);
+  const tests = (await q.all("SELECT * FROM tests WHERE status='published' ORDER BY family_id, id"))
+    .filter(t => shown.has(t.family_id)).map(t => {
+      const mine = parts.filter(s => s.test_id === t.id);
+      return {
+        id: t.id, familyId: t.family_id, title: t.title, level: t.level,
+        durationMin: t.duration_min, scoring: t.scoring, guide: jparse(t.guide_json, []),
+        skills: [...new Set(mine.map(s => s.skill))],
+        sections: mine.map(s => ({ name: s.name, type: s.type, minutes: s.minutes, items: Number(s.items) })),
+        comingSoon: mine.some(s => !Number(s.items))
+      };
+    });
+  res.set('Cache-Control', 'no-store').json({ families, tests });
 });
 
 module.exports = router;

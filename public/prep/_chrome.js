@@ -4,11 +4,6 @@
    ============================================================ */
 
 const PrepChrome = {
-  tenantName() {
-    const t = PREP.tenants.find(x => x.id === PrepTheme.tenant());
-    return t ? t.name : PREP.tenants[0].name;
-  },
-
   mount(opts) {
     opts = opts || {};
     const app = PREP.qs('#app');
@@ -17,7 +12,7 @@ const PrepChrome = {
     main.insertAdjacentHTML('afterbegin',
       '<header class="sticky top-0 z-30 border-b border-line bg-card">' +
         '<div class="flex items-center gap-3 h-16 px-4 sm:px-6 lg:px-10">' +
-          '<b data-brand-name class="font-extrabold tracking-tight text-[16px] shrink-0">' + PREP.esc(this.tenantName()) + '</b>' +
+          '<b data-brand-name class="font-extrabold tracking-tight text-[16px] shrink-0">Test Prep</b>' +
           '<span class="text-line">|</span>' +
           '<h1 class="text-[15px] font-semibold text-muted truncate">' + PREP.esc(opts.title || '') + '</h1>' +
         '</div>' +

@@ -614,9 +614,6 @@ const DIM_BANDS = {
   }
 };
 
-/** Which dimensions the CEFR ladder answers for. `content` is not one of them. */
-const LADDER_DIMS = Object.keys(LADDER);
-
 /** High to low, so a scale reads top-down the way a band table does. */
 const LADDER_LEVELS = ['C2', 'C1', 'B2', 'B1', 'A2', 'A1'];
 
@@ -1062,63 +1059,6 @@ function sentences(text) {
   return String(text || '').split(/[.!?]+[\s"'”’)\]]*/u).map(s => s.trim()).filter(Boolean);
 }
 
-/**
- * What can be measured without a marker, and without an opinion.
- *
- * These are NOT a score and must never be shown as one — `docs/SCORING.md` §2.3
- * is explicit, and so is the result screen. A high type-token ratio can mean a
- * rich vocabulary or a candidate who never repeats a noun they should have; a
- * long mean sentence can mean control or a run-on. They are prompts to look, not
- * verdicts.
- *
- * `linking` is the list to count against — the platform already has 123 of them
- * in `linking_words`, so the caller passes them in rather than this file keeping
- * a second copy that drifts.
- */
-function diagnostics(text, opts) {
-  const o = opts || {};
-  const w = words(text);
-  const s = sentences(text);
-  const distinct = new Set(w);
-  const lens = s.map(x => words(x).length).filter(n => n > 0);
-
-  let linkingHits = 0;
-  if (Array.isArray(o.linking) && o.linking.length) {
-    const hay = ' ' + w.join(' ') + ' ';
-    for (const phrase of o.linking) {
-      const p = String(phrase || '').toLowerCase().trim();
-      if (!p) continue;
-      let from = 0, at;
-      while ((at = hay.indexOf(' ' + p + ' ', from)) !== -1) { linkingHits++; from = at + 1; }
-    }
-  }
-
-  /* Which content word is leaned on hardest. Function words are excluded, or
-     this always answers "the". */
-  const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at',
-    'is', 'are', 'was', 'were', 'be', 'been', 'i', 'you', 'he', 'she', 'it', 'we', 'they',
-    'this', 'that', 'for', 'with', 'as', 'my', 'your', 'have', 'has', 'had', 'do', 'does', 'not']);
-  const counts = new Map();
-  for (const t of w) if (!STOP.has(t)) counts.set(t, (counts.get(t) || 0) + 1);
-  let topWord = null, topCount = 0;
-  for (const [t, n] of counts) if (n > topCount) { topWord = t; topCount = n; }
-
-  return {
-    words: w.length,
-    sentences: s.length,
-    distinctWords: distinct.size,
-    /* Only meaningful once there is something to measure. Below ~30 words the
-       ratio is dominated by length, not by variety, so it is withheld rather
-       than reported as a flattering 0.95. */
-    typeTokenRatio: w.length >= 30 ? Number((distinct.size / w.length).toFixed(3)) : null,
-    meanSentenceWords: lens.length ? Number((w.length / lens.length).toFixed(1)) : 0,
-    longestSentenceWords: lens.length ? Math.max(...lens) : 0,
-    linkingPer100: w.length ? Number((linkingHits / w.length * 100).toFixed(1)) : 0,
-    mostRepeatedWord: topCount >= 3 ? topWord : null,
-    mostRepeatedCount: topCount >= 3 ? topCount : 0
-  };
-}
-
 /* --------------------------- Evidence, actually checked --------------------------- */
 
 /** Case, punctuation and spacing all vary between a quotation and its source. */
@@ -1470,10 +1410,10 @@ function applyCaps(part, base, used, o) {
 
 module.exports = {
   RUBRIC_VERSION, CRITERIA, BANDS, MIN_WORDS,
-  LADDER, LADDER_DIMS, LADDER_LEVELS, levelScale, USAGE, OWNER_OVERLAP,
+  LADDER, LADDER_LEVELS, levelScale, USAGE, OWNER_OVERLAP,
   WEIGHTED_SCHEME_PARTS, FORM_BAND, computedForm, DIM_BANDS, bandsFor, validate,
   UNDER_LENGTH_FRACTION, UNDER_LENGTH_CAP, WEAKEST_LINK_HEADROOM, MIN_EVIDENCE_WORDS,
   COPY_PARTS, COPY_SHINGLE, COPY_FREE, COPY_TOTAL, COPY_CAP, COPY_MIN_WORDS,
-  criteriaFor, combine, applyCaps, diagnostics, verifyEvidence, words, sentences, half,
+  criteriaFor, combine, applyCaps, verifyEvidence, words, sentences, half,
   copiedFrom, copyCeiling
 };

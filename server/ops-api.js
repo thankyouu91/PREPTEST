@@ -10,7 +10,6 @@
 const { q, nowISO } = require('./db');
 const bands = require('./bands');
 const storage = require('./storage');
-const mail = require('./mail');
 const aiMarking = require('./ai-marking');
 const EXAM_FORMATS = require('./data/exam-formats');
 const { LEVEL_TEST, scoresOf } = require('./code-api');
@@ -95,10 +94,7 @@ async function readiness() {
     stt
       ? { key: 'speaking', state: 'ok', label: 'Chuyển giọng nói thành chữ (Nói)', detail: 'Đã cấu hình, mô hình ' + s.sttModel + '.', href: '/admin/quan-tri/', cta: 'Xem cài đặt' }
       : { key: 'speaking', state: 'warn', label: 'Chuyển giọng nói thành chữ (Nói)', detail: (model ? 'Chưa có khoá chuyển giọng nói.' : 'Cần khoá AI chấm bài và khoá chuyển giọng nói.') + ' Bài nói vẫn được ghi âm và lưu lại, nhưng phần Nói sẽ ghi "chờ chấm".', href: '/admin/quan-tri/', cta: 'Nhập khoá' },
-    store, paper1, paper2,
-    mail.enabled()
-      ? { key: 'email', state: 'ok', label: 'Gửi email (tuỳ chọn)', detail: 'Máy chủ gửi được email.', href: null, cta: null }
-      : { key: 'email', state: 'off', label: 'Gửi email (tuỳ chọn)', detail: 'Chưa cấu hình. Không ảnh hưởng buổi thi: thí sinh xem kết quả bằng mã TIN.', href: null, cta: null }
+    store, paper1, paper2
   ];
   return { ready: !items.some(i => i.state === 'bad'), items };
 }
