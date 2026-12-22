@@ -96,6 +96,25 @@ ok(noAi.status === 'ready' && noAi.overall === null && /Nói, Viết/.test(noAi.
   && noAi.skills.find(s => s.skill === 'writing').pending && noAi.skills.find(s => s.skill === 'reading').gse > 50,
   'no AI key: ready, overall null, note names Nói + Viết', { status: noAi.status, note: noAi.note });
 
+/* Dictation (Part E is a `gap`): what a keyboard adds is not a wrong answer. */
+const key = { type: 'gap', answer: 'The meeting has been moved to Thursday morning.' };
+for (const typed of ['The meeting has been moved to Thursday morning .', '  the meeting has  been moved to thursday morning',
+  '"The meeting has been moved to Thursday morning."']) {
+  ok(marking.markItem(key, typed).earned === 1, 'dictation accepted: ' + JSON.stringify(typed), marking.markItem(key, typed));
+}
+ok(marking.markItem(key, 'The meeting has moved to Thursday morning.').earned === 0, 'dictation: a missing word is still wrong');
+ok(marking.markItem({ type: 'gap', answer: "don't" }, 'Don\u2019t').earned === 1, 'a curly apostrophe is the same apostrophe');
+
+/* A play counted only while the allowance has room, checked in the write: ten
+   parallel plays of a once-only recording spend exactly one. */
+const { spendPlay } = require_('../server/exam-api.js');
+const sit = await C.enterCode((await C.issueCodes({ level: 1, candidates: [{ name: 'P' }] })).codes[0].code);
+const item = await q.get(`SELECT si.question_id, si.section_id FROM section_items si JOIN attempt_parts ap ON ap.section_id=si.section_id
+                           WHERE ap.attempt_id=? AND ap.part='E' LIMIT 1`, sit.attemptId);
+const plays = await Promise.all(Array.from({ length: 10 }, () => spendPlay(sit.attemptId, item.question_id, item.section_id, 'replays_used', 1)));
+ok(plays.filter(Boolean).length === 1, 'parallel plays: one allowed, the rest refused', plays);
+ok(Number(await q.val('SELECT replays_used FROM attempt_answers WHERE attempt_id=? AND question_id=?', sit.attemptId, item.question_id)) === 1,
+  'and the counter says 1');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

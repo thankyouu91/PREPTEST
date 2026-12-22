@@ -89,75 +89,31 @@ const run = async () => {
   r = await call('POST', '/api/admin/questions', { familyId: 'ielts' }, { badCsrf: true });
   check('Blocks a request with a wrong CSRF token', r.status === 403, 'status ' + r.status);
 
-  /* 5. The report returns every block of data */
+  /* 5. The coordinator dashboard: readiness, code/sitting figures, live list,
+     recent results, CEFR bars. The figures themselves are tested in test-ops. */
   r = await call('GET', '/api/admin/reports');
   const rep = r.data;
   check('The report returns every group of figures',
-    rep && rep.users && rep.codes && rep.content && rep.revenue &&
-    Array.isArray(rep.series) && Array.isArray(rep.byFamily));
-  check('The report counts students', rep.users.total > 0, 'total ' + (rep.users && rep.users.total));
-
-  /* 5b. Management dashboard: time window, period comparison, funnel, to-do list */
-  check('The default period is 30 days',
-    rep.period && rep.period.days === 30 && rep.series.length === 30,
-    'days ' + (rep.period && rep.period.days) + ', series ' + rep.series.length);
-
+    rep && rep.readiness && Array.isArray(rep.readiness.items) && rep.kpi && rep.kpi[1] && rep.kpi[2] && rep.kpi.all &&
+    Array.isArray(rep.live) && Array.isArray(rep.recent) && rep.distribution && rep.distribution[1]);
+  check('The self-study/selling figures are gone',
+    rep && !('revenue' in rep) && !('funnel' in rep) && !('series' in rep) && !('revenueByPackage' in rep));
+  check('The default period is 30 days', rep.period && rep.period.days === 30, 'days ' + (rep.period && rep.period.days));
   for (const d of [7, 30, 90]) {
     r = await call('GET', '/api/admin/reports?days=' + d);
-    check('A ' + d + '-day period returns exactly ' + d + ' data points',
-      r.data.period.days === d && r.data.series.length === d,
-      'series ' + r.data.series.length);
+    check('A ' + d + '-day period is accepted', r.data.period.days === d, 'days ' + r.data.period.days);
   }
-
-  /* Only 7, 30 and 90 are accepted — an odd parameter must fall back to the
-     default rather than build a 100,000-day series and choke the query */
+  /* Only 7, 30 and 90 are accepted — an odd parameter falls back to the default */
   r = await call('GET', '/api/admin/reports?days=100000');
-  check('An odd time window falls back to 30 days',
-    r.data.period.days === 30 && r.data.series.length === 30, 'days ' + r.data.period.days);
+  check('An odd time window falls back to 30 days', r.data.period.days === 30, 'days ' + r.data.period.days);
   r = await call('GET', '/api/admin/reports?days=abc');
   check('A non-numeric time window falls back too', r.data.period.days === 30);
-
-  const rep30 = (await call('GET', '/api/admin/reports?days=30')).data;
-
-  const kpiKeys = ['users', 'redeems', 'revenue', 'orders'];
-  check('Every metric carries this period, the previous one, and the change',
-    kpiKeys.every(k => rep30.kpi[k] && typeof rep30.kpi[k].value === 'number' &&
-      typeof rep30.kpi[k].prev === 'number' &&
-      (rep30.kpi[k].delta === null || typeof rep30.kpi[k].delta === 'number')),
-    JSON.stringify(rep30.kpi));
-  check('A previous period of zero invents no percentage rise',
-    kpiKeys.every(k => rep30.kpi[k].prev !== 0 || rep30.kpi[k].delta === null));
-
-  /* A funnel only means something when each step is a subset of the one above.
-     A step wider than its parent is a wrong definition, not odd data. */
-  check('The funnel has four steps, each with a label',
-    Array.isArray(rep30.funnel) && rep30.funnel.length === 4 &&
-    rep30.funnel.every(s => s.label && typeof s.value === 'number' && typeof s.rate === 'number'));
-  check('The funnel narrows, with no step widening',
-    rep30.funnel.every((s, i) => i === 0 || s.value <= rep30.funnel[i - 1].value),
-    rep30.funnel.map(s => s.label + '=' + s.value).join(' > '));
-  check('Funnel rates are measured against the first step',
-    rep30.funnel[0].rate === 100 || rep30.funnel[0].value === 0);
-
-  check('The to-do list is an array, each item with severity, title and path',
-    Array.isArray(rep30.todo) &&
-    rep30.todo.every(t => ['cao', 'vua', 'thap'].includes(t.sev) && t.title && t.detail &&
-      String(t.href).startsWith('/admin/') && t.cta),
-    JSON.stringify(rep30.todo.map(t => t.sev)));
-  check('The to-do list puts the urgent first',
-    (() => {
-      const sevRank = { cao: 0, vua: 1, thap: 2 };
-      return rep30.todo.every((t, i) => i === 0 || sevRank[t.sev] >= sevRank[rep30.todo[i - 1].sev]);
-    })(),
-    rep30.todo.map(t => t.sev).join(','));
-
-  check('The per-family table separates published tests',
-    rep30.byFamily.every(f => typeof f.published === 'number' && f.published <= f.tests),
-    rep30.byFamily.map(f => f.id + ' ' + f.published + '/' + f.tests).join(', '));
-
-  check('Revenue by package returns an array with names and amounts',
-    Array.isArray(rep30.revenueByPackage) &&
-    rep30.revenueByPackage.every(g => g.name && typeof g.amount === 'number' && g.orders > 0));
+  check('Every readiness item has a state, and a fix link that stays in admin',
+    rep.readiness.items.every(i => ['ok', 'warn', 'bad', 'off'].includes(i.state) && i.label && i.detail &&
+      (!i.href || String(i.href).startsWith('/admin/'))),
+    JSON.stringify(rep.readiness.items.map(i => i.key + ':' + i.state)));
+  r = await call('GET', '/api/admin/reports/live');
+  check('The live list can be polled on its own', r.status === 200 && Array.isArray(r.data.live) && r.data.at, 'status ' + r.status);
 
   /* 6. Question bank: create, edit, filter, validate input */
   r = await call('POST', '/api/admin/questions', {

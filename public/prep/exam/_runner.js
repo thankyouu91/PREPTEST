@@ -56,6 +56,8 @@ const PrepRunner = {
 
     PREP.qs('#ex-submit').addEventListener('click', () => this.askSubmit());
     this.wireSubmitModal();
+    /* Back after the last clock ran out with the tab closed: hand it in now. */
+    if (this.allClosed()) return this.submit();
 
     /* Flush on leaving: closing the tab mid-answer must not lose what was just typed. */
     addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
@@ -766,6 +768,7 @@ const PrepRunner = {
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/parts/' + sectionId + '/close');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
     await this.refresh();
+    if (this.allClosed()) return this.submit();
     this.showPart(sectionId, true);
   },
 
@@ -792,9 +795,16 @@ const PrepRunner = {
         await this.flush();
         await this.refresh();
         PrepChrome.toast('Time is up for this part', 'error');
+        /* The last clock on the paper ran out: nothing can change any more, so
+           hand it in rather than leave a sitting nobody may ever submit. */
+        if (this.allClosed()) return this.submit();
         this.showPart(p.sectionId, true);
       }
     }, 1000);
+  },
+
+  allClosed() {
+    return this.attempt.parts.every(p => !p.items.length || p.closedAt || (p.endsAt && p.secondsLeft === 0));
   },
 
   stopClock() { if (this._tick) { clearInterval(this._tick); this._tick = null; } },
@@ -815,7 +825,13 @@ const PrepRunner = {
     this._dirty.clear();
     const r = await PrepApi.patch('/api/attempts/' + this.attempt.id + '/answers', { answers });
     const el = PREP.qs('#ex-saved');
-    if (!r.ok) { el.textContent = 'Not saved'; return; }
+    if (!r.ok) {
+      /* Back in the queue, unless typed over since: a dropped connection must not
+         turn into an answer that is never sent again. */
+      for (const a of answers) if (!this._dirty.has(a.questionId)) this._dirty.set(a.questionId, a.answer);
+      el.textContent = 'Not saved';
+      return;
+    }
     const rejected = (r.data.rejected || []).length;
     /* Say so when an answer was refused: silence here means someone believes they
     answered while the server kept nothing at all. */
@@ -966,6 +982,11 @@ const PrepRunner = {
 
   async submit() {
     await this.flush();
+    if (this._dirty.size) {
+      PREP.qs('#submit-modal').classList.remove('show');
+      PrepChrome.toast('Some answers are not saved yet. Check your connection, then hand in again.', 'error');
+      return;
+    }
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/submit');
     PREP.qs('#submit-modal').classList.remove('show');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }

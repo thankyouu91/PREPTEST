@@ -21,6 +21,7 @@ const { entitlementOf } = require('./entitlements');
 const classroom = require('./classroom');
 const LINKING = require('./data/linking-words');
 const codeApi = require('./code-api');
+const ops = require('./ops-api');
 
 const router = asyncRoutes(express.Router());
 router.use(express.json({ limit: '1mb' }));
@@ -37,7 +38,6 @@ const int = (v, dflt) => (Number.isFinite(+v) ? Math.trunc(+v) : dflt);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const slug = s => str(s, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const daysAgoISO = n => new Date(Date.now() - n * 86400000).toISOString();
 
 /* Candidates who entered an exam code get a hidden account (code-<id>,
    @codes.invalid). They are not students to manage, so lists and counts skip them. */
@@ -149,225 +149,18 @@ router.get('/admin/me', async (req, res) => {
 router.use('/admin', A.requireAdmin, A.csrfGuard);
 
 /* ============================ REPORTS ============================
-   The management dashboard. Beyond the raw figures it returns the three things a
-   manager actually needs in order to decide something:
-   - kpi:    this period's number NEXT TO the previous period of the same length,
-             with the percentage change. A number on its own says nothing.
-   - funnel: registered → verified → code activated → still active, so it is clear
-             where people are falling out.
-   - todo:   what needs doing, ordered by urgency. This is what turns a reporting
-             page into a page you run the place from.                            */
+   The exam coordinator's dashboard (public/admin/index.html): readiness to run
+   a session, code and sitting figures, who is sitting now, recent results.
+   The figures live in server/ops-api.js. */
 router.get('/admin/reports', roles.requireCap('reports.read'), async (req, res) => {
-  // The window: only 7, 30 and 90 are accepted, so nobody types ?days=100000 and strains the database
+  // Only 7, 30 and 90 are accepted, so nobody types ?days=100000 and strains the database
   const days = [7, 30, 90].includes(int(req.query.days, 30)) ? int(req.query.days, 30) : 30;
-  const from = daysAgoISO(days);
-  const prevFrom = daysAgoISO(days * 2);
-  const hnay = nowISO().slice(0, 10);
-  const sau7ngay = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  res.set('Cache-Control', 'no-store').json(await ops.dashboard(days));
+});
 
-  /* One metric = this period's value + the previous one + the percentage change.
-     delta is null when the previous period was 0, because "up infinitely" is not information. */
-  const kpiOf = async (sql, ...args) => {
-    const value = await q.val(sql, from, nowISO(), ...args) || 0;
-    const prev = await q.val(sql, prevFrom, from, ...args) || 0;
-    return { value, prev, delta: prev ? Math.round(((value - prev) / prev) * 100) : null };
-  };
-
-  const kpi = {
-    users: await kpiOf(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND created_at >= ? AND created_at < ?`),
-    redeems: await kpiOf('SELECT COUNT(*) c FROM codes WHERE redeemed_at >= ? AND redeemed_at < ?'),
-    revenue: await kpiOf("SELECT COALESCE(SUM(amount),0) s FROM orders WHERE status='paid' AND created_at >= ? AND created_at < ?"),
-    orders: await kpiOf("SELECT COUNT(*) c FROM orders WHERE status='paid' AND created_at >= ? AND created_at < ?")
-  };
-
-  /* The student funnel — cumulative state, not bounded by the period. Percentages
-     are of the first step, to show total attrition rather than step-on-step.
-
-     Each step must be a SUBSET of the one before, or a later bar grows again and the
-     funnel shape stops meaning anything. That is why the last step is "activated a
-     code AND signed in recently" rather than everyone who signed in recently — people
-     with no code can sign in too, so that figure does not sit under step three. */
-  const fTong = await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER}`);
-  const fXacThuc = await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND verified=1`);
-  const fKichHoat = await q.val(
-    "SELECT COUNT(DISTINCT c.user_id) c FROM codes c JOIN users u ON u.id = c.user_id" +
-    " WHERE c.status='redeemed' AND u.verified=1 AND u." + REAL_USER);
-  const fHoatDong = await q.val(
-    "SELECT COUNT(DISTINCT c.user_id) c FROM codes c JOIN users u ON u.id = c.user_id" +
-    " WHERE c.status='redeemed' AND u.verified=1 AND u." + REAL_USER + " AND u.last_login_at >= ?", daysAgoISO(30));
-  const funnel = [
-    { key: 'registered', label: 'Registered', value: fTong },
-    { key: 'verified', label: 'Email verified', value: fXacThuc },
-    { key: 'redeemed', label: 'Code activated', value: fKichHoat },
-    { key: 'active', label: 'Still studying within 30 days', value: fHoatDong }
-  ].map(s => ({ ...s, rate: fTong ? Math.round((s.value / fTong) * 100) : 0 }));
-
-  const d7 = daysAgoISO(7), d30 = daysAgoISO(30);
-
-  const users = {
-    total: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER}`),
-    new7: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND created_at >= ?`, d7),
-    new30: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND created_at >= ?`, d30),
-    verified: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND verified=1`),
-    locked: await q.val(`SELECT COUNT(*) c FROM users WHERE ${REAL_USER} AND status='locked'`)
-  };
-  const codes = {
-    total: await q.val('SELECT COUNT(*) c FROM codes'),
-    unused: await q.val("SELECT COUNT(*) c FROM codes WHERE status='unused'"),
-    redeemed: await q.val("SELECT COUNT(*) c FROM codes WHERE status='redeemed'"),
-    revoked: await q.val("SELECT COUNT(*) c FROM codes WHERE status='revoked'"),
-    expired: await q.val("SELECT COUNT(*) c FROM codes WHERE status='unused' AND expires_at IS NOT NULL AND expires_at < ?", nowISO().slice(0, 10)),
-    redeemed7: await q.val("SELECT COUNT(*) c FROM codes WHERE redeemed_at >= ?", d7)
-  };
-  const content = {
-    tests: await q.val('SELECT COUNT(*) c FROM tests'),
-    published: await q.val("SELECT COUNT(*) c FROM tests WHERE status='published'"),
-    draft: await q.val("SELECT COUNT(*) c FROM tests WHERE status='draft'"),
-    questions: await q.val("SELECT COUNT(*) c FROM questions WHERE status='active'"),
-    families: await q.val('SELECT COUNT(*) c FROM families')
-  };
-  const revenue = {
-    total: await q.val("SELECT COALESCE(SUM(amount),0) s FROM orders WHERE status='paid'"),
-    d30: await q.val("SELECT COALESCE(SUM(amount),0) s FROM orders WHERE status='paid' AND created_at >= ?", d30),
-    orders30: await q.val("SELECT COUNT(*) c FROM orders WHERE created_at >= ?", d30)
-  };
-
-  /* A daily series across the chosen window: new users, codes activated,
-     revenue. Three grouped queries rather than three per day: at 90 days the
-     loop was 270 round trips for one screen, every time the period chip was
-     pressed, on the one process that also serves the learners. The days with
-     nothing in them are filled in here, because a chart wants every day. */
-  const firstDay = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
-  const perDay = (rows, key) => new Map(rows.map(r => [r.day, Number(r[key]) || 0]));
-  const usersByDay = perDay(await q.all(
-    `SELECT substr(created_at,1,10) AS day, COUNT(*) c FROM users
-      WHERE ${REAL_USER} AND substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, firstDay), 'c');
-  const redeemsByDay = perDay(await q.all(
-    `SELECT substr(redeemed_at,1,10) AS day, COUNT(*) c FROM codes
-      WHERE redeemed_at IS NOT NULL AND substr(redeemed_at,1,10) >= ? GROUP BY substr(redeemed_at,1,10)`, firstDay), 'c');
-  const revenueByDay = perDay(await q.all(
-    `SELECT substr(created_at,1,10) AS day, COALESCE(SUM(amount),0) s FROM orders
-      WHERE status='paid' AND substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, firstDay), 's');
-  const series = [];
-  for (let i = days - 1; i >= 0; i--) {
-    const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-    series.push({
-      day,
-      users: usersByDay.get(day) || 0,
-      redeems: redeemsByDay.get(day) || 0,
-      revenue: revenueByDay.get(day) || 0
-    });
-  }
-
-  const byFamily = await q.all(`
-    SELECT f.id, f.name, f.status,
-           (SELECT COUNT(*) FROM tests t WHERE t.family_id=f.id) tests,
-           (SELECT COUNT(*) FROM tests t WHERE t.family_id=f.id AND t.status='published') published,
-           (SELECT COUNT(*) FROM questions qq WHERE qq.family_id=f.id AND qq.status='active') questions,
-           (SELECT COUNT(*) FROM codes c WHERE c.unlock_type='family' AND c.unlock_ref=f.id AND c.status='redeemed') unlocks,
-           (SELECT COUNT(*) FROM users u WHERE u.interests_json LIKE '%"' || f.id || '"%') interested
-      FROM families f ORDER BY f.sort`);
-
-  const bankGaps = await q.all(`
-    SELECT f.name family, s.skill, s.level, s.need, COALESCE(b.have,0) have
-      FROM (SELECT DISTINCT t.family_id fid, se.skill skill, t.level level,
-                   CASE se.skill WHEN 'writing' THEN 2 WHEN 'speaking' THEN 3 ELSE 20 END need
-              FROM sections se JOIN tests t ON t.id = se.test_id) s
-      JOIN families f ON f.id = s.fid
-      LEFT JOIN (SELECT family_id, skill, level, COUNT(*) have FROM questions
-                  WHERE status='active' GROUP BY family_id, skill, level) b
-        ON b.family_id = s.fid AND b.skill = s.skill AND b.level = s.level
-     WHERE COALESCE(b.have,0) < s.need
-     ORDER BY (s.need - COALESCE(b.have,0)) DESC LIMIT 8`);
-
-  const recent = await q.all(
-    'SELECT admin_name, action, target, at FROM audit ORDER BY id DESC LIMIT 8');
-
-  /* Revenue by plan within the period. Grouped by package_id; an order with no plan
-     attached (issued by hand) is grouped by its own name so it stays visible. */
-  const revenueByPackage = await q.all(`
-    SELECT COALESCE(p.name, o.name) name,
-           COUNT(*) orders,
-           COALESCE(SUM(o.amount),0) amount
-      FROM orders o LEFT JOIN packages p ON p.id = o.package_id
-     WHERE o.status='paid' AND o.created_at >= ?
-     GROUP BY COALESCE(o.package_id, o.name), COALESCE(p.name, o.name)
-     ORDER BY amount DESC LIMIT 8`, from);
-
-  /* ---- What needs doing ----
-     Ordered by urgency: high is losing money or losing students right now, medium is
-     something that becomes a problem if left, low is tidying up. Each entry carries a
-     link to the screen that deals with it, so nobody has to go looking. */
-  const todo = [];
-
-  /* Only families that are actually open for business. A parked one having no
-     published test is the intended state, not a problem to chase. */
-  const thieuDe = byFamily.filter(f => f.status !== 'coming_soon' && f.interested > 0 && f.published === 0);
-  if (thieuDe.length) {
-    todo.push({
-      sev: 'cao',
-      title: 'People are interested but there is nothing to sell them',
-      detail: thieuDe.map(f => f.name + ' (' + f.interested + ' following)').join(' · '),
-      href: '/admin/format/', cta: 'Generate', count: thieuDe.length
-    });
-  }
-
-  const hetHan = await q.val(
-    "SELECT COUNT(*) c FROM codes WHERE status='unused' AND expires_at IS NOT NULL AND expires_at >= ? AND expires_at <= ?",
-    hnay, sau7ngay);
-  if (hetHan) {
-    todo.push({
-      sev: 'cao',
-      title: 'Codes expiring within 7 days',
-      detail: hetHan + ' unused codes will expire; extend them or issue replacements.',
-      href: '/admin/code/', cta: 'Xem code', count: hetHan
-    });
-  }
-
-  if (content.draft) {
-    todo.push({
-      sev: 'vua',
-      title: 'Draft tests not yet published',
-      detail: content.draft + ' tests are built but students cannot see them.',
-      href: '/admin/de-thi/', cta: 'View tests', count: content.draft
-    });
-  }
-
-  if (bankGaps.length) {
-    const thieuTong = bankGaps.reduce((a, g) => a + (g.need - g.have), 0);
-    todo.push({
-      sev: 'vua',
-      title: 'The question bank is short',
-      detail: bankGaps.length + ' gaps, ' + thieuTong + ' items in total.',
-      href: '/admin/ngan-hang/', cta: 'Top up', count: bankGaps.length
-    });
-  }
-
-  const treoXacThuc = await q.val(
-    'SELECT COUNT(*) c FROM users WHERE verified=0 AND created_at < ?', d7);
-  if (treoXacThuc) {
-    todo.push({
-      sev: 'thap',
-      title: 'Students registered but never verified their email',
-      detail: treoXacThuc + ' accounts have gone 7 days without verifying.',
-      href: '/admin/hoc-vien/', cta: 'View students', count: treoXacThuc
-    });
-  }
-
-  if (users.locked) {
-    todo.push({
-      sev: 'thap',
-      title: 'Locked accounts',
-      detail: users.locked + ' accounts cannot sign in.',
-      href: '/admin/hoc-vien/', cta: 'View students', count: users.locked
-    });
-  }
-
-  res.json({
-    period: { days, from, prevFrom },
-    kpi, funnel, todo, revenueByPackage,
-    users, codes, content, revenue, series, byFamily, bankGaps, recent
-  });
+/* The live list alone, polled every ~30 s: no storage probe, no period sums. */
+router.get('/admin/reports/live', roles.requireCap('reports.read'), async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ at: nowISO(), live: await ops.live() });
 });
 
 /* ====================== THE QUESTION BANK ====================== */

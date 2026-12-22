@@ -1,1640 +1,1640 @@
 {
   "vpet-e-01": {
     "hash": "53804517f64d29da",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 27584,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 61890,
     "part": "E",
     "words": 8,
-    "seconds": 3.45,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.77,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-02": {
     "hash": "36d4e2f7f513c0da",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30928,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 64398,
     "part": "E",
     "words": 11,
-    "seconds": 3.87,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.93,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-03": {
     "hash": "a49ed1b65bc3ba91",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30301,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 61472,
     "part": "E",
     "words": 9,
-    "seconds": 3.79,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.74,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-04": {
     "hash": "60999fb455134a4a",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 28002,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 56875,
     "part": "E",
     "words": 9,
-    "seconds": 3.5,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.46,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-05": {
     "hash": "01a626e579b646a7",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30510,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 65652,
     "part": "E",
     "words": 9,
-    "seconds": 3.81,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-06": {
     "hash": "61eaf12ade373648",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 33644,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 68160,
     "part": "E",
     "words": 11,
-    "seconds": 4.21,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.16,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-07": {
     "hash": "7e20b22138933e2e",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 33853,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 68578,
     "part": "E",
     "words": 10,
-    "seconds": 4.23,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.19,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-08": {
     "hash": "35e59283e748858e",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 32599,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 71085,
     "part": "E",
     "words": 8,
-    "seconds": 4.08,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.34,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-09": {
     "hash": "18a0c0fb9642aa48",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 31136,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 66488,
     "part": "E",
     "words": 10,
-    "seconds": 3.89,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.06,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-10": {
     "hash": "7d10e4a6eaf7443a",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 38451,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 75265,
     "part": "E",
     "words": 9,
-    "seconds": 4.81,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-11": {
     "hash": "ab052356df6f7000",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 37824,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 91147,
     "part": "E",
     "words": 11,
-    "seconds": 4.73,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-12": {
     "hash": "2ae5863b87ca189d",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 52243,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 105776,
     "part": "E",
     "words": 14,
-    "seconds": 6.53,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 5.51,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-13": {
     "hash": "6bcaa04b2fe5897c",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 51199,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 99924,
     "part": "E",
     "words": 12,
-    "seconds": 6.4,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 5.15,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-14": {
     "hash": "ed2efd80b85782c0",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 43257,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 91147,
     "part": "E",
     "words": 14,
-    "seconds": 5.41,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-15": {
     "hash": "dea072c810996fd3",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 48273,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 102850,
     "part": "E",
     "words": 13,
-    "seconds": 6.03,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 5.33,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-16": {
     "hash": "d5232cef9243745d",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 42839,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 96163,
     "part": "E",
     "words": 12,
-    "seconds": 5.36,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.91,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-17": {
     "hash": "6ecd8a548be6562f",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 41585,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 91147,
     "part": "E",
     "words": 9,
-    "seconds": 5.2,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-18": {
     "hash": "7cb2cc91fc1c18d1",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 46392,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 95327,
     "part": "E",
     "words": 11,
-    "seconds": 5.8,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.86,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-19": {
     "hash": "920161409f75db28",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 46392,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 101596,
     "part": "E",
     "words": 13,
-    "seconds": 5.8,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 5.25,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-20": {
     "hash": "634a116bd1e0dc34",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 45765,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 101596,
     "part": "E",
     "words": 11,
-    "seconds": 5.72,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 5.25,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-21": {
     "hash": "a5d9d707a407d096",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 43884,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 91565,
     "part": "E",
     "words": 13,
-    "seconds": 5.49,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.62,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-22": {
     "hash": "0e37818179fbc3ba",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 46183,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 90311,
     "part": "E",
     "words": 11,
-    "seconds": 5.77,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.55,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-23": {
     "hash": "b93884e7cb94a141",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 40750,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 87386,
     "part": "E",
     "words": 9,
-    "seconds": 5.09,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.36,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-24": {
     "hash": "d477aa02911a8d6a",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 38451,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 90311,
     "part": "E",
     "words": 10,
-    "seconds": 4.81,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.55,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-25": {
     "hash": "82fc13923d439461",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 41585,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 93237,
     "part": "E",
     "words": 12,
-    "seconds": 5.2,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.73,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-26": {
     "hash": "dc1156eebf2446b6",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 43675,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 92401,
     "part": "E",
     "words": 12,
-    "seconds": 5.46,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 4.68,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-27": {
     "hash": "2604ba5a264062d7",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 37406,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 70249,
     "part": "E",
     "words": 10,
-    "seconds": 4.68,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.29,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-28": {
     "hash": "027d5338b35bf5b8",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 27375,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 61472,
     "part": "E",
     "words": 10,
-    "seconds": 3.42,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.74,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-29": {
     "hash": "0f1f1bae72937774",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30092,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 65652,
     "part": "E",
     "words": 10,
-    "seconds": 3.76,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-30": {
     "hash": "eea7974e7f16d54a",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30092,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 64816,
     "part": "E",
     "words": 10,
-    "seconds": 3.76,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.95,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-31": {
     "hash": "7c3756a740b46b46",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 31763,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 65652,
     "part": "E",
     "words": 10,
-    "seconds": 3.97,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-32": {
     "hash": "8c9de6c5c9561dc9",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 28002,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 68160,
     "part": "E",
     "words": 9,
-    "seconds": 3.5,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.16,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-33": {
     "hash": "3f5f31441a490836",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 31136,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 69413,
     "part": "E",
     "words": 11,
-    "seconds": 3.89,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.24,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-34": {
     "hash": "b402771fbdd4827d",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 34898,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 71085,
     "part": "E",
     "words": 10,
-    "seconds": 4.36,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.34,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-35": {
     "hash": "7f6e78310e90aa32",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 34271,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 71503,
     "part": "E",
     "words": 10,
-    "seconds": 4.28,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.37,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-36": {
     "hash": "4299106e28a87fcf",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30510,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 71085,
     "part": "E",
     "words": 8,
-    "seconds": 3.81,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 3.34,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-e-37": {
     "hash": "808214744f7ec68a",
-    "voice": "piper en_US-amy-medium x1.18",
-    "bytes": 30928,
+    "voice": "Alice Xb7hH8MSUJpSbSDYk0k2",
+    "bytes": 64816,
     "part": "E",
     "words": 10,
-    "seconds": 3.87,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.95,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-01": {
     "hash": "121806313447fbe7",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14209,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 51441,
     "part": "F",
     "words": 10,
-    "seconds": 1.78,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.12,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-02": {
     "hash": "3463bea9e00de3de",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14627,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 58964,
     "part": "F",
     "words": 7,
-    "seconds": 1.83,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.59,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-03": {
     "hash": "d155f19004dfeb84",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 10448,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 44754,
     "part": "F",
     "words": 5,
-    "seconds": 1.31,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 1.7,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-04": {
     "hash": "9766f96e5fc96799",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 13582,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 51023,
     "part": "F",
     "words": 8,
-    "seconds": 1.7,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.09,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-05": {
     "hash": "1cfebd6d285e6616",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 19434,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 67324,
     "part": "F",
     "words": 10,
-    "seconds": 2.43,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.11,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-06": {
     "hash": "91df0b3755398b9f",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 16717,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 71085,
     "part": "F",
     "words": 11,
-    "seconds": 2.09,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.34,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-07": {
     "hash": "95dd539e8daf18e2",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 24031,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 80698,
     "part": "F",
     "words": 12,
-    "seconds": 3,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.94,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-08": {
     "hash": "7b226747190a11da",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 16508,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 65652,
     "part": "F",
     "words": 11,
-    "seconds": 2.06,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-09": {
     "hash": "b4d5fd35e3153f21",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 16926,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 71503,
     "part": "F",
     "words": 12,
-    "seconds": 2.12,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.37,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-10": {
     "hash": "ebc2b18844ab4caf",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14836,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 57711,
     "part": "F",
     "words": 9,
-    "seconds": 1.85,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.51,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-11": {
     "hash": "1f050145ce4081f5",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 19434,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 71503,
     "part": "F",
     "words": 11,
-    "seconds": 2.43,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.37,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-12": {
     "hash": "37004a8b78f1f9fc",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 16717,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 68578,
     "part": "F",
     "words": 10,
-    "seconds": 2.09,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.19,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-13": {
     "hash": "0511a2648f01e236",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 17553,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 63562,
     "part": "F",
     "words": 10,
-    "seconds": 2.19,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.87,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-14": {
     "hash": "15f86b0d596d07b3",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 11492,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 45590,
     "part": "F",
     "words": 7,
-    "seconds": 1.44,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 1.75,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-15": {
     "hash": "e0b29147f2bcbac2",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 19016,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 69413,
     "part": "F",
     "words": 9,
-    "seconds": 2.38,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.24,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-16": {
     "hash": "dac79438a6c854da",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 15672,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 59800,
     "part": "F",
     "words": 9,
-    "seconds": 1.96,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.64,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-17": {
     "hash": "1c3312ec63749bef",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 17344,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 55203,
     "part": "F",
     "words": 7,
-    "seconds": 2.17,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-18": {
     "hash": "44f214c7a67a53bf",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14000,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 53949,
     "part": "F",
     "words": 8,
-    "seconds": 1.75,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.27,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-19": {
     "hash": "de84e644c53f86ae",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 11074,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 48098,
     "part": "F",
     "words": 7,
-    "seconds": 1.38,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 1.91,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-20": {
     "hash": "72254f05b80257f9",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 16090,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 67324,
     "part": "F",
     "words": 10,
-    "seconds": 2.01,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.11,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-21": {
     "hash": "82f261c97feadc2f",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 15045,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 65652,
     "part": "F",
     "words": 8,
-    "seconds": 1.88,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-22": {
     "hash": "ef69530f218122f7",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 10448,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 50187,
     "part": "F",
     "words": 7,
-    "seconds": 1.31,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.04,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-23": {
     "hash": "35d0997d1df1b62b",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 18180,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 61890,
     "part": "F",
     "words": 10,
-    "seconds": 2.27,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.77,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-24": {
     "hash": "13054c9b0ffebda7",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 8985,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 41828,
     "part": "F",
     "words": 5,
-    "seconds": 1.12,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 1.52,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-25": {
     "hash": "0e10860952a3dcda",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 20688,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 74011,
     "part": "F",
     "words": 10,
-    "seconds": 2.59,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.53,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-26": {
     "hash": "8aef0f97db2ba030",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 15045,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 54785,
     "part": "F",
     "words": 7,
-    "seconds": 1.88,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.32,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-27": {
     "hash": "d63acfa097267179",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 18389,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 65652,
     "part": "F",
     "words": 9,
-    "seconds": 2.3,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-28": {
     "hash": "e482db15da180fd8",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14627,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 56875,
     "part": "F",
     "words": 8,
-    "seconds": 1.83,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.46,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-29": {
     "hash": "47e8b8b02dde4feb",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 15672,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 60636,
     "part": "F",
     "words": 10,
-    "seconds": 1.96,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.69,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-30": {
     "hash": "e67657eafbf3da7d",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14836,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 56875,
     "part": "F",
     "words": 9,
-    "seconds": 1.85,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.46,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-31": {
     "hash": "9498f8375d9757f3",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 17553,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 61890,
     "part": "F",
     "words": 8,
-    "seconds": 2.19,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.77,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-32": {
     "hash": "804d6400912bdf8c",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 15045,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 56039,
     "part": "F",
     "words": 7,
-    "seconds": 1.88,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.4,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-33": {
     "hash": "892989733af5da03",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 12746,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 55203,
     "part": "F",
     "words": 8,
-    "seconds": 1.59,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-34": {
     "hash": "f2fa58978de606e3",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 16717,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 67324,
     "part": "F",
     "words": 10,
-    "seconds": 2.09,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.11,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-35": {
     "hash": "b5efe29145374115",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 13164,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 55203,
     "part": "F",
     "words": 7,
-    "seconds": 1.65,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-36": {
     "hash": "b124ed93d381fcd0",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 18180,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 58129,
     "part": "F",
     "words": 8,
-    "seconds": 2.27,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.53,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-f-37": {
     "hash": "4b0a16b415b35316",
-    "voice": "piper en_US-ryan-high x1",
-    "bytes": 14418,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 64816,
     "part": "F",
     "words": 9,
-    "seconds": 1.8,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.95,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-01": {
     "hash": "065bd43475a356aa",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 159241,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 325204,
     "part": "G",
     "words": 52,
-    "seconds": 19.91,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 19.23,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-04": {
     "hash": "07839b72877c2d53",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 170108,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 331056,
     "part": "G",
     "words": 60,
-    "seconds": 21.26,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 19.59,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-07": {
     "hash": "727c9afe026283ea",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 175750,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 346520,
     "part": "G",
     "words": 67,
-    "seconds": 21.97,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 20.56,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-10": {
     "hash": "d9d0787f8e4b1a3e",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 179512,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 379121,
     "part": "G",
     "words": 67,
-    "seconds": 22.44,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 22.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-13": {
     "hash": "ab3db1170605f64a",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 205216,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 435128,
     "part": "G",
     "words": 76,
-    "seconds": 25.65,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 26.1,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-16": {
     "hash": "6a0bf8aef00d0cd2",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 200201,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 400855,
     "part": "G",
     "words": 68,
-    "seconds": 25.03,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 23.95,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-19": {
     "hash": "8cf3bfdbab5728c5",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 183483,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 362821,
     "part": "G",
     "words": 59,
-    "seconds": 22.94,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.58,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-22": {
     "hash": "64e76c1c276575d1",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 174496,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 355716,
     "part": "G",
     "words": 64,
-    "seconds": 21.81,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.13,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-25": {
     "hash": "577ccec7710f88dc",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 167391,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 374106,
     "part": "G",
     "words": 59,
-    "seconds": 20.92,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 22.28,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-28": {
     "hash": "dec8ccd4277ea51f",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 155479,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 314756,
     "part": "G",
     "words": 44,
-    "seconds": 19.44,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 18.57,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-31": {
     "hash": "c6db56ab3f92d24f",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 126640,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 250808,
     "part": "G",
     "words": 42,
-    "seconds": 15.83,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 14.58,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-34": {
     "hash": "cecca9556f5b1473",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 129357,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 293858,
     "part": "G",
     "words": 44,
-    "seconds": 16.17,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 17.27,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-01": {
     "hash": "aafbffd790e948c9",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 13791,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 45590,
     "part": "H",
     "words": 5,
-    "seconds": 1.72,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 1.75,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-02": {
     "hash": "89948e64557ef53e",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 17553,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 55203,
     "part": "H",
     "words": 8,
-    "seconds": 2.19,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-03": {
     "hash": "5280852020052c0d",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 19434,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 71503,
     "part": "H",
     "words": 11,
-    "seconds": 2.43,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.37,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-04": {
     "hash": "b07790caec25c06e",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 22568,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 69413,
     "part": "H",
     "words": 11,
-    "seconds": 2.82,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.24,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-05": {
     "hash": "827791eaef1c979f",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26330,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 88222,
     "part": "H",
     "words": 12,
-    "seconds": 3.29,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.41,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-06": {
     "hash": "97d1161b373a040c",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26957,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 84460,
     "part": "H",
     "words": 13,
-    "seconds": 3.37,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.18,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-07": {
     "hash": "e0c590636fdfacd0",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26748,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 86550,
     "part": "H",
     "words": 12,
-    "seconds": 3.34,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.31,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-08": {
     "hash": "647c14cc5baba4b2",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 24867,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 90311,
     "part": "H",
     "words": 12,
-    "seconds": 3.11,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.55,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-09": {
     "hash": "90cf10f691a42096",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 32390,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 99924,
     "part": "H",
     "words": 12,
-    "seconds": 4.05,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 5.15,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-10": {
     "hash": "25f55e90e4a5ee5d",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26539,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 89476,
     "part": "H",
     "words": 11,
-    "seconds": 3.32,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.49,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-11": {
     "hash": "cad2cb2b76b2e61c",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 30092,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 96163,
     "part": "H",
     "words": 14,
-    "seconds": 3.76,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.91,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-12": {
     "hash": "0ddc39f7d6f4102b",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 29465,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 97835,
     "part": "H",
     "words": 15,
-    "seconds": 3.68,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 5.02,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-13": {
     "hash": "8f795ba375767a37",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 25912,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 84878,
     "part": "H",
     "words": 13,
-    "seconds": 3.24,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.21,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-14": {
     "hash": "a7ad436edc409231",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 27793,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 88640,
     "part": "H",
     "words": 10,
-    "seconds": 3.47,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.44,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-15": {
     "hash": "8b904879df5e3309",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 27793,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 93237,
     "part": "H",
     "words": 12,
-    "seconds": 3.47,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.73,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-16": {
     "hash": "5653bcc12f15c8b5",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26748,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 88640,
     "part": "H",
     "words": 12,
-    "seconds": 3.34,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.44,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-17": {
     "hash": "e49dae39b87d7403",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 30928,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 85714,
     "part": "H",
     "words": 11,
-    "seconds": 3.87,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.26,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-18": {
     "hash": "68604512b9146772",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 25494,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 75265,
     "part": "H",
     "words": 10,
-    "seconds": 3.19,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-19": {
     "hash": "936b2e7333d432e5",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 24867,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 77773,
     "part": "H",
     "words": 11,
-    "seconds": 3.11,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.76,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-20": {
     "hash": "eb6d81e1f90173f2",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26539,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 82788,
     "part": "H",
     "words": 12,
-    "seconds": 3.32,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.08,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-21": {
     "hash": "1b9c027be0b2557c",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 30928,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 88222,
     "part": "H",
     "words": 12,
-    "seconds": 3.87,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.41,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-22": {
     "hash": "cf8da75cc0b926fc",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 31972,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 95327,
     "part": "H",
     "words": 12,
-    "seconds": 4,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.86,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-23": {
     "hash": "c97731ae3cafec04",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26121,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 87386,
     "part": "H",
     "words": 11,
-    "seconds": 3.27,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.36,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-24": {
     "hash": "2623c2cf7f8f8227",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 27166,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 94909,
     "part": "H",
     "words": 12,
-    "seconds": 3.4,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.83,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-25": {
     "hash": "b69fec4d6b6f8cb6",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 31972,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 89476,
     "part": "H",
     "words": 11,
-    "seconds": 4,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.49,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-26": {
     "hash": "18687e056ba802b9",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26330,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 96163,
     "part": "H",
     "words": 12,
-    "seconds": 3.29,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.91,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-27": {
     "hash": "33d8100d915761ce",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 25703,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 91147,
     "part": "H",
     "words": 12,
-    "seconds": 3.21,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.6,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-28": {
     "hash": "eaff6d7c2d924e75",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23195,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 71085,
     "part": "H",
     "words": 14,
-    "seconds": 2.9,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.34,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-29": {
     "hash": "1483b980ce19cdbe",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 26121,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 104522,
     "part": "H",
     "words": 11,
-    "seconds": 3.27,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 5.43,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-30": {
     "hash": "70725b24d800ff7a",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 21523,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 69413,
     "part": "H",
     "words": 13,
-    "seconds": 2.69,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.24,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-31": {
     "hash": "57061803271bb5c8",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 31554,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 97835,
     "part": "H",
     "words": 12,
-    "seconds": 3.94,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 5.02,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-32": {
     "hash": "de528bcefb979723",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 22568,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 83624,
     "part": "H",
     "words": 11,
-    "seconds": 2.82,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 4.13,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-33": {
     "hash": "26807498437bc409",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 11492,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 45590,
     "part": "H",
     "words": 5,
-    "seconds": 1.44,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 1.75,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-34": {
     "hash": "e2ddc84a3f846e11",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 14000,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 51023,
     "part": "H",
     "words": 7,
-    "seconds": 1.75,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.09,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-35": {
     "hash": "2004ac14e2967196",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 14836,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 55203,
     "part": "H",
     "words": 8,
-    "seconds": 1.85,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-36": {
     "hash": "21cbe4696a49b5f7",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 14418,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 54785,
     "part": "H",
     "words": 9,
-    "seconds": 1.8,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 2.32,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-37": {
     "hash": "aa22ec7717a601df",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23613,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 74847,
     "part": "H",
     "words": 11,
-    "seconds": 2.95,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.58,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-38": {
     "hash": "e8418c3b479df4c9",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 21105,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 76937,
     "part": "H",
     "words": 11,
-    "seconds": 2.64,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.71,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-39": {
     "hash": "fea2a1b4d17a0eff",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23613,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 79027,
     "part": "H",
     "words": 11,
-    "seconds": 2.95,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.84,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-40": {
     "hash": "36f5e82d3a4a035f",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 22777,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 76101,
     "part": "H",
     "words": 10,
-    "seconds": 2.85,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.66,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-41": {
     "hash": "bc37d7e1e15bcb88",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 22777,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 68578,
     "part": "H",
     "words": 11,
-    "seconds": 2.85,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.19,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-42": {
     "hash": "56f27a722847b720",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23613,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 78191,
     "part": "H",
     "words": 10,
-    "seconds": 2.95,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.79,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-43": {
     "hash": "0b4180d450e0798f",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23195,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 69413,
     "part": "H",
     "words": 11,
-    "seconds": 2.9,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.24,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-44": {
     "hash": "09896abc8043f411",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23613,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 78191,
     "part": "H",
     "words": 10,
-    "seconds": 2.95,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.79,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-45": {
     "hash": "ce695f3db019178e",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 18598,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 68578,
     "part": "H",
     "words": 10,
-    "seconds": 2.32,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.19,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-h-46": {
     "hash": "5f6cfa10cf706794",
-    "voice": "piper en_US-ryan-high x1.08",
-    "bytes": 23195,
+    "voice": "Daniel onwK4e9ZLuTAKqWW03F9",
+    "bytes": 74011,
     "part": "H",
     "words": 11,
-    "seconds": 2.9,
-    "engine": "piper/en_US-ryan-high"
+    "seconds": 3.53,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-01": {
     "hash": "13edd779648b1c45",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 210023,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 436382,
     "part": "J",
     "words": 73,
-    "seconds": 26.25,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 26.17,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-02": {
     "hash": "7f1cc48507e92038",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 205843,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 419245,
     "part": "J",
     "words": 76,
-    "seconds": 25.73,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 25.1,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-03": {
     "hash": "d34162f618953fa7",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 221517,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 459369,
     "part": "J",
     "words": 84,
-    "seconds": 27.69,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 27.61,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-04": {
     "hash": "e6482b21ea7e34fc",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 216501,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 433456,
     "part": "J",
     "words": 76,
-    "seconds": 27.06,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 25.99,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-05": {
     "hash": "2a61c06d90160bf0",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 157151,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 312248,
     "part": "J",
     "words": 50,
-    "seconds": 19.64,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 18.42,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-06": {
     "hash": "2b73a11e30d1c56e",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 189334,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 368254,
     "part": "J",
     "words": 69,
-    "seconds": 23.67,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.92,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-07": {
     "hash": "a75161ce6efd2d2c",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 174705,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 349446,
     "part": "J",
     "words": 63,
-    "seconds": 21.84,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 20.74,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-08": {
     "hash": "70ea34a27a9627c2",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 185363,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 362821,
     "part": "J",
     "words": 61,
-    "seconds": 23.17,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.58,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-09": {
     "hash": "79166185c1ed167f",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 167809,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 362403,
     "part": "J",
     "words": 60,
-    "seconds": 20.98,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.55,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-10": {
     "hash": "9b0ca20e39046353",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 165092,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 369090,
     "part": "J",
     "words": 59,
-    "seconds": 20.64,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.97,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-11": {
     "hash": "727670c868c37236",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 186826,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 381629,
     "part": "J",
     "words": 74,
-    "seconds": 23.35,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 22.75,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-12": {
     "hash": "8a3bd064a1ba80b5",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 185363,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 361567,
     "part": "J",
     "words": 67,
-    "seconds": 23.17,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 21.5,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-13": {
     "hash": "d0a26ea3797031dd",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 177004,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 348192,
     "part": "J",
     "words": 64,
-    "seconds": 22.13,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 20.66,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-j-14": {
     "hash": "08a5885516809851",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 199365,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 417156,
     "part": "J",
     "words": 75,
-    "seconds": 24.92,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 24.97,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-01-q": {
     "hash": "f4ff26c36b7a5d65",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17762,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 41410,
     "part": "G",
     "words": 5,
-    "seconds": 2.22,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.49,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-02-q": {
     "hash": "683d4ce95fc41f39",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 19225,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 46426,
     "part": "G",
     "words": 6,
-    "seconds": 2.4,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.8,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-03-q": {
     "hash": "fce79529c0f2c278",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 15254,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 41410,
     "part": "G",
     "words": 4,
-    "seconds": 1.91,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.49,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-04-q": {
     "hash": "c557041ef684c41d",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 19852,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 50187,
     "part": "G",
     "words": 7,
-    "seconds": 2.48,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.04,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-05-q": {
     "hash": "553553fc57fa7fd8",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 19016,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 48098,
     "part": "G",
     "words": 6,
-    "seconds": 2.38,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.91,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-06-q": {
     "hash": "c6b98d4cccf68fab",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 24031,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 56039,
     "part": "G",
     "words": 9,
-    "seconds": 3,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.4,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-07-q": {
     "hash": "50ec25145cf34ea9",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 22568,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 53113,
     "part": "G",
     "words": 8,
-    "seconds": 2.82,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.22,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-08-q": {
     "hash": "924c50e7e5401f25",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17971,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 48516,
     "part": "G",
     "words": 6,
-    "seconds": 2.25,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.93,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-09-q": {
     "hash": "7f56798ca967b694",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 14627,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 41410,
     "part": "G",
     "words": 5,
-    "seconds": 1.83,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.49,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-10-q": {
     "hash": "ea60a6809fe8f668",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 20270,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 48516,
     "part": "G",
     "words": 7,
-    "seconds": 2.53,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.93,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-11-q": {
     "hash": "a593ee68a864bab3",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 18180,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 41828,
     "part": "G",
     "words": 6,
-    "seconds": 2.27,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.52,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-12-q": {
     "hash": "a3503353825ea23d",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 21105,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 55203,
     "part": "G",
     "words": 7,
-    "seconds": 2.64,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-13-q": {
     "hash": "7aa6aef371b3dfce",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 16926,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 44754,
     "part": "G",
     "words": 5,
-    "seconds": 2.12,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.7,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-14-q": {
     "hash": "a2ea95a07f84c2db",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 24867,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 57711,
     "part": "G",
     "words": 9,
-    "seconds": 3.11,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 2.51,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-15-q": {
     "hash": "db3bb23b60c377a6",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 18180,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 40574,
     "part": "G",
     "words": 6,
-    "seconds": 2.27,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.44,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-16-q": {
     "hash": "5d80b5bdcd3a6ef0",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 25494,
-    "part": "G",
-    "words": 8,
-    "seconds": 3.19,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-17-q": {
-    "hash": "68970752db90cb54",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 23404,
-    "part": "G",
-    "words": 8,
-    "seconds": 2.93,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-18-q": {
-    "hash": "e6c8f896b3cb37c7",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 21314,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.66,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-19-q": {
-    "hash": "dc772f51d8871c09",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17553,
-    "part": "G",
-    "words": 7,
-    "seconds": 2.19,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-20-q": {
-    "hash": "5587f7bca99ecac3",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 21105,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.64,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-21-q": {
-    "hash": "43d59a8b113fdc57",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 20479,
-    "part": "G",
-    "words": 8,
-    "seconds": 2.56,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-22-q": {
-    "hash": "67ff63387e064ea7",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 16090,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.01,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-23-q": {
-    "hash": "c4e40a88720ec77e",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 28211,
-    "part": "G",
-    "words": 11,
-    "seconds": 3.53,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-24-q": {
-    "hash": "2e3e318ddb033940",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 15254,
-    "part": "G",
-    "words": 5,
-    "seconds": 1.91,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-25-q": {
-    "hash": "def68c1cf08ae05c",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 22777,
-    "part": "G",
-    "words": 8,
-    "seconds": 2.85,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-26-q": {
-    "hash": "a9f1cb4c34894e07",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17135,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.14,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-27-q": {
-    "hash": "e7d892714a4f2419",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 20688,
-    "part": "G",
-    "words": 7,
-    "seconds": 2.59,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-28-q": {
-    "hash": "cd42c30ddc5f1fee",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 20270,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.53,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-29-q": {
-    "hash": "2d7ae8056d05aff2",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 20688,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.59,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-30-q": {
-    "hash": "be753b387f562979",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 21523,
-    "part": "G",
-    "words": 8,
-    "seconds": 2.69,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-31-q": {
-    "hash": "06ab4a469392a0ca",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17553,
-    "part": "G",
-    "words": 5,
-    "seconds": 2.19,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-32-q": {
-    "hash": "c60294376fa0b240",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17762,
-    "part": "G",
-    "words": 6,
-    "seconds": 2.22,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-33-q": {
-    "hash": "1eb1249ebc49c452",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 19643,
-    "part": "G",
-    "words": 7,
-    "seconds": 2.46,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-34-q": {
-    "hash": "fd57be6f5f9f17d9",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 17553,
-    "part": "G",
-    "words": 5,
-    "seconds": 2.19,
-    "engine": "piper/en_US-amy-medium"
-  },
-  "vpet-g-35-q": {
-    "hash": "ba9952569dfeadda",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 22150,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 61890,
     "part": "G",
     "words": 8,
     "seconds": 2.77,
-    "engine": "piper/en_US-amy-medium"
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-17-q": {
+    "hash": "68970752db90cb54",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 51441,
+    "part": "G",
+    "words": 8,
+    "seconds": 2.12,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-18-q": {
+    "hash": "e6c8f896b3cb37c7",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 54785,
+    "part": "G",
+    "words": 6,
+    "seconds": 2.32,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-19-q": {
+    "hash": "dc772f51d8871c09",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 44754,
+    "part": "G",
+    "words": 7,
+    "seconds": 1.7,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-20-q": {
+    "hash": "5587f7bca99ecac3",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 53113,
+    "part": "G",
+    "words": 6,
+    "seconds": 2.22,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-21-q": {
+    "hash": "43d59a8b113fdc57",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 48098,
+    "part": "G",
+    "words": 8,
+    "seconds": 1.91,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-22-q": {
+    "hash": "67ff63387e064ea7",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 41828,
+    "part": "G",
+    "words": 6,
+    "seconds": 1.52,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-23-q": {
+    "hash": "c4e40a88720ec77e",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 68160,
+    "part": "G",
+    "words": 11,
+    "seconds": 3.16,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-24-q": {
+    "hash": "2e3e318ddb033940",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 43500,
+    "part": "G",
+    "words": 5,
+    "seconds": 1.62,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-25-q": {
+    "hash": "def68c1cf08ae05c",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 53949,
+    "part": "G",
+    "words": 8,
+    "seconds": 2.27,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-26-q": {
+    "hash": "a9f1cb4c34894e07",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 45590,
+    "part": "G",
+    "words": 6,
+    "seconds": 1.75,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-27-q": {
+    "hash": "e7d892714a4f2419",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 51023,
+    "part": "G",
+    "words": 7,
+    "seconds": 2.09,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-28-q": {
+    "hash": "cd42c30ddc5f1fee",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 47262,
+    "part": "G",
+    "words": 6,
+    "seconds": 1.85,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-29-q": {
+    "hash": "2d7ae8056d05aff2",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 51023,
+    "part": "G",
+    "words": 6,
+    "seconds": 2.09,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-30-q": {
+    "hash": "be753b387f562979",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 51023,
+    "part": "G",
+    "words": 8,
+    "seconds": 2.09,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-31-q": {
+    "hash": "06ab4a469392a0ca",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 45590,
+    "part": "G",
+    "words": 5,
+    "seconds": 1.75,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-32-q": {
+    "hash": "c60294376fa0b240",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 46426,
+    "part": "G",
+    "words": 6,
+    "seconds": 1.8,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-33-q": {
+    "hash": "1eb1249ebc49c452",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 53113,
+    "part": "G",
+    "words": 7,
+    "seconds": 2.22,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-34-q": {
+    "hash": "fd57be6f5f9f17d9",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 43500,
+    "part": "G",
+    "words": 5,
+    "seconds": 1.62,
+    "engine": "elevenlabs/eleven_multilingual_v2"
+  },
+  "vpet-g-35-q": {
+    "hash": "ba9952569dfeadda",
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 55203,
+    "part": "G",
+    "words": 8,
+    "seconds": 2.35,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   },
   "vpet-g-36-q": {
     "hash": "0d4719e3b3a94b04",
-    "voice": "piper en_US-amy-medium x1.05",
-    "bytes": 19852,
+    "voice": "Lily pFZP5JQG7iQjIQuC4Bku",
+    "bytes": 49351,
     "part": "G",
     "words": 6,
-    "seconds": 2.48,
-    "engine": "piper/en_US-amy-medium"
+    "seconds": 1.99,
+    "engine": "elevenlabs/eleven_multilingual_v2"
   }
 }

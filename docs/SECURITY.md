@@ -489,6 +489,7 @@ guard đăng nhập, 8 route còn lại là danh sách ở mục 3.
 | POST | `/api/admin/questions/bulk` | `requireAdmin` + `csrfGuard` + `requireCap(bank.write)` | yes |
 | GET | `/api/admin/questions/template.csv` | `requireAdmin` + `csrfGuard` + `requireCap(bank.read)` | n/a (read) |
 | GET | `/api/admin/reports` | `requireAdmin` + `csrfGuard` + `requireCap(reports.read)` | n/a (read) |
+| GET | `/api/admin/reports/live` | `requireAdmin` + `csrfGuard` + `requireCap(reports.read)` | n/a (read) |
 | DELETE | `/api/admin/sections/:sid` | `requireAdmin` + `csrfGuard` + `requireCap(tests.write)` | yes |
 | PUT | `/api/admin/sections/:sid` | `requireAdmin` + `csrfGuard` + `requireCap(tests.write)` | yes |
 | POST | `/api/admin/sections/:sid/items` | `requireAdmin` + `csrfGuard` + `requireCap(tests.write)` | yes |
