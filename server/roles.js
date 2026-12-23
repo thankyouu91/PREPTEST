@@ -15,7 +15,7 @@
  *   invisible precisely because the feature appears to function.
  *
  * So capabilities live here, in one table, and a route declares which one it
- * needs. Whether a teacher may issue an activation code is then a question with
+ * needs. Whether a teacher may issue an exam code is then a question with
  * one place to look and one place to change. `scripts/test-roles.mjs` reads the
  * live Express stack and fails if ANY `/api/admin` route declares no capability
  * at all — so the forgotten check is a red build rather than a quiet grant.
@@ -23,13 +23,12 @@
  * ## The three levels
  *
  *   owner    Quản trị — everything, and the only level that can create
- *            administrators, hold the model key, or restore a backup.
- *   manager  Quản lý  — runs the school day to day: learners, activation codes,
+ *            administrators or hold the model key.
+ *   manager  Quản lý  — runs the exams day to day: exam codes,
  *            papers, the question bank, the audit log. No settings, no secrets,
  *            no power to make another administrator.
  *   teacher  Giáo viên — teaches: reads reports, writes questions, re-marks a
- *            paper. Cannot touch money, cannot change a learner's account, and
- *            cannot publish their own questions.
+ *            paper. Cannot issue codes and cannot publish their own questions.
  *
  * ## Two boundaries worth explaining, because both were arguable
  *
@@ -40,9 +39,8 @@
  * therefore two capabilities and not one.
  *
  * **A manager may not read secrets or change settings.** Not because a manager
- * is not trusted — they can issue codes, which is money — but because the model
- * key and the backup credentials are the two things whose leak cannot be undone
- * by revoking anything. The blast radius decides the level, not seniority.
+ * is not trusted, but because a leaked model key spends money until somebody
+ * notices. The blast radius decides the level, not seniority.
  */
 'use strict';
 
@@ -56,10 +54,8 @@
  */
 const CAPS = [
   'reports.read',    // the dashboard, the platform-wide report
-  'users.read',      // learner accounts: list and open
-  'users.write',     // create, edit, verify, suspend, grant access
-  'codes.read',      // activation codes: list and export
-  'codes.write',     // issue and revoke — this one is money
+  'codes.read',      // exam codes: list and export
+  'codes.write',     // issue and revoke
   'tests.read',      // papers and their sections
   'tests.write',     // build, edit, publish and delete papers
   'bank.read',       // the question bank
@@ -67,9 +63,9 @@ const CAPS = [
   'bank.publish',    // move a question to 'ready', i.e. into a real exam
   'marking.run',     // ask for a paper to be marked again
   'audit.read',      // who did what
-  'settings.write',  // platform settings and the plans on sale
+  'settings.write',  // platform settings
   'admins.manage',   // create administrators and set their level
-  'secrets.manage'   // the model key, backups, the Classroom link
+  'secrets.manage'   // the model key
 ];
 
 /**
@@ -82,10 +78,8 @@ const CAPS = [
  */
 const CAP_LABEL = {
   'reports.read': { en: 'See reports and the dashboard', vi: 'Xem báo cáo và bảng điều khiển' },
-  'users.read': { en: 'See learner accounts', vi: 'Xem tài khoản học viên' },
-  'users.write': { en: 'Create and edit learner accounts', vi: 'Tạo và sửa tài khoản học viên' },
-  'codes.read': { en: 'See activation codes', vi: 'Xem mã kích hoạt' },
-  'codes.write': { en: 'Issue and revoke activation codes', vi: 'Phát và thu hồi mã kích hoạt' },
+  'codes.read': { en: 'See exam codes', vi: 'Xem mã thi' },
+  'codes.write': { en: 'Issue and revoke exam codes', vi: 'Cấp và thu hồi mã thi' },
   'tests.read': { en: 'See the papers', vi: 'Xem đề thi' },
   'tests.write': { en: 'Build and publish papers', vi: 'Dựng và phát hành đề thi' },
   'bank.read': { en: 'See the question bank', vi: 'Xem ngân hàng câu hỏi' },
@@ -93,9 +87,9 @@ const CAP_LABEL = {
   'bank.publish': { en: 'Approve a question for a live exam', vi: 'Duyệt câu hỏi vào đề thi thật' },
   'marking.run': { en: 'Ask for a paper to be marked again', vi: 'Yêu cầu chấm lại một bài' },
   'audit.read': { en: 'Read the audit log', vi: 'Đọc nhật ký thao tác' },
-  'settings.write': { en: 'Change platform settings and the plans on sale', vi: 'Đổi cấu hình nền tảng và gói bán' },
+  'settings.write': { en: 'Change platform settings', vi: 'Đổi cấu hình nền tảng' },
   'admins.manage': { en: 'Create administrators and set their level', vi: 'Tạo tài khoản quản trị và đặt cấp' },
-  'secrets.manage': { en: 'Hold the model key and the backups', vi: 'Giữ khoá mô hình và bản sao lưu' }
+  'secrets.manage': { en: 'Hold the model key', vi: 'Giữ khoá mô hình' }
 };
 
 /**
@@ -111,8 +105,8 @@ const ROLES = {
     label: { en: 'Administrator', vi: 'Quản trị' },
     rank: 3,
     blurb: {
-      en: 'Full control, including making other administrators, the model key and backups.',
-      vi: 'Toàn quyền, kể cả tạo tài khoản quản trị, khoá mô hình và bản sao lưu.'
+      en: 'Full control, including making other administrators and the model key.',
+      vi: 'Toàn quyền, kể cả tạo tài khoản quản trị và khoá mô hình.'
     },
     caps: CAPS.slice()          // everything, by construction rather than by list
   },
@@ -120,12 +114,11 @@ const ROLES = {
     label: { en: 'Manager', vi: 'Quản lý' },
     rank: 2,
     blurb: {
-      en: 'Runs the school: learners, activation codes, papers, the question bank.',
-      vi: 'Vận hành: học viên, mã kích hoạt, đề thi, ngân hàng câu hỏi.'
+      en: 'Runs the exams: exam codes, papers, the question bank.',
+      vi: 'Vận hành: mã thi, đề thi, ngân hàng câu hỏi.'
     },
     caps: [
       'reports.read',
-      'users.read', 'users.write',
       'codes.read', 'codes.write',
       'tests.read', 'tests.write',
       'bank.read', 'bank.write', 'bank.publish',
@@ -137,12 +130,11 @@ const ROLES = {
     label: { en: 'Teacher', vi: 'Giáo viên' },
     rank: 1,
     blurb: {
-      en: 'Teaching: reads reports, writes questions, re-marks papers. No money, no accounts.',
-      vi: 'Giảng dạy: xem báo cáo, soạn câu hỏi, chấm lại bài. Không đụng tiền, không sửa tài khoản.'
+      en: 'Teaching: reads reports, writes questions, re-marks papers. No exam codes.',
+      vi: 'Giảng dạy: xem báo cáo, soạn câu hỏi, chấm lại bài. Không cấp mã thi.'
     },
     caps: [
       'reports.read',
-      'users.read',
       'tests.read',
       'bank.read', 'bank.write',
       'marking.run'

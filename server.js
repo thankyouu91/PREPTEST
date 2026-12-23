@@ -1,18 +1,9 @@
 /**
  * Test Prep — server.
  *
- * Hai khu vực:
- * 1. Trang học viên (/prep/…): HTML tĩnh; danh mục đọc từ /api/catalog, tài khoản
- *    có API thật ở /api/auth/… và /api/me (giao diện đang nối dần).
- * 2. Khu quản trị (/admin/… + /api/admin/…): backend thật trên SQLite, có đăng nhập,
- *    phiên, CSRF, chống dò mật khẩu và nhật ký thao tác.
- *
- * - HTML luôn đi qua serveHtmlWithNonce(): chèn nonce vào <script>/<style> và đặt CSP
- *   nghiêm ngặt cho từng response (không CDN, không eval, không inline lậu).
- * - Routing non-strict: '/prep/x/' cũng khớp '/prep/x' → guard exact-path redirect
- *   MỘT lần sang bản có dấu '/' (bản có '/' không vào nhánh redirect nên không lặp vòng).
- *
- * 3. Khu tự học (/prep/hoc/…): tra cứu và luyện từ vựng, ngữ pháp, phát âm bằng TTS.
+ * Candidates enter an exam code on the landing page, sit the paper and read the
+ * report by TIN; staff work in /admin. HTML always goes through
+ * serveHtmlWithNonce(), so every page carries a strict CSP.
  */
 const express = require('express');
 const path = require('path');
@@ -20,19 +11,14 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const api = require('./server/api');
-const userApi = require('./server/user-api');
 const examApi = require('./server/exam-api');
-const googleAuth = require('./server/google-auth');
-const paymentApi = require('./server/payment-api');
 const A = require('./server/auth');
 const security = require('./server/security');
 const lifecycle = require('./server/lifecycle');
-const clustering = require('./server/cluster');
-const analytics = require('./server/analytics');
 const db = require('./server/db');
+const errors = require('./server/error-log');
 const { q, attachBankAudio } = db;
 const { asyncRoutes } = require('./server/async-route');
-const secrets = require('./server/secrets');
 
 /* Every handler registered on this app is wrapped so a rejected promise
    becomes next(err) instead of a request that hangs. See server/async-route.js. */
@@ -47,23 +33,22 @@ app.set('trust proxy', security.TRUST_PROXY);
    global: a header set per handler is a header the next handler forgets, and a
    rate limit attached per route is a rate limit the next route does without.
    See server/security.js and docs/SECURITY.md. */
+app.use(errorReport);
 app.use(security.baseHeaders);
 app.use(security.writeLimit);
 app.use(security.readLimit);
 
-/* One line, once, the first time a worker is given anything to do.
-   It answers the question that decides whether a cluster is worth its memory:
-   is the work actually spread, or is one process taking all of it while the
-   others sit warm and idle? Nothing else reports that — `ps` shows four
-   processes either way, and the load average shows the total. Registered only
-   in a worker, so a single-process run's log is exactly as it was, and gated on
-   a boolean so the cost after the first request is one `if`. */
-if (!clustering.isPrimary()) {
-  let served = false;
-  app.use((req, res, next) => {
-    if (!served) { served = true; console.log(`[cluster] worker ${process.pid} serving`); }
-    next();
+/* Every answer that failed or took too long goes into the daily report. A recording
+   is not timed: how long it takes is the candidate's own connection. */
+const SLOW_MS = 3000;
+function errorReport(req, res, next) {
+  const from = Date.now();
+  res.on('finish', () => {
+    const what = req.method + ' ' + req.originalUrl.split('?')[0].replace(/\d+/g, '#');
+    if (res.statusCode >= 500) errors.note('server', res.statusCode + ' ' + what + (res.locals.why ? ': ' + res.locals.why : ''));
+    else if (Date.now() - from > SLOW_MS && !what.endsWith('/recording')) errors.note('slow', what);
   });
+  next();
 }
 
 const PUB = path.join(__dirname, 'public');
@@ -88,10 +73,13 @@ app.get('/healthz', async (req, res) => {
   try {
     if (await q.val('SELECT 1 AS one') !== 1) throw new Error('the database answered, but not with 1');
     /* The Worker that starts this container asks as host "container", and needs to
-       know which country it landed in (cloudflare/src/index.js). Nobody outside
-       can send that host. */
+       know which country it landed in, how many papers wait to be marked and how
+       many people are in the middle of one
+       (cloudflare/src/index.js). Nobody outside can send that host. */
     res.json(req.headers.host === 'container'
-      ? { ok: true, country: process.env.CLOUDFLARE_COUNTRY_A2 } : { ok: true });
+      ? { ok: true, country: process.env.CLOUDFLARE_COUNTRY_A2, papers: await require('./server/ai-marking-run').load(),
+          sitting: await examApi.sitting() }
+      : { ok: true });
   } catch (e) {
     console.error('[healthz] database check failed: ' + (e && e.message));
     res.status(503).json({ ok: false });
@@ -210,18 +198,12 @@ function serveHtmlWithNonce(relFile) {
          by then; see server/security.js. */
       res.setHeader('Content-Security-Policy', cspFor(nonce));
       res.setHeader('Cache-Control', 'no-store');
-      /* Counted once the response has really been delivered, and only for
-         learner pages — see server/analytics.js. A no-op without the keys. */
-      analytics.pageView(req, res);
       res.type('html').send(out);
     });
   };
 }
 
 /* ---------------- API (đăng ký trước static) ---------------- */
-app.use(googleAuth.router);      // đăng nhập Google: /auth/google, /auth/google/callback
-app.use(paymentApi);             // thanh toán: /api/checkout, /payments/:provider/…
-app.use('/api', userApi);        // tài khoản học viên: /api/auth/…, /api/me
 app.use('/api', require('./server/code-api')); // mã thi: /api/code/enter, /api/report/:tin, phát mã
 app.use('/api', examApi);        // engine làm bài: /api/attempts/…
 app.use('/api', api);            // danh mục công khai + /api/admin/…
@@ -247,7 +229,6 @@ app.get('/admin/de-thi/', adminPage('admin/tests.html'));
 app.get('/admin/format/', adminPage('admin/formats.html'));
 app.get('/admin/de-thi/:id/', adminPage('admin/builder.html'));
 app.get('/admin/ngan-hang/', adminPage('admin/bank.html'));
-app.get('/admin/hoc-vien/', adminPage('admin/users.html'));
 app.get('/admin/code/', adminPage('admin/codes.html'));
 app.get('/admin/quan-tri/', adminPage('admin/settings.html'));
 
@@ -255,7 +236,6 @@ app.get('/admin/quan-tri/', adminPage('admin/settings.html'));
    Sản phẩm giờ là một trang duy nhất: thí sinh nhập mã thi và vào thẳng bài.
    Không còn đăng ký, đăng nhập học viên, bảng giá hay khu tự học. */
 app.get('/', serveHtmlWithNonce('prep/landing/index.html'));
-app.get('/prep/landing/', (req, res) => res.redirect(301, '/'));
 /* Pháp lý: một cửa sổ trên trang chủ. #dieu-khoan mở sẵn cửa sổ đó, nên liên
    kết cũ tới ba trang riêng vẫn tới đúng nội dung. */
 for (const p of ['/prep/rieng-tu/', '/prep/dieu-khoan/', '/prep/bao-mat/']) {
@@ -280,16 +260,6 @@ function studentPage(file) {
   };
 }
 app.get('/prep/lam-bai/', studentPage('prep/exam/index.html'));
-app.get('/prep/ket-qua/:id/', studentPage('prep/exam/ket-qua.html'));
-
-/* Những trang không còn trong sản phẩm: về trang chủ, không 404 —
-   một dấu trang cũ không phải lỗi của người dùng. */
-const GONE = ['/prep/', '/prep/thu-vien/', '/prep/tai-lieu/', '/prep/hoan-tien/',
-  '/prep/dang-ky/', '/prep/dang-nhap/', '/prep/quen-mat-khau/', '/prep/xac-thuc-email/',
-  '/prep/dat-lai-mat-khau/', '/prep/tai-khoan/', '/prep/mua-code/', '/prep/nhap-code/',
-  '/prep/code-cua-toi/', '/prep/bai-thi/:id/', '/prep/xep-lop/', '/prep/luyen/', '/prep/on-tap/',
-  '/prep/hoc/', '/prep/hoc/:page/', '/prep/bang-gia/'];
-for (const p of GONE) app.get(p, (req, res) => res.redirect(302, '/'));
 
 /* ---------------- PWA ----------------
    The worker is served from the root so its scope covers the whole site, and
@@ -316,6 +286,10 @@ app.use((req, res, next) => {
 });
 app.use(express.static(PUB, { index: false }));
 
+/* Trang cũ không còn trong sản phẩm: về trang chủ, không 404 — một dấu trang
+   cũ không phải lỗi của người dùng. */
+app.get('/prep/*', (req, res) => res.redirect(302, '/'));
+
 app.use((req, res) => {
   /* The API answers JSON everywhere else — every route's own refusals, and the
      error handler below — so an unknown /api path must not be the one reply a
@@ -333,6 +307,7 @@ app.use((req, res) => {
    request is a free description of the inside of the process. */
 app.use((err, req, res, next) => {
   console.error(`[500] ${req.method} ${req.originalUrl}`, (err && err.stack) || err);
+  res.locals.why = err && err.message;
   if (res.headersSent) return next(err);
   const wantsJson = req.path.startsWith('/api/') ||
     String(req.headers.accept || '').includes('application/json');
@@ -341,27 +316,8 @@ app.use((err, req, res, next) => {
   else res.type('text').send('500 - something went wrong');
 });
 
-/* Seed the admin account and the demo student BEFORE anything is listening.
-   Both are database work and both are asynchronous now, so a listen() that did
-   not wait for them would answer its first request against a half-seeded
-   database — and the first request in a test run is a sign-in. */
-/**
- * Work that must happen in exactly one process, however many are serving.
- *
- * Both of these keep state in memory, and that is the whole reason they are
- * fenced off here. Four copies of the sweeper would each find the same unmarked
- * paper, each mark it, and produce four sets of scores and four bills from the
- * model provider. Four copies of the purge would do the same delete four times,
- * which is merely wasteful — but the sweeper alone is enough to make this the
- * single most important line in Block 7.
- */
+/** Expired sessions, and papers whose writing and speaking still wait for a mark. */
 function startBackgroundJobs() {
-  /* Which process owns them, said out loud once. An operator staring at four
-     pids needs to know where the marking is happening before they can read
-     anything else in the log, and counting these lines is how
-     scripts/test-cluster.mjs proves there is exactly one of it. */
-  console.log('[jobs] background jobs armed in pid ' + process.pid);
-
   /* setInterval does not await, so the sweep has to carry its own catch or a
      failed sweep becomes an unhandled rejection that takes the process down. */
   setInterval(() => {
@@ -378,112 +334,40 @@ function startBackgroundJobs() {
 }
 
 (async () => {
-  /* The boot work below runs in the primary and nowhere else. A worker is
-     forked only after all of it has finished, so it inherits a database that is
-     already migrated and seeded rather than racing three siblings to seed it.
-     With WEB_CONCURRENCY unset there are no workers and this process is simply
-     the process; see server/cluster.js. */
-  if (clustering.isPrimary()) {
-    /* First, before anything reads a key. With no AWS_SECRETS_ID this does
-       nothing at all; with one it merges the secret into process.env, so every
-       reader downstream keeps working unchanged. See server/secrets.js — and note
-       the rule it depends on: a secret must be read at call time, never captured
-       into a module constant at import, because modules are required above this
-       line. scripts/test-secrets.mjs enforces that by reading the source.
-
-       Once per boot, not once per process: cluster.fork() copies the primary's
-       environment as it stands at fork time, so a worker starts with whatever
-       this merged in. That is Node's documented behaviour and it is also what
-       scripts/test-cluster.mjs checks, because the alternative — every worker
-       calling out to Secrets Manager on boot — is N times the latency and N
-       times the API calls for an answer that cannot differ. */
-    await secrets.load();
-
-    /* Prove the database answers before anything is served. AFTER secrets,
-       because on a managed database the connection string is one of them; and
-       before everything below, because attachBankAudio() and ensureSeedAdmin()
-       both write.
-
-       No catch, unlike the audio below: a process that binds the port and then
-       fails every request is worse than one that never came up, because a
-       health check watching the port alone would call it healthy. On SQLite
-       this is a no-op that returns the same shape, so there is no branch here. */
-    const dbInfo = await db.connectEngine();
-    if (dbInfo.engine !== 'sqlite') {
-      console.log(`[db] ${dbInfo.engine}: ${dbInfo.tables} tables, ${dbInfo.idTables} with an id column`);
-    }
-
-    /* The rubric, checked before anything can be marked against it.
-       A criterion with no bands does not throw and does not look wrong
-       downstream — it produces a plausible number on a real candidate's paper
-       with nothing behind it. Loud on the console rather than silent, and NOT
-       fatal: a paper half-marked is better than a server that will not start,
-       and an administrator who sees this can fix it before the next sitting. */
-    const rubricProblems = require('./server/rubric').validate();
-    if (rubricProblems.length) {
-      console.warn('[rubric] ' + rubricProblems.length + ' problem(s) — marking will be '
-        + 'unreliable until these are fixed:');
-      for (const line of rubricProblems.slice(0, 12)) console.warn('  · ' + line);
-      if (rubricProblems.length > 12) console.warn('  · … and ' + (rubricProblems.length - 12) + ' more');
-    }
-
-    /* The bank's own recordings, into whatever store this install uses. After
-       secrets, because S3 and GCS need their credentials; before listen(), because
-       an audio item served without its audio is a question nobody was asked.
-
-       Its own catch, and this is not decoration. The first version was a bare
-       await in front of the two lines below, so an unreachable bucket did not just
-       leave Part E silent - it stopped ensureSeedAdmin() and ensureDemoStudent()
-       from ever running, and the whole platform came up with nobody able to sign
-       in. Nothing about a recording should be able to do that. */
-    try {
-      await attachBankAudio();
-    } catch (e) {
-      console.error('[audio] the bank recordings could not be stored this boot: ' + (e && e.message));
-      console.error('        Parts E, F, G, H and J may play nothing until this is fixed.');
-    }
-
-    await A.ensureSeedAdmin();
-    await A.ensureDemoStudent();
-
-    /* The seed only writes the name on an empty install, so a database from
-       before the rename still prints the old one on every report. A name the
-       centre chose for itself is left alone. */
-    await q.run("UPDATE settings SET value='Test Prep' WHERE key='brand.name' AND value='VPET Prep'");
+  /* Before anything listens: a process that binds the port and then fails every
+     request is worse than one that never came up. */
+  const dbInfo = await db.connectEngine();
+  if (dbInfo.engine !== 'sqlite') {
+    console.log(`[db] ${dbInfo.engine}: ${dbInfo.tables} tables, ${dbInfo.idTables} with an id column`);
   }
 
-  /* The banner and the admin report belong to the boot, not to a socket. They
-     used to live in the listen() callback, which was the same thing while there
-     was one process and became four copies of both the moment there were four
-     — including four passes over the admin table to print the same warning. */
-  async function announce() {
+  /* A criterion with no bands does not throw: it produces a plausible number with
+     nothing behind it. Said on the console, not fatal. */
+  const rubricProblems = require('./server/rubric').validate();
+  if (rubricProblems.length) {
+    console.warn('[rubric] ' + rubricProblems.length + ' problem(s) — marking will be unreliable until these are fixed:');
+    for (const line of rubricProblems) console.warn('  · ' + line);
+  }
+
+  /* Its own catch: an unreachable bucket must not keep everybody from signing in. */
+  try {
+    await attachBankAudio();
+  } catch (e) {
+    console.error('[audio] the bank recordings could not be stored this boot: ' + (e && e.message));
+    console.error('        Parts E, F, G, H and J may play nothing until this is fixed.');
+  }
+
+  await A.ensureSeedAdmin();
+  startBackgroundJobs();
+
+  /* A crash exits non-zero so a supervisor restarts it; SIGTERM drains and exits 0. */
+  lifecycle.install(app.listen(PORT, async () => {
+    errors.note('start', 'Máy chủ khởi động');
     console.log(`Test Prep chạy tại http://localhost:${PORT}`);
     console.log(`  · Thí sinh:  http://localhost:${PORT}/`);
     console.log(`  · Quản trị:  http://localhost:${PORT}/admin/`);
     try { await A.reportAdminAccounts(); } catch (e) { console.error(e && e.message); }
-  }
-
-  /* Fork, if asked to. Returns true only in a supervisor, which from here on
-     serves nothing: it holds the listening socket for the workers, restarts one
-     that dies, and runs the jobs that must not be run four times. */
-  if (clustering.start({ log: console.log })) {
-    startBackgroundJobs();
-    await announce();
-    return;
-  }
-
-  /* A worker, or a single-process run. The single process is its own primary,
-     so it keeps the jobs; a worker must not touch them. */
-  if (clustering.isPrimary()) startBackgroundJobs();
-
-  const server = app.listen(PORT, async () => {
-    if (!clustering.isPrimary()) return console.log(`[cluster] worker ${process.pid} listening`);
-    await announce();
-  });
-
-  /* A crash exits non-zero so a supervisor restarts it; SIGTERM drains and exits 0.
-     See the note at the top of server/lifecycle.js. */
-  lifecycle.install(server);
+  }));
 })().catch(e => {
   console.error('The server could not start: ' + ((e && e.message) || e));
   process.exit(1);

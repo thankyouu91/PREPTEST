@@ -24,7 +24,8 @@
  */
 import { launchChromium } from './_browser.mjs';
 import { postWithCsrf } from './_csrf.mjs';
-import { DEMO_USER, DEMO_PASSWORD, ADMIN_USER, ADMIN_PASSWORD } from './_demo.mjs';
+import { codeFor, enterCode } from './_code.mjs';
+import { ADMIN_USER, ADMIN_PASSWORD } from './_demo.mjs';
 
 const BASE = process.env.BASE_URL || process.env.BASE || 'http://127.0.0.1:3000';
 const ORIGIN = new URL(BASE).origin;
@@ -45,10 +46,10 @@ const GONE = [
   '/prep/tai-khoan/', '/prep/bai-thi/vpet-b1-01/', '/prep/hoc/on-tap/', '/prep/hoc/tu-noi/'
 ];
 const GUEST = ['/', '/prep/offline/'];
-const LEARNER = ['/prep/lam-bai/', '/prep/ket-qua/:done/'];
+const LEARNER = ['/prep/lam-bai/', '/prep/ket-qua/'];
 const ADMIN = [
   '/admin/', '/admin/de-thi/', '/admin/de-thi/vpet-b1-01/', '/admin/format/', '/admin/ngan-hang/',
-  '/admin/hoc-vien/', '/admin/code/', '/admin/quan-tri/'
+  '/admin/code/', '/admin/quan-tri/'
 ];
 
 /* Redirects that are the design, not a broken link. */
@@ -88,8 +89,7 @@ const browser = await launchChromium();
 async function contextFor(who) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   if (who === 'learner') {
-    const r = await postWithCsrf(ctx, BASE, '/api/auth/login', { username: DEMO_USER, password: DEMO_PASSWORD });
-    ok(r.ok(), 'The learner signs in', String(r.status()));
+    await enterCode(ctx, BASE, (await codeFor('vpet-b1-01')).code);
   } else if (who === 'admin') {
     const r = await postWithCsrf(ctx, BASE, '/api/admin/login', { username: ADMIN_USER, password: ADMIN_PASSWORD });
     ok(r.ok(), 'The administrator signs in', String(r.status()));
@@ -143,7 +143,6 @@ async function crawl(who, paths) {
       const u = new URL(l.abs);
       if (u.origin !== ORIGIN) continue;                          // external — not ours to promise
       if (u.pathname.startsWith('/api/')) continue;               // downloads (CSV, PDF) are checked by their own suites
-      if (u.pathname.startsWith('/auth/')) continue;              // the OAuth round trip is a redirect by nature
       const key = u.pathname + u.search;
       if (!seen.has(key)) seen.set(key, { from: p, text: l.text });
     }
@@ -163,8 +162,6 @@ async function crawl(who, paths) {
          sign-in screen: that is the guard working, not a dead link. */
       else if (who !== 'learner' && path.startsWith('/prep/') && SIGN_IN.test(to)) fine = true;
       else if (who !== 'admin' && path.startsWith('/admin/') && SIGN_IN.test(to)) fine = true;
-      /* A signed-in learner opening a guest page is sent home, by design. */
-      else if (who === 'learner' && /^\/prep\/(dang-nhap|dang-ky|quen-mat-khau)\/$/.test(path) && to === '/prep/') fine = true;
     }
     if (!fine) {
       broken++;
@@ -177,20 +174,6 @@ async function crawl(who, paths) {
 }
 
 try {
-  /* The result screen needs a sitting that really exists for the demo account. */
-  let done = null;
-  {
-    const probeCtx = await contextFor('learner');
-    const list = await probeCtx.request.get(BASE + '/api/attempts');
-    if (list.ok()) {
-      const hit = ((await list.json()).items || []).find(a => a.status === 'submitted');
-      if (hit) done = hit.id;
-    }
-    await probeCtx.close();
-  }
-  const learnerPages = LEARNER.map(p => p.includes(':done') ? (done ? p.replace(':done', done) : null) : p).filter(Boolean);
-  if (!done) console.log('   (no handed-in sitting on the demo account: the result screen is skipped)');
-
   head('Removed learner pages redirect to /');
   for (const p of GONE) {
     const r = await fetch(BASE + p, { redirect: 'manual' });
@@ -198,11 +181,8 @@ try {
       p + ' → /', r.status + ' ' + r.headers.get('location'));
   }
   await crawl('guest', GUEST);
-  await crawl('learner', learnerPages);
+  await crawl('learner', LEARNER);
   await crawl('admin', ADMIN);
-
-  /* The plan's deep links (drills, revision, lessons) went with the learner
-     area; those pages now redirect to / and are checked as GONE above. */
 } catch (e) {
   fail++;
   console.log('\n✗ The suite threw: ' + (e && e.stack ? e.stack : e));

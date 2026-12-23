@@ -18,7 +18,8 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { DEMO_PASSWORD, ADMIN_PASSWORD } from './_demo.mjs';
+import { sit } from './_code.mjs';
+import { ADMIN_PASSWORD } from './_demo.mjs';
 
 /* Top level, not inside the try: the tidy-up in `finally` restores the default
    model, and a binding declared inside the try does not exist there. */
@@ -147,17 +148,13 @@ const admin = client();
 const student = client();
 
 /* The database directly, for the assertions about where a mark actually landed:
-   the result route's per-skill breakdown is a paid feature and would tie these
-   checks to a plan. */
+   the report shows skills, not items. */
 const { q } = await import('../server/db.js').then(m => m.default || m);
 
 try {
   head('Signing in');
   ok((await admin.req('POST', '/api/admin/login', { username: 'admin', password: ADMIN_PASSWORD })).status === 200,
     'Administrator sign-in');
-  ok((await student.req('POST', '/api/auth/login', { username: 'student', password: DEMO_PASSWORD })).status === 200,
-    'Student sign-in');
-
   /* ---------------------------------------------------------------- *
    * The key
    * ---------------------------------------------------------------- */
@@ -453,11 +450,9 @@ try {
    * ---------------------------------------------------------------- */
   head('A paper, from submit to band');
 
-  const cur = await student.req('GET', '/api/attempts/current');
-  if (cur.data && cur.data.attempt) await student.req('POST', '/api/attempts/' + cur.data.attempt.id + '/submit');
-
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
-  ok(r.status === 201, 'A sitting opens', 'status ' + r.status);
+  r = await sit(student, 'vpet-b1-01');
+  ok(r.status === 200, 'A sitting opens', 'status ' + r.status);
+  const tin = r.tin;
   const att = r.data.attempt;
 
   /* Answer the writing parts, and only those - the point is what happens to the
@@ -489,10 +484,7 @@ try {
   ok(r.status === 200, 'The marking pass runs', JSON.stringify(r.data));
   ok(r.data.marked >= 5, 'Every writing answer came back marked', JSON.stringify(r.data));
 
-  /* The per-skill breakdown on the result route is a paid feature, so it is not
-     the place to check that marking happened - a plan change would break this
-     test for a reason that has nothing to do with marking. attempt_scores is
-     where the marks actually land. */
+  /* attempt_scores is where the marks actually land. */
   const scoreOf = async (id, skill) =>
     q.get('SELECT scaled, pending, raw_earned, raw_max FROM attempt_scores WHERE attempt_id=? AND skill=?', id, skill);
 
@@ -519,18 +511,17 @@ try {
     'And each one says why it scored nothing',
     JSON.stringify(spokenNotes.map(n => n.mark_note)).slice(0, 160));
 
-  r = await student.req('GET', '/api/attempts/' + att.id + '/result');
-  ok(r.status === 200, 'The candidate can read their result', 'status ' + r.status);
+  r = await student.req('GET', '/api/report/' + tin);
+  ok(r.status === 200, 'The candidate can read their report', 'status ' + r.status);
   /* The line this whole feature was built for. Before it, `overall` was null on
      every paper anybody had ever submitted, permanently. */
-  ok(r.data.overall != null && r.data.pending === false,
-    'The paper has an overall mark',
-    JSON.stringify({ overall: r.data.overall, pending: r.data.pending }));
+  ok(r.data.status === 'ready' && r.data.overall && r.data.overall.gse > 0,
+    'The report has an overall mark', JSON.stringify({ overall: r.data.overall, status: r.data.status }));
 
   head('Failure never becomes a zero');
 
   /* A second paper, marked by a model that answers with prose. */
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
+  r = await sit(student, 'vpet-b1-01');
   const att2 = r.data.attempt;
   const pD = att2.parts.find(p => p.part === 'D');
   await student.req('POST', '/api/attempts/' + att2.id + '/parts/' + pD.sectionId + '/start');
@@ -566,7 +557,7 @@ try {
   /* The blocker this whole feature exists to end: one item nobody answered used
      to have no row at all, so it could never be marked, so its skill stayed
      pending, so the band never appeared. */
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
+  r = await sit(student, 'vpet-b1-01');
   const att3 = r.data.attempt;
   const pB = att3.parts.find(p => p.part === 'B');
   await student.req('POST', '/api/attempts/' + att3.id + '/parts/' + pB.sectionId + '/start');
@@ -622,7 +613,7 @@ try {
      waits ten minutes for a sweep is a test nobody runs. */
   const aiRun = await import('../server/ai-marking-run.js').then(m => m.default || m);
 
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
+  r = await sit(student, 'vpet-b1-01');
   const att4 = r.data.attempt;
   const pD4 = att4.parts.find(p => p.part === 'D');
   await student.req('POST', '/api/attempts/' + att4.id + '/parts/' + pD4.sectionId + '/start');
@@ -650,11 +641,27 @@ try {
   ok(!dueIds.includes(att4.id), 'It is not swept again immediately - the backoff holds it',
     JSON.stringify(dueIds).slice(0, 80));
 
+  /* "Too many requests" is about the provider, not the paper. Counted as failures,
+     a busy exam day would push a paper up the ladder to a wait of 24 hours. */
+  await admin.req('POST', '/api/admin/attempts/' + att4.id + '/mark', {});
+  await admin.req('POST', '/api/admin/attempts/' + att4.id + '/mark', {});
+  bl = await q.get('SELECT tries, next_try FROM ai_marking_backlog WHERE attempt_id=?', att4.id);
+  ok(bl && bl.tries === 1 && Date.parse(bl.next_try) - Date.now() < 90e3,
+    'A paper turned away for the rate waits about a minute, however often it happens', JSON.stringify(bl));
+
+  /* Several machines take papers from this one list. */
+  const taken = await Promise.all([1, 2, 3, 4].map(() => aiRun.claim(att4.id)));
+  ok(taken.filter(Boolean).length === 1, 'Four markers ask for one paper and exactly one gets it', JSON.stringify(taken));
+  ok(await aiRun.load() >= 1, 'A paper being marked still counts as work in hand');
+  r = await admin.req('POST', '/api/admin/attempts/' + att4.id + '/mark', {});
+  ok(r.data.marked === 0 && r.data.left >= 2, 'Marking it by hand meanwhile does not start a second pass', JSON.stringify(r.data));
+
   /* Wind the clock back rather than wait for it. */
   await q.run('UPDATE ai_marking_backlog SET next_try=? WHERE attempt_id=?',
     new Date(Date.now() - 60e3).toISOString(), att4.id);
   dueIds = (await aiRun.due(500)).map(x => x.id);
-  ok(dueIds.includes(att4.id), 'Once the wait is over it is due again', JSON.stringify(dueIds).slice(0, 80));
+  ok(dueIds.includes(att4.id), 'Once the wait is over it is due again, even if the marker that had it died',
+    JSON.stringify(dueIds).slice(0, 80));
 
   ok(aiRun.BACKOFF_MIN.length > 1
     && aiRun.BACKOFF_MIN.every((v, i, a) => i === 0 || v >= a[i - 1]),
@@ -692,7 +699,7 @@ try {
   r = await admin.req('GET', '/api/admin/ai');
   ok(r.data.ai.hasSttKey === true, 'A transcription service is configured', JSON.stringify(r.data.ai.hasSttKey));
 
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
+  r = await sit(student, 'vpet-b1-01');
   const att6 = r.data.attempt;
   const pH = att6.parts.find(p => p.part === 'H');
   await student.req('POST', '/api/attempts/' + att6.id + '/parts/' + pH.sectionId + '/start');
@@ -751,7 +758,7 @@ try {
 
   /* And with real words, the rubric marks it and says what it marked. */
   heard = 'The delivery is late so I moved the installation to Thursday.';
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
+  r = await sit(student, 'vpet-b1-01');
   const att7 = r.data.attempt;
   const pH7 = att7.parts.find(p => p.part === 'H');
   await student.req('POST', '/api/attempts/' + att7.id + '/parts/' + pH7.sectionId + '/start');
@@ -764,17 +771,10 @@ try {
     'SELECT earned, mark_note FROM attempt_answers WHERE attempt_id=? AND question_id=?',
     att7.id, spoken7.questionId);
   ok(marked7 && marked7.earned > 0, 'A recording with words in it is marked', JSON.stringify(marked7));
-  /* The disclosure exists because nobody listened to this person's voice. It has
-     to reach the candidate, not just the rubric. */
+  /* The disclosure exists because nobody listened to this person's voice. */
   ok(marked7 && /transcript/i.test(marked7.mark_note || ''),
     'And the mark says it was made from a transcript, not from the voice',
     marked7 && marked7.mark_note);
-
-  r = await student.req('GET', '/api/attempts/' + att7.id + '/result');
-  const notes = (r.data.parts || []).flatMap(p => p.items || []).map(i => i.note).filter(Boolean);
-  ok(notes.some(n => /transcript/i.test(n)),
-    'The result the candidate reads carries that note, rather than dropping it',
-    JSON.stringify(notes.slice(0, 2)).slice(0, 160));
 
   /* The exam path sniffs the bytes before it names the file. */
   const lastStt = seen.filter(s => /transcriptions/.test(s.url)).pop();
@@ -810,7 +810,7 @@ try {
   r = await admin.req('POST', '/api/admin/tests/' + hPaper + '/status', { status: 'published' });
   ok(r.status === 200, 'On a paper of its own', JSON.stringify(r.data));
 
-  r = await student.req('POST', '/api/attempts', { testId: hPaper });
+  r = await sit(student, hPaper);
   const attH = r.data && r.data.attempt;
   ok(!!attH, 'The student sits it', JSON.stringify(r.data).slice(0, 120));
   if (attH) {
@@ -861,7 +861,7 @@ try {
   head('The papers finished before there was a key');
 
   await admin.req('PUT', '/api/admin/ai', { apiKey: '' });
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
+  r = await sit(student, 'vpet-b1-01');
   const att5 = r.data.attempt;
   const pD5 = att5.parts.find(p => p.part === 'D');
   await student.req('POST', '/api/attempts/' + att5.id + '/parts/' + pD5.sectionId + '/start');
@@ -876,10 +876,10 @@ try {
   ok((await aiRun.sweep()).skipped === 'no-key', 'And a sweep with no key does nothing at all');
 
   await admin.req('PUT', '/api/admin/ai', { baseUrl: STUB, model: 'stub-model', apiKey: KEY });
-  dueIds = (await aiRun.due(500)).map(x => x.id);
-  ok(dueIds.includes(att5.id),
-    'The moment a key exists, the paper is due a pass without anyone touching it',
-    JSON.stringify(dueIds).slice(0, 80));
+  bl = await q.get('SELECT next_try FROM ai_marking_backlog WHERE attempt_id=?', att5.id);
+  ok(bl && Date.parse(bl.next_try) - Date.now() < 60e3,
+    'Once a key exists, the paper is on the list and due within the minute, without anyone touching it',
+    JSON.stringify(bl));
 
   r = await admin.req('POST', '/api/admin/attempts/' + att5.id + '/mark', {});
   const done5 = await q.get(
@@ -888,7 +888,7 @@ try {
     'And it is marked - the historical backlog clears itself', JSON.stringify(done5));
 
   head('Only the owner touches the key');
-  /* The demo student is not an administrator at all; the sharper case is an
+  /* A candidate is not an administrator at all; the sharper case is an
      administrator who is not the owner, which the admin suite covers for other
      routes. Here: an unauthenticated caller must get nowhere. */
   const stranger = client();

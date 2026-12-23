@@ -1,6 +1,7 @@
 // Cloudflare Worker + Container for testprep.cdimexedu.site (Test Prep).
 // The Worker forwards every request to ONE always-warm container that runs the
-// repo's Dockerfile (Express app). All state lives in Supabase (DATABASE_URL);
+// repo's Dockerfile (Express app), and starts marking containers when papers
+// queue up. All state lives in Supabase (DATABASE_URL);
 // the container disk is ephemeral. Secrets: `npx wrangler secret put NAME`
 // (every string secret/var is passed into the container as an env var).
 {
@@ -17,8 +18,18 @@
   // never reach the container. HTML is left out (public/.assetsignore): it needs
   // a nonce and the sign-in guards.
   "assets": { "directory": "../public", "html_handling": "none" },
-  // Pings the container every 5 min so it never idles out (keeps it warm).
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Every minute: keeps the container warm and starts or feeds the markers.
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    // 37 calls a paper, about $0.12: 40,000 is some 1,080 papers, or $125, in any
+    // 24 hours. The default of 6,000 stopped marking after 160.
+    "AI_CALLS_PER_DAY": "40000",
+    // The database is 80 ms away, so ten connections were 125 queries a second.
+    // The pooler takes 200 from everybody together.
+    "PG_POOL_MAX": "40",
+    // Papers the site marks by itself until the markers are up. They set their own.
+    "MARK_CONCURRENCY": "20"
+  },
   "containers": [
     {
       "class_name": "App",

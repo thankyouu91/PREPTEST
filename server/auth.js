@@ -92,35 +92,6 @@ function arrivedOverTls(req) {
   return String(claimed || '').split(',')[0].trim().toLowerCase() === 'https';
 }
 
-/**
- * Is this a real deployment serving real people — whatever NODE_ENV says?
- *
- * The same question `cookieIsSecure()` asks, and it exists for the same reason:
- * on 26/08/2026 this deployment lost NODE_ENV to a file-permission mistake and
- * nothing announced it. A missing variable downgrading a cookie was bad; a
- * missing variable deciding whether the server hands password-RESET TOKENS to
- * anonymous callers (see deliverLink() in server/user-api.js) is an account
- * takeover for every learner whose e-mail address somebody knows.
- *
- * So three independent signals, any of which means "not a laptop":
- *   · NODE_ENV says production;
- *   · the request demonstrably arrived over TLS;
- *   · the Host is a name somebody had to register, rather than a loopback one.
- *
- * Wrong in the safe direction on a dev box reached by LAN address: links stop
- * appearing, and AUTH_DEV_LINKS=1 turns them back on deliberately.
- */
-function publicDeployment(req) {
-  if ((process.env.NODE_ENV || '') === 'production') return true;
-  if (arrivedOverTls(req)) return true;
-  const host = String((req && req.headers && req.headers.host) || '')
-    .replace(/^\[|\]$/g, '').split(':')[0].toLowerCase();
-  if (!host) return false;
-  if (host === 'localhost' || host === '::1' || /^127\./.test(host)) return false;
-  if (host.endsWith('.local') || host.endsWith('.localhost')) return false;
-  return true;
-}
-
 /* Secure on in production, without needing a second switch — and on any request
    that actually came over TLS, whether or not the environment says so.
  *
@@ -150,11 +121,7 @@ function cookieIsSecure(env, req) {
 
 function setCookie(res, name, value, opts) {
   opts = opts || {};
-  /* Strict by default. The one caller that overrides it is the OAuth state
-     cookie: a Strict cookie is withheld when the browser comes back from
-     Google, which is a cross-site navigation, so that flow needs Lax. */
-  const sameSite = opts.sameSite === 'Lax' ? 'Lax' : 'Strict';
-  const bits = [`${name}=${encodeURIComponent(value)}`, 'Path=/', `SameSite=${sameSite}`];
+  const bits = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'SameSite=Strict'];
   if (opts.httpOnly !== false) bits.push('HttpOnly');
   if (opts.maxAge != null) bits.push('Max-Age=' + opts.maxAge);
   /* res.req is Express's back-reference to the request being answered. Reading
@@ -207,12 +174,12 @@ async function currentAdmin(req) {
 async function purgeSessions() {
   await q.run('DELETE FROM sessions WHERE expires_at <= ?', nowISO());
   await q.run('DELETE FROM user_sessions WHERE expires_at <= ?', nowISO());
-  await q.run('DELETE FROM user_tokens WHERE expires_at <= ?', nowISO());
   /* Throttle rows are the only table here that grows with ordinary traffic
      rather than with people, so it is the one that needs sweeping rather than
      merely tidying. The longest window any caller asks for is an hour, so two
      hours is well clear of anything still being counted. */
   await q.run('DELETE FROM throttle_hits WHERE at <= ?', new Date(Date.now() - 2 * 3600e3).toISOString());
+  await require('./error-log').purge();
   await q.run('DELETE FROM throttle_locks WHERE locked_until IS NOT NULL AND locked_until <= ?', nowISO());
 }
 
@@ -222,64 +189,20 @@ async function purgeSessions() {
    mechanism: a 32-byte token, only its hash stored, HttpOnly + SameSite=Strict. */
 const USER_SESSION_DAYS = 14;
 
-/**
- * An administrator's "view as student" session, in hours rather than weeks.
- *
- * The preview is a REAL session on the demo student — that is what makes it a
- * useful preview — and it used to be issued for the full fortnight, which is
- * how it stops being a preview and becomes a trap. An administrator looks at
- * the student site once, closes the tab, and their browser is quietly signed in
- * as `student` for two weeks. Everything they then do in the student area is
- * recorded against that account and is CORRECT to be: the session says student,
- * so the work is student's. Nothing in the database looks wrong, which is
- * exactly why this is hard to see from the data — the misattribution happened
- * in the browser, a fortnight earlier.
- *
- * Two hours is long enough to walk the platform and short enough that it cannot
- * survive to the next sitting.
- */
-const PREVIEW_SESSION_HOURS = 2;
-
-/**
- * @param {object} [opts] `{preview: true}` for the administrator's view-as
- *   session: shorter life, and the banner cookie raised to match.
- */
-async function createUserSession(userId, req, res, opts) {
-  const preview = !!(opts && opts.preview);
+async function createUserSession(userId, req, res) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const maxAge = preview ? PREVIEW_SESSION_HOURS * 3600 : USER_SESSION_DAYS * 86400;
+  const maxAge = USER_SESSION_DAYS * 86400;
   const expires = new Date(Date.now() + maxAge * 1000).toISOString();
   await q.run('INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at, ip, ua) VALUES (?,?,?,?,?,?)',
     sha256(token), userId, nowISO(), expires, req.ip || null, (req.headers['user-agent'] || '').slice(0, 200));
+  remember(sha256(token), userId);
   setCookie(res, 'prep_user', token, { maxAge });
   setCookie(res, 'prep_csrf', crypto.randomBytes(24).toString('base64url'), { httpOnly: false, maxAge });
-  /* The flag is set HERE, with the session it describes, and that is the whole
-     point of moving it: it was raised beside the preview and cleared only on
-     sign-OUT, so signing in as somebody else left it standing. The next learner
-     to use that browser — a brand new account, on the machine the platform is
-     demonstrated from — read "you are previewing as a student" across their own
-     dashboard, which reads as their account being tangled up with the demo
-     account's. Now every sign-in states the answer, and an ordinary one states
-     `false`. */
-  setPreviewFlag(res, preview, maxAge);
   return token;
 }
 
-/* Every HTML page carries a CSRF token, whether or not anybody is signed in.
-
-   It used to be minted only on a successful sign-in, which left a guest with
-   nothing to double-submit — so register, both sign-ins, forgot, reset and
-   verify all had to sit outside csrfGuard and be declared as exceptions. Those
-   endpoints were not actually reachable cross-site (express.json() refuses a
-   form body, and a JSON body needs a CORS preflight this server never answers),
-   but that is an accident of two unrelated choices rather than a guard. Adding
-   express.urlencoded() one day, or a CORS header for a mobile client, would
-   quietly turn the accident into a hole.
-
-   The token is not an authenticator, so a long life costs nothing; it matches
-   the user session so a tab left open overnight still submits. Signing in
-   rotates it, which is what stops a token planted before sign-in from being
-   carried into the session. */
+/* Every HTML page carries a CSRF token, signed in or not, so csrfGuard covers
+   entering a code and signing in too. Those rotate it. */
 function ensureCsrfCookie(req, res) {
   if (parseCookies(req).prep_csrf) return false;
   setCookie(res, 'prep_csrf', crypto.randomBytes(24).toString('base64url'),
@@ -287,49 +210,30 @@ function ensureCsrfCookie(req, res) {
   return true;
 }
 
-async function destroyUserSession(req, res) {
-  const token = parseCookies(req).prep_user;
-  if (token) await q.run('DELETE FROM user_sessions WHERE token_hash=?', sha256(token));
-  setCookie(res, 'prep_user', '', { maxAge: 0 });
-  setCookie(res, 'prep_csrf', '', { httpOnly: false, maxAge: 0 });
-  /* Signing out also ends an admin's "view as student" preview, so the banner
-     never lingers on a page that is no longer a preview. Harmless for a normal
-     student, who never carries this flag. */
-  setPreviewFlag(res, false);
-}
-
-/* The "view as student" flag. Deliberately NOT HttpOnly: it drives a banner on
-   the student pages and carries nothing sensitive — the actual preview is the
-   prep_user session set alongside it, which IS HttpOnly.
-   `maxAge` is the session's, passed in rather than recomputed, so the banner and
-   the thing it is describing can never outlive one another. */
-function setPreviewFlag(res, on, maxAge) {
-  setCookie(res, 'prep_preview', on ? '1' : '',
-    { httpOnly: false, maxAge: on ? (maxAge || PREVIEW_SESSION_HOURS * 3600) : 0 });
-}
-
-/** Sign out every device — used after a password change or reset */
-async function dropUserSessions(userId) {
-  await q.run('DELETE FROM user_sessions WHERE user_id=?', userId);
-}
+/* Who a candidate's cookie belongs to never changes, and every click asks. The
+   sitting itself is checked in the database each time (server/exam-api.js), so a
+   session remembered a few minutes too long opens nothing. Administrators are not
+   remembered: signing one out has to work at once. */
+const REMEMBER_MS = 5 * 60e3;
+const remembered = new Map();                    // token hash → { id, until }
 
 async function currentUser(req) {
   const token = parseCookies(req).prep_user;
   if (!token) return null;
+  const hash = sha256(token);
+  const known = remembered.get(hash);
+  if (known && known.until > Date.now()) return { id: known.id };
   const row = await q.get(
-    `SELECT u.id, u.username, u.email, u.name, u.verified, u.status, u.interests_json, s.expires_at
-       FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ?`, sha256(token));
-  if (!row) return null;
-  if (row.expires_at <= nowISO()) {
-    await q.run('DELETE FROM user_sessions WHERE token_hash=?', sha256(token));
-    return null;
-  }
-  if (row.status !== 'active') return null;        // a locked account voids the session
-  return {
-    id: row.id, username: row.username, email: row.email, name: row.name,
-    verified: !!row.verified, interests: JSON.parse(row.interests_json || '[]')
-  };
+    `SELECT u.id FROM user_sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`, hash, nowISO());
+  if (!row) { remembered.delete(hash); return null; }
+  remember(hash, row.id);
+  return { id: row.id };
+}
+
+function remember(hash, id) {
+  if (remembered.size > 10000) remembered.clear();
+  remembered.set(hash, { id, until: Date.now() + REMEMBER_MS });
 }
 
 async function requireUser(req, res, next) {
@@ -358,10 +262,7 @@ const LOCK_MS = 15 * 60e3;
  * variable the test gate could raise, on the theory that the gate's own
  * deliberate wrong passwords were locking an account a later step needed. They
  * are not: the bucket below is IP × USERNAME, so each throwaway name in the
- * suite carries its own count and none of them touch the demo student. What a
- * raisable ceiling did instead was silently disable
- * scripts/test-user-api.mjs's brute-force checks - the two that exist to prove
- * this constant does anything. A number the gate can turn off is a number the
+ * suite carries its own count. A number the gate can turn off is a number the
  * gate stops testing.
  */
 const MAX_ATTEMPTS = 5;
@@ -406,14 +307,8 @@ async function clearAllLocks() {
    range is race-free between processes in a way that read-modify-write on a
    shared row is not. */
 
-/** Returns 0 while there is room, or the seconds to wait once the cap is hit. Spends one. */
-async function rateLimit(key, max, windowMs) {
-  const wait = await rateLimitPeek(key, max, windowMs);
-  if (!wait) await rateLimitNote(key);
-  return wait;
-}
-
-/** Like rateLimit but spends NOTHING — for when only a successful action should count. */
+/** Returns 0 while there is room, or the seconds to wait once the cap is hit.
+    Spends nothing: the caller calls rateLimitNote() for what should count. */
 async function rateLimitPeek(key, max, windowMs) {
   const now = Date.now();
   const cutoff = new Date(now - windowMs).toISOString();
@@ -424,7 +319,7 @@ async function rateLimitPeek(key, max, windowMs) {
      0.094 ms against a fresh bucket, 0.106 ms with 145,200 rows in it — because
      `idx_throttle_hits (bucket, at)` means aged-out rows are never visited, and
      because a bucket cannot hold more than `max` rows INSIDE the window: at the
-     cap, rateLimit() stops calling rateLimitNote(). The scan is already bounded
+     cap, its callers stop calling rateLimitNote(). The scan is already bounded
      by the cap itself. Left alone. */
   const hits = await q.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=? AND at > ?', key, cutoff);
   if (hits < max) return 0;
@@ -496,41 +391,11 @@ async function issueRecoveryCodes(adminId, howMany = 10) {
 const recoveryCodesLeft = async adminId =>
   await q.val('SELECT COUNT(*) c FROM admin_recovery_codes WHERE admin_id=? AND used_at IS NULL', adminId);
 
-/* ------------------ Single-use tokens sent by email ------------------ */
-const TOKEN_HOURS = { verify: 48, reset: 2 };
-
-/** Mint a token for a user; returns the raw string (this once), the database keeps its hash. */
-async function issueToken(userId, kind) {
-  const hours = TOKEN_HOURS[kind] || 2;
-  const token = crypto.randomBytes(32).toString('base64url');
-  await q.run('DELETE FROM user_tokens WHERE user_id=? AND kind=? AND used_at IS NULL', userId, kind);
-  await q.run('INSERT INTO user_tokens (token_hash, user_id, kind, created_at, expires_at) VALUES (?,?,?,?,?)',
-    sha256(token), userId, kind, nowISO(), new Date(Date.now() + hours * 3600e3).toISOString());
-  return token;
-}
-
-/** Exchange a token for a user_id and mark it used. Returns null if wrong, expired or spent. */
-async function consumeToken(token, kind) {
-  if (!token) return null;
-  const hash = sha256(String(token));
-  const row = await q.get('SELECT * FROM user_tokens WHERE token_hash=? AND kind=?', hash, kind);
-  if (!row || row.used_at || row.expires_at <= nowISO()) return null;
-  await q.run('UPDATE user_tokens SET used_at=? WHERE token_hash=?', nowISO(), hash);
-  return row.user_id;
-}
-
 /* ------------------------------ Middleware ------------------------------ */
 async function requireAdmin(req, res, next) {
   const admin = await currentAdmin(req);
   if (!admin) return res.status(401).json({ error: 'Not signed in, or the session has expired.' });
   req.admin = admin;
-  next();
-}
-
-function requireOwner(req, res, next) {
-  if (!req.admin || req.admin.role !== 'owner') {
-    return res.status(403).json({ error: 'Only the owner account can do that.' });
-  }
   next();
 }
 
@@ -545,58 +410,11 @@ function csrfGuard(req, res, next) {
   next();
 }
 
-/* ------------------------ What an account may look like ------------------------
-   Here rather than in server/user-api.js because there are now two ways an
-   account comes into being: a student registering, and an administrator making
-   one for them. Two copies of "is this a valid password" is two rules that
-   drift, and the one that drifts is always the one nobody is looking at. */
-
-/** Deliberately loose: the real test of an address is whether mail arrives. */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-/**
- * A username nobody holds yet, derived from an email address.
- *
- * Moved here from server/google-auth.js when a second caller appeared: an
- * administrator creating an account needs exactly the same thing, and Google
- * sign-in is a strange place for a general account helper to live.
- */
-async function freeUsername(email) {
-  let base = String(email).split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '');
-  if (base.length < 3) base = 'student' + base;
-  base = base.slice(0, 24);
-  if (!await q.val('SELECT 1 FROM users WHERE lower(username)=?', base)) return base;
-  for (let i = 2; i < 1000; i++) {
-    const candidate = `${base}${i}`;
-    if (!await q.val('SELECT 1 FROM users WHERE lower(username)=?', candidate)) return candidate;
-  }
-  return `${base}${crypto.randomBytes(4).toString('hex')}`;
-}
-
 /** Password rule: at least 8 characters, with both letters and digits. */
 function passwordProblem(pw) {
   if (typeof pw !== 'string' || pw.length < 8) return 'Password needs at least 8 characters.';
   if (pw.length > 200) return 'That password is too long.';
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'Password needs both letters and numbers.';
-  return null;
-}
-
-/* A Vietnamese phone number: ten digits starting with 0, or the same with a
-   +84 / 84 country prefix. Stored in the local 0-prefixed form so a number
-   entered three different ways is one value in the database (and one match when
-   a code is bound to the account that holds it). */
-const PHONE_RE = /^(0\d{9}|(?:\+?84)\d{9})$/;
-function normalizePhone(phone) {
-  let p = String(phone == null ? '' : phone).replace(/[\s.\-()]/g, '');
-  if (p.startsWith('+84')) p = '0' + p.slice(3);
-  else if (p.startsWith('84') && p.length === 11) p = '0' + p.slice(2);
-  return p;
-}
-/** Returns a message when the phone is missing or malformed, else null. */
-function phoneProblem(phone) {
-  const p = String(phone == null ? '' : phone).replace(/[\s.\-()]/g, '');
-  if (!p) return 'Please enter your phone number.';
-  if (!PHONE_RE.test(p)) return 'That phone number does not look right — a Vietnamese number, e.g. 0912345678.';
   return null;
 }
 
@@ -628,8 +446,10 @@ async function ensureSeedAdmin() {
   const username = process.env.ADMIN_USERNAME || 'admin';
   const password = envPw || generatedPassword();
 
-  await q.run('INSERT INTO admins (username,name,pass_hash,role,active,created_at) VALUES (?,?,?,?,1,?)',
+  /* Another server starting at the same moment may have made it already. */
+  const made = await q.run('INSERT OR IGNORE INTO admins (username,name,pass_hash,role,active,created_at) VALUES (?,?,?,?,1,?)',
     username, process.env.ADMIN_NAME || 'Administrator', hashPassword(password), 'owner', nowISO());
+  if (!made.changes) return null;
   await audit(null, 'admin.seed', 'admins/' + username, { source: envPw ? 'env' : 'default-dev' });
 
   if (!envPw) {
@@ -641,72 +461,6 @@ async function ensureSeedAdmin() {
     );
   }
   return { username, password: envPw ? null : password };
-}
-
-/* ------------- The demo student account -------------
-   The seed creates user 'student' with no password. Outside production a demo
-   password is set so the sign-in flow can be exercised; in production it stays
-   empty, so nobody can sign in to the sample account.
-
-   This function once only set the password when pass_hash was empty, so the
-   moment the password drifted from the README — changed by hand, or by an old
-   test run — it stayed wrong forever and said nothing, and someone following
-   the README simply could not sign in. Now, outside production, every boot
-   pulls the demo account back to what the documentation says and prints a line
-   only when something actually changed.
-
-   The display name is reconciled for the same reason, not for tidiness: it is
-   seeded once, it shows in the chrome greeting on every signed-in screen, and
-   an existing data/prep.sqlite would otherwise keep the old value forever no
-   matter what the seed says. */
-const DEMO_STUDENT_NAME = 'Demo Student';
-const DEMO_STUDENT_USER = 'student';
-
-/**
- * The demo student's password, from the environment, or nothing.
- *
- * It used to be a constant in this file, which meant the repository published a
- * working login for every install — and the sign-in page printed it on screen
- * with a button to fill it in. A demo account is a convenience for whoever runs
- * the platform; it is not something to hand to everyone who can read the
- * source. Set DEMO_STUDENT_PASSWORD to have one, or use
- * `node scripts/accounts.js reset-student <password>` to set it once by hand.
- */
-function demoStudentPassword() {
-  const pw = process.env.DEMO_STUDENT_PASSWORD || '';
-  return pw.length >= 10 ? pw : '';
-}
-
-/**
- * Keep the demo student usable, if one is configured.
- *
- * With no DEMO_STUDENT_PASSWORD this does nothing at all: the account keeps
- * whatever password it has, and a fresh install has no way into it until
- * somebody sets one. That is the point — silence here is the secure default.
- */
-async function ensureDemoStudent() {
-  if (process.env.NODE_ENV === 'production') return false;
-  const wanted = demoStudentPassword();
-  if (!wanted) return false;
-  const u = await q.get('SELECT id, pass_hash, verified, status, name FROM users WHERE username=?',
-    DEMO_STUDENT_USER);
-  if (!u) return false;
-
-  const passwordOk = u.pass_hash && verifyPassword(wanted, u.pass_hash);
-  const stateOk = u.verified === 1 && u.status === 'active';
-  const nameOk = u.name === DEMO_STUDENT_NAME;
-  if (passwordOk && stateOk && nameOk) return false;
-
-  await q.run("UPDATE users SET pass_hash=?, verified=1, status='active', name=? WHERE id=?",
-    hashPassword(wanted), DEMO_STUDENT_NAME, u.id);
-  /* The password is NOT printed. Whoever set the environment variable already
-     knows it, and a log line is a place a credential outlives its usefulness. */
-  console.warn(
-    '\n⚠  The demo student account was reset to DEMO_STUDENT_PASSWORD (username: ' +
-    DEMO_STUDENT_USER + ').' +
-    '\n   Outside production only; without that variable the account is left alone.\n'
-  );
-  return true;
 }
 
 /** Remind the operator which administrator accounts exist, so nobody is left guessing.
@@ -721,16 +475,12 @@ async function reportAdminAccounts() {
 
 module.exports = {
   hashPassword, verifyPassword,
-  parseCookies, setCookie, cookieIsSecure, arrivedOverTls, publicDeployment,
+  parseCookies, setCookie, cookieIsSecure, arrivedOverTls,
   createSession, destroySession, currentAdmin, purgeSessions,
-  createUserSession, destroyUserSession, dropUserSessions, currentUser, requireUser,
-  ensureCsrfCookie, setPreviewFlag,
+  createUserSession, currentUser, requireUser, ensureCsrfCookie,
   throttleKey, isLocked, noteFailure, clearFailures, clearAllLocks,
   totpEnabled, verifySecondFactor, issueRecoveryCodes, recoveryCodesLeft,
-  rateLimit, rateLimitPeek, rateLimitNote,
-  issueToken, consumeToken,
-  requireAdmin, requireOwner, csrfGuard,
-  ensureSeedAdmin, ensureDemoStudent, reportAdminAccounts,
-  demoStudentPassword, DEMO_STUDENT_USER, DEMO_STUDENT_NAME, generatedPassword,
-  EMAIL_RE, passwordProblem, freeUsername, PHONE_RE, phoneProblem, normalizePhone
+  rateLimitPeek, rateLimitNote,
+  requireAdmin, csrfGuard,
+  ensureSeedAdmin, reportAdminAccounts, generatedPassword, passwordProblem
 };

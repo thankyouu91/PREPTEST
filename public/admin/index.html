@@ -176,6 +176,28 @@
     }).join('');
   }
 
+  /* ---------- Daily report ---------- */
+  const SOURCE = { server: 'Máy chủ báo lỗi', slow: 'Trả lời quá 3 giây', marking: 'Chấm điểm', browser: 'Máy thí sinh', crash: 'Máy chủ dừng đột ngột', start: 'Máy chủ khởi động' };
+  const dm = day => day.slice(8) + '/' + day.slice(5, 7);
+  function dailyBlock(list) {
+    const th = (t, cls) => '<th class="font-bold px-4 py-3 whitespace-nowrap ' + (cls || 'text-right') + '">' + t + '</th>';
+    const td = v => '<td class="px-4 py-3 text-right">' + v + '</td>';
+    const trouble = list.filter(d => d.list.length);
+    return '<div class="px-6 pt-6 pb-4"><h2 id="h-daily" class="text-lg font-extrabold tracking-tight">Báo cáo hằng ngày</h2>' +
+        '<p class="text-[13px] text-muted mt-1">Bảy ngày gần nhất, giờ Việt Nam. Bài được tính là chấm trễ khi quá 10 phút sau lúc nộp vẫn chưa có đủ điểm.</p></div>' +
+      '<div class="overflow-x-auto"><table class="w-full text-[14px]"><thead><tr class="text-[12px] uppercase tracking-wide text-muted border-y border-line bg-surface">' +
+        th('Ngày', 'text-left') + th('Vào thi') + th('Nộp bài') + th('Đủ điểm') + th('Chấm lâu nhất') + th('Chấm trễ') + th('Lỗi') + '</tr></thead><tbody>' +
+      list.map(d => '<tr class="border-b border-line last:border-0" data-day="' + AD.esc(d.day) + '"><td class="px-4 py-3 font-bold">' + dm(d.day) + '</td>' +
+        td(AD.num(d.started)) + td(AD.num(d.submitted)) + td(AD.num(d.marked)) + td(d.submitted ? AD.num(d.slowestMin) + ' phút' : '–') +
+        td(d.late ? '<span class="badge badge-danger">' + AD.num(d.late) + '</span>' : '0') +
+        td(d.errors ? '<span class="badge badge-danger">' + AD.num(d.errors) + '</span>' : '0') + '</tr>').join('') +
+      '</tbody></table></div>' +
+      trouble.map((d, i) => '<details class="border-t border-line px-6 py-3"' + (i ? '' : ' open') + '><summary class="cursor-pointer text-[13px] font-bold">Ghi nhận ngày ' + dm(d.day) + '</summary>' +
+        '<ul class="grid gap-1.5 mt-2">' + d.list.map(e => '<li class="text-[13px]"><b>' + AD.num(e.n) + ' lần</b> · ' + AD.esc(SOURCE[e.source] || e.source) +
+          ' · <span class="break-words">' + AD.esc(e.message) + '</span> <span class="text-muted">· lần cuối ' + hm(e.lastAt) + '</span></li>').join('') +
+        '</ul></details>').join('');
+  }
+
   async function refreshLive() {
     const box = AD.qs('#live');
     if (!box) return;
@@ -221,6 +243,7 @@
           distBlock(d.distribution) +
         '</section>' +
       '</div>' +
+      '<section id="daily" class="card overflow-hidden mt-6" aria-labelledby="h-daily">' + dailyBlock(d.daily) + '</section>' +
       '<section class="card overflow-hidden scroll-card mt-6" aria-labelledby="h-recent">' +
         '<div class="flex flex-wrap items-baseline gap-2 px-6 pt-6 pb-4">' +
           '<h2 id="h-recent" class="text-lg font-extrabold tracking-tight">Kết quả gần đây</h2>' +

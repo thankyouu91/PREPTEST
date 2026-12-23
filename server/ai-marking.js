@@ -388,7 +388,7 @@ async function ask(cfg, key, system, user, maxTokens, ctx) {
        is counted whatever happened, because a call that failed after the model
        had already answered cost the same as one that worked. The outcome is
        only so an administrator can tell a bad afternoon from a busy one. */
-    await budget.settle(permit.id, e.name === 'AbortError' ? 'timeout' : 'failed');
+    await budget.settle(permit.id, e.name === 'AbortError' ? 'timeout' : e.status === 429 ? 'limited' : 'failed');
     if (e.name === 'AbortError') throw carry(new Error('The model did not answer within '
       + (TIMEOUT_MS / 1000) + ' seconds'), { retryable: true });
     /* scrub() has to build a NEW Error, and a new Error starts with none of the
@@ -883,7 +883,7 @@ async function transcribe(bytes, mime, ctx) {
       return String(body.text || '').trim() || null;
     } catch (e) { return null; }
   } catch (e) {
-    await budget.settle(permit.id, e.name === 'AbortError' ? 'timeout' : 'failed');
+    await budget.settle(permit.id, e.name === 'AbortError' ? 'timeout' : e.status === 429 ? 'limited' : 'failed');
     /* Otherwise the reason is one line in a server log nobody opens. */
     await put(KEYS.sttLastError, scrub(e.name === 'AbortError' ? 'No answer in time' : e.message).slice(0, 300));
     if (e.name === 'AbortError') throw carry(new Error('The transcription service did not answer in time'),

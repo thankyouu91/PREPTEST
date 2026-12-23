@@ -1,6 +1,6 @@
 /**
  * Admin API: sign-in, CSRF, permissions, test CRUD, the question bank,
- * auto-generation, code issuing, CSV export, the audit log.
+ * auto-generation, code issuing, the audit log.
  *
  * Run: node scripts/test-admin.mjs   (needs the server up)
  */
@@ -299,37 +299,12 @@ const run = async () => {
     await call('DELETE', '/api/admin/tests/' + letterTest);
   }
 
-  /* 10. Issue a batch of codes + revoke + export CSV */
-  r = await call('POST', '/api/admin/codes', {
-    planId: 'plus-6m', unlockType: 'family', unlockRef: 'toeic', qty: 5,
-    expiresAt: '2027-06-30', batchName: 'Automated test batch'
-  });
-  check('Issues a batch of 5 codes', r.status === 201 && r.data.created.length === 5 && r.data.batchId > 0);
-  check('Issued codes carry the chosen plan', r.data.plan && r.data.plan.id === 'plus-6m',
-    JSON.stringify(r.data.plan));
-  const batchId = r.data.batchId;
+  /* 10. Issue codes, then revoke one */
+  const issuedAs = 'Automated test ' + Date.now().toString(36);
+  r = await call('POST', '/api/admin/codes/issue', { level: 1, candidates: [1, 2, 3].map(i => ({ name: issuedAs + ' ' + i })) });
+  check('Issues a code for each candidate', r.status === 201 && r.data.codes.length === 3, 'status ' + r.status);
   check('Codes match the XXXX-XXXX-XXXX format',
-    r.data.created.every(c => /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)), r.data.created[0]);
-  check('No two codes in a batch are the same', new Set(r.data.created).size === 5);
-
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'family', unlockRef: 'no-such-family', qty: 2 });
-  check('Refuses codes for a family that does not exist', r.status === 400, 'status ' + r.status);
-
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'bundle', unlockRef: 'ielts', qty: 1 });
-  check('Refuses a combo naming only one family', r.status === 400, 'status ' + r.status);
-  /* `every(familyExists)` with an async predicate let this one through: a
-     Promise is truthy, so any two words made a valid combo. */
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'bundle', unlockRef: 'ielts,no-such-family', qty: 1 });
-  check('Refuses a combo naming a family that does not exist', r.status === 400, 'status ' + r.status);
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'bundle', unlockRef: 'ielts,toeic', qty: 1 });
-  check('While a combo of two real families is issued', r.status === 201, 'status ' + r.status);
-
-  /* A code with no plan unlocks nothing once redeemed, so it has to be refused at
-     issue time — let one through and the mistake surfaces with a buyer holding it. */
-  r = await call('POST', '/api/admin/codes', { unlockType: 'family', unlockRef: 'vpet', qty: 1 });
-  check('Refuses a code issued with no plan', r.status === 400, 'status ' + r.status);
-  r = await call('POST', '/api/admin/codes', { planId: 'no-such-plan', unlockType: 'family', unlockRef: 'vpet', qty: 1 });
-  check('Refuses a plan that does not exist', r.status === 400, 'status ' + r.status);
+    r.data.codes.every(c => /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c.code)), r.data.codes[0].code);
 
   /* ---- VPET part letters (A-J) ---- */
   console.log('\n\x1b[1m== VPET part letters ==\x1b[0m');
@@ -632,8 +607,8 @@ const run = async () => {
   await call('POST', '/api/admin/questions/' + partAId + '/status', { status: 'retired' });
   await call('POST', '/api/admin/questions/' + partDId + '/status', { status: 'retired' });
 
-  r = await call('GET', '/api/admin/codes?batch=' + batchId);
-  check('Lists the codes of a batch', r.data.total === 5, 'total ' + r.data.total);
+  r = await call('GET', '/api/admin/codes?q=' + encodeURIComponent(issuedAs));
+  check('Finds the codes by candidate name', r.data.total === 3, 'total ' + r.data.total);
   const codeId = r.data.items[0].id;
 
   r = await call('POST', '/api/admin/codes/' + codeId + '/revoke');
@@ -641,339 +616,13 @@ const run = async () => {
   r = await call('POST', '/api/admin/codes/' + codeId + '/revoke');
   check('Will not revoke the same code twice', r.status === 400, 'status ' + r.status);
 
-  /* Refund: revoking withdraws the code, refunding also writes the money back
-     down against the order. The distinction matters because `orders.status` is
-     what the revenue figure counts — a code handed back while the order still
-     reads 'paid' is a sale on the books that was returned in real life. */
-  {
-    const list = await call('GET', '/api/admin/codes?batch=' + batchId);
-    const spare = list.data.items.find(c => c.id !== codeId);
-
-    let x = await call('POST', '/api/admin/codes/' + spare.id + '/refund', { reason: 'test' });
-    check('Refuses to refund a code that was never bought online',
-      x.status === 400 && /not bought online/i.test(x.data.error || ''), 'status ' + x.status);
-
-    x = await call('POST', '/api/admin/codes/' + spare.id + '/refund', {});
-    check('Refuses a refund with no reason — it has to reach the audit log',
-      x.status === 400, 'status ' + x.status);
-
-    x = await call('POST', '/api/admin/codes/999999/refund', { reason: 'test' });
-    check('Refunding a code that does not exist is a 404', x.status === 404, 'status ' + x.status);
-  }
-
-  r = await call('GET', '/api/admin/codes/export?batch=' + batchId);
-  check('Exports the code list as CSV',
-    typeof r.data === 'string' && r.data.split('\r\n').length === 6, 'rows ' + String(r.data).split('\r\n').length);
-  /* This file gets handed round a class: naming the wrong plan misleads the buyer. */
-  check('The CSV has a plan column and names the plan correctly',
-    /(^|,)goi(,|$)/.test(String(r.data).split('\r\n')[0].replace(/^\uFEFF/, '')) &&
-    String(r.data).split('\r\n')[1].includes('Plus'),
-    String(r.data).split('\r\n')[1]);
-
-  /* 11. Binding a code to one account.
-     A code bound to an account needs a real account behind it — one that registered
-     with an email AND a phone. Make one with a phone to bind to, and one without to
-     prove the requirement is enforced. */
-  const bindStamp = String(process.hrtime.bigint()).slice(-9);
-  r = await call('POST', '/api/admin/users', {
-    name: 'Bound Student', email: 'bound.' + bindStamp + '@thu-nghiem.vn', phone: '0912345678'
-  });
-  const uid = r.data.user && r.data.user.id;
-  check('Made an account with a phone to bind a code to', r.status === 201 && uid > 0, 'status ' + r.status);
-
-  /* Activate now (the default when binding to an account): the term starts today,
-     so the access deadline is set and in the future. */
-  r = await call('POST', '/api/admin/codes', { planId: 'starter-3m', unlockType: 'family', unlockRef: 'pte', qty: 1, userId: uid });
-  check('Activates a code on an account now by default', r.status === 201 && r.data.created.length === 1 && r.data.reserved === false,
-    'status ' + r.status + ', reserved ' + (r.data && r.data.reserved));
-  const grantedCode = r.data.created[0];
-  const detail = (await call('GET', '/api/admin/users/' + uid)).data;
-  check('The activated code shows in the student profile', detail.codes.some(c => c.code === grantedCode));
-  r = await call('GET', '/api/admin/codes?q=' + encodeURIComponent(grantedCode));
-  const granted = r.data.items.find(c => c.code === grantedCode);
-  check('An activated code has an access deadline counted from now',
-    !!(granted && granted.accessExpiresAt) && new Date(granted.accessExpiresAt) > new Date(),
-    granted && granted.accessExpiresAt);
-  check('The admin table shows the plan name of a code', granted && /Starter/.test(granted.label),
-    granted && granted.label);
-
-  /* Reserve: bound to the account but left for them to activate — unused, no term
-     yet, and marked reserved in the list because it already carries an owner. */
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'family', unlockRef: 'vpet', qty: 1, userId: uid, reserve: true });
-  check('Reserves a code to an account when asked', r.status === 201 && r.data.reserved === true && !!r.data.boundTo,
-    'status ' + r.status + ', reserved ' + (r.data && r.data.reserved));
-  const reservedCode = r.data.created[0];
-  r = await call('GET', '/api/admin/codes?q=' + encodeURIComponent(reservedCode));
-  const reserved = r.data.items.find(c => c.code === reservedCode);
-  check('A reserved code is unused, carries its account, and has no term yet',
-    reserved && reserved.status === 'unused' && reserved.user && reserved.user.id === uid && !reserved.accessExpiresAt,
-    reserved && JSON.stringify({ status: reserved.status, user: !!reserved.user, exp: reserved.accessExpiresAt }));
-
-  /* An account with no phone cannot be bound to — the code would go to something
-     only half-reachable. */
-  r = await call('POST', '/api/admin/users', { name: 'No Phone', email: 'nophone.' + bindStamp + '@thu-nghiem.vn' });
-  const noPhoneId = r.data.user && r.data.user.id;
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'family', unlockRef: 'vpet', qty: 1, userId: noPhoneId });
-  check('Refuses to bind a code to an account with no phone', r.status === 400, 'status ' + r.status);
-
-  /* 12. Managing students */
-  r = await call('POST', '/api/admin/users/' + uid + '/status', { status: 'locked' });
-  check('Locks a student account', r.status === 200);
-  r = await call('POST', '/api/admin/users/' + uid + '/status', { status: 'active' });
-  check('Unlocks a student account', r.status === 200);
-  r = await call('POST', '/api/admin/users/' + uid + '/status', { status: 'xoa-het' });
-  check('Refuses an invalid student status', r.status === 400, 'status ' + r.status);
-
-  /* 12b. Making an account from this side, and looking after it.
-     A centre needs the opposite of self-registration: somebody pays at a desk,
-     or a class of thirty arrives at once. */
-  const newEmail = 'hocvien.tao.' + String(process.hrtime.bigint()).slice(-9) + '@thu-nghiem.vn';
-  r = await call('POST', '/api/admin/users', {
-    name: 'Nguyen Van Tao', email: newEmail, planId: 'plus-6m', note: 'made by the test'
-  });
-  check('An administrator can create a student account', r.status === 201, 'status ' + r.status);
-  const madeId = r.data.user && r.data.user.id;
-  const madePw = r.data.password;
-  check('and is shown the generated password exactly once',
-    typeof madePw === 'string' && madePw.length >= 10, JSON.stringify(madePw));
-  check('The term asked for is granted with the account',
-    r.data.grant && r.data.grant.plan === 'plus-6m' && r.data.grant.months === 3,
-    JSON.stringify(r.data.grant));
-
-  /* The account has to be usable, which is the only thing that matters. Created
-     verified on purpose: an unverified account made by an administrator would
-     lock the person out of the thing just made for them. */
-  const madeIn = await fetch(BASE + '/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookieHeader(), 'X-CSRF-Token': decodeURIComponent(jar.get('prep_csrf')) },
-    body: JSON.stringify({ username: newEmail, password: madePw })
-  });
-  check('The student can sign in with that password straight away', madeIn.status === 200,
-    'status ' + madeIn.status);
-
-  const madeDetail = (await call('GET', '/api/admin/users/' + madeId)).data;
-  check('The new account shows as verified and active',
-    madeDetail.user.verified === true && madeDetail.user.status === 'active',
-    JSON.stringify({ v: madeDetail.user.verified, s: madeDetail.user.status }));
-  check('and holds the code the term was granted through', madeDetail.codes.length === 1,
-    'codes ' + madeDetail.codes.length);
-
-  /* Editing an account: a phone can be added or fixed from the admin side, which
-     is what lets an older account be brought up to the standard a bound code needs. */
-  check('An admin-made account starts with no phone on file', !madeDetail.user.phone,
-    JSON.stringify(madeDetail.user.phone));
-  r = await call('PUT', '/api/admin/users/' + madeId, { phone: '098 765 4321' });
-  check('An administrator can set the phone on an account', r.status === 200, 'status ' + r.status);
-  const withPhone = (await call('GET', '/api/admin/users/' + madeId)).data;
-  check('The phone comes back normalised', withPhone.user.phone === '0987654321', withPhone.user.phone);
-  /* Interests are exam families. `.filter(familyExists)` with an async predicate
-     kept everything it was given, so a made-up family landed in the profile. */
-  r = await call('PUT', '/api/admin/users/' + madeId, { interests: ['vpet', 'no-such-family', 'vpet'] });
-  const withInterests = (await call('GET', '/api/admin/users/' + madeId)).data;
-  check('Only real exam families are kept as interests, once each',
-    r.status === 200 && JSON.stringify(withInterests.user.interests) === JSON.stringify(['vpet']),
-    JSON.stringify(withInterests.user.interests));
-
-  r = await call('PUT', '/api/admin/users/' + madeId, { phone: '12' });
-  check('A malformed phone is refused on edit', r.status === 400, 'status ' + r.status);
-  r = await call('POST', '/api/admin/codes', { planId: 'plus-6m', unlockType: 'family', unlockRef: 'vpet', qty: 1, userId: madeId, reserve: true });
-  check('With a phone on file the account can now have a code reserved to it', r.status === 201,
-    'status ' + r.status);
-
-  r = await call('POST', '/api/admin/users', { name: 'Trung lap', email: newEmail });
-  check('The same email twice is refused', r.status === 409, 'status ' + r.status);
-  r = await call('POST', '/api/admin/users', { name: 'Sai', email: 'khong-phai-email' });
-  check('A malformed email is refused', r.status === 400);
-  r = await call('POST', '/api/admin/users', { name: 'Yeu', email: 'y.' + newEmail, password: 'short' });
-  check('A password that a student could not use is refused here too', r.status === 400,
-    'the rule lives in server/auth.js so both paths cannot drift');
-  r = await call('POST', '/api/admin/users', { name: 'Goi la', email: 'g.' + newEmail, planId: 'khong-co' });
-  check('A plan that does not exist is refused rather than silently skipped', r.status === 400);
-
-  /* Bulk create — a class or a company intake at once, sent as rows the browser
-     has already split from a pasted list or a CSV. Bad rows are skipped, not fatal. */
-  const bulkStamp = String(process.hrtime.bigint()).slice(-9);
-  r = await call('POST', '/api/admin/users/bulk', {
-    planId: 'plus-6m',
-    rows: [
-      { line: 1, email: 'bulk1.' + bulkStamp + '@thu-nghiem.vn', name: 'Bulk One', phone: '0912345678' },
-      { line: 2, email: 'bulk2.' + bulkStamp + '@thu-nghiem.vn', name: 'Bulk Two', phone: '0987654321' },
-      { line: 3, email: 'not-an-email', name: 'No Email', phone: '0912345678' },
-      { line: 4, email: 'bulk4.' + bulkStamp + '@thu-nghiem.vn', name: 'No Phone', phone: '' }
-    ]
-  });
-  check('Bulk create makes the valid rows and skips the rest',
-    r.status === 201 && r.data.created.length === 2 && r.data.errors.length === 2,
-    'created ' + (r.data.created && r.data.created.length) + ', errors ' + (r.data.errors && r.data.errors.length));
-  check('Each created account comes back with a one-time password',
-    r.data.created.every(c => typeof c.password === 'string' && c.password.length >= 10));
-  check('The chosen term is applied to the batch', r.data.plan && r.data.plan.id === 'plus-6m',
-    JSON.stringify(r.data.plan));
-  {
-    const bulkLogin = await fetch(BASE + '/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader(), 'X-CSRF-Token': decodeURIComponent(jar.get('prep_csrf')) },
-      body: JSON.stringify({ username: r.data.created[0].email, password: r.data.created[0].password })
-    });
-    check('A bulk-created account can sign in straight away', bulkLogin.status === 200, 'status ' + bulkLogin.status);
-  }
-
-  /* Granting a second term: entitlementOf() takes the furthest expiry and adds
-     the attempts up, so this must extend reach rather than replace it. */
-  const beforeGrant = (await call('GET', '/api/admin/users/' + madeId)).data;
-  r = await call('POST', '/api/admin/users/' + madeId + '/grant', { planId: 'starter-3m' });
-  check('A term can be granted on its own', r.status === 201, 'status ' + r.status);
-  check('and comes back with the date access now runs to',
-    typeof r.data.accessUntil === 'string' && new Date(r.data.accessUntil) > new Date(),
-    r.data.accessUntil);
-  const afterGrant = (await call('GET', '/api/admin/users/' + madeId)).data;
-  check('The account holds one more code than before',
-    afterGrant.codes.length === beforeGrant.codes.length + 1,
-    beforeGrant.codes.length + ' → ' + afterGrant.codes.length);
-  check('The stronger plan still decides what is unlocked, not the newer one',
-    r.data.entitlement && r.data.entitlement.planId === 'plus-6m',
-    r.data.entitlement && r.data.entitlement.planId);
-
-  r = await call('POST', '/api/admin/users/999999/grant', { planId: 'starter-3m' });
-  check('Granting to a student who does not exist is a 404', r.status === 404, 'status ' + r.status);
-  r = await call('POST', '/api/admin/users/' + madeId + '/grant', { planId: 'nothing' });
-  check('and an unknown term is refused', r.status === 400);
-
-  /* Resetting a password must also end every session that account holds —
-     the reason for resetting is usually that somebody should not still be in. */
-  const beforeReset = await fetch(BASE + '/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookieHeader(), 'X-CSRF-Token': decodeURIComponent(jar.get('prep_csrf')) },
-    body: JSON.stringify({ username: newEmail, password: madePw })
-  });
-  check('The old password works before the reset', beforeReset.status === 200);
-  r = await call('POST', '/api/admin/users/' + madeId + '/password');
-  check('The password can be reset from the admin side', r.status === 200);
-  const freshPw = r.data.password;
-  check('and a new one is generated and shown once',
-    typeof freshPw === 'string' && freshPw.length >= 10 && freshPw !== madePw);
-  const oldTry = await fetch(BASE + '/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookieHeader(), 'X-CSRF-Token': decodeURIComponent(jar.get('prep_csrf')) },
-    body: JSON.stringify({ username: newEmail, password: madePw })
-  });
-  check('The old password stops working', oldTry.status === 401, 'status ' + oldTry.status);
-  const newTry = await fetch(BASE + '/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookieHeader(), 'X-CSRF-Token': decodeURIComponent(jar.get('prep_csrf')) },
-    body: JSON.stringify({ username: newEmail, password: freshPw })
-  });
-  check('and the new one works', newTry.status === 200, 'status ' + newTry.status);
-
-  r = await call('POST', '/api/admin/users/' + madeId + '/password', { password: 'AChosenOne123' });
-  check('A password can also be chosen rather than generated', r.status === 200);
-  check('and then nothing is echoed back, because the caller already knows it',
-    r.data.password === null, JSON.stringify(r.data.password));
-
-  /* 12c. The same three things, in a real browser.
-     Every control added above lives behind a modal, and a modal is exactly what
-     a screenshot pass never opens — the second-factor card sat unrendered by
-     the gate for a whole turn for that reason. So the buttons are clicked. */
-  {
-    const browser = await launchChromium({ args: ['--no-sandbox'] });
-    try {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 } });
-      const page = await ctx.newPage();
-      const uiErrors = [];
-      page.on('pageerror', e => uiErrors.push(String(e.message)));
-
-      await page.goto(BASE + '/admin/dang-nhap/', { waitUntil: 'networkidle' });
-      await page.fill('#username', USER);
-      await page.fill('#password', PASS);
-      await page.click('#submit');
-      /* Wait to LEAVE the sign-in page, not to arrive somewhere under /admin/.
-         This used to wait on a glob matching any path under the admin area, and
-         /admin/dang-nhap/ is a path under the admin area — so the wait was
-         satisfied by the page the browser was already sitting on and returned
-         without waiting for anything at all. The next line then raced the
-         sign-in POST. When the goto won, the browser was sent back to the
-         sign-in screen and the suite threw "the admin session was not accepted"
-         with an EMPTY error banner, because there had been no error — only a
-         request that had not finished. When the sign-in won, the goto came back
-         ERR_ABORTED and a retry papered over it. Neither is the session
-         failing, and both read exactly like it.
-
-         The predicate form every other browser suite here uses (test-catalog,
-         test-learn, test-totp, shot-admin) waits for what this actually wants. */
-      await page.waitForURL(u => !u.pathname.includes('dang-nhap'), { timeout: 15000 });
-      await page.goto(BASE + '/admin/hoc-vien/', { waitUntil: 'networkidle' });
-      await page.waitForTimeout(1000);
-
-      /* Say where we actually are before clicking anything on it.
-         `#new-student` is static markup in users.html, so a click that waits
-         thirty seconds for it is not a slow render — it is a different page,
-         and the likeliest different page is the sign-in screen, because the
-         session did not survive. That failure used to surface as a bare
-         TimeoutError naming a locator, which says nothing about why. */
-      const landedOn = new URL(page.url()).pathname;
-      if (landedOn !== '/admin/hoc-vien/') {
-        const banner = await page.locator('#error, .banner-error, [role=alert]').first()
-          .innerText().catch(() => '');
-        throw new Error(
-          `expected /admin/hoc-vien/ but the browser is on ${landedOn}` +
-          (landedOn.includes('dang-nhap') ? ' — the admin session was not accepted' : '') +
-          (banner ? `; the page says: ${banner.trim().slice(0, 120)}` : ''));
-      }
-
-      check('The students screen offers to create one', await page.locator('#new-student').count() === 1);
-      await page.click('#new-student', { timeout: 5000 });
-      await page.waitForTimeout(300);
-      const terms = await page.locator('#ns-plan option').allInnerTexts();
-      /* Built from the price list rather than typed in, so a fourth plan would
-         appear here by itself and a renamed one cannot go stale. */
-      check('and the term list is the three plans, read from the server',
-        terms.length === 4 && terms.join(' ').includes('1 month') &&
-        terms.join(' ').includes('3 months') && terms.join(' ').includes('6 months'),
-        terms.join(' | '));
-
-      const uiEmail = 'giao.dien.' + String(process.hrtime.bigint()).slice(-9) + '@thu-nghiem.vn';
-      await page.fill('#ns-name', 'Tran Thi Giao Dien');
-      await page.fill('#ns-email', uiEmail);
-      await page.selectOption('#ns-plan', 'pro-12m');
-      await page.click('#ns-save');
-      await page.waitForTimeout(1400);
-
-      check('Creating one from the screen shows the password exactly once',
-        await page.locator('#once-pw').count() === 1);
-      const uiPw = (await page.locator('#once-pw').innerText()).trim();
-      check('and it is a password, not an empty box', uiPw.length >= 10, uiPw.slice(0, 4) + '…');
-      await page.click('#once-done');
-      await page.waitForTimeout(500);
-
-      await page.fill('#q', uiEmail);
-      await page.waitForTimeout(900);
-      await page.click('[data-open]');
-      await page.waitForTimeout(900);
-      const grants = await page.locator('#u-grants button').allInnerTexts();
-      check('An existing account can be given a term from its own panel',
-        grants.length === 3, grants.join(' | '));
-      check('and its password reset from there', await page.locator('#u-pass').count() === 1);
-      check('No page error anywhere in that flow', uiErrors.length === 0, uiErrors.join(' | '));
-    } finally {
-      await browser.close();
-    }
-  }
-
-  /* 13. Settings + packages on sale */
-  r = await call('PUT', '/api/admin/settings', { settings: { 'platform.notice': 'Automated test' } });
+  /* 13. Settings */
+  r = await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'Renamed', 'hack.key': 'y' } });
   check('Saves the platform settings', r.status === 200);
-  r = await call('GET', '/api/admin/settings');
-  check('The setting is stored correctly', r.data.settings['platform.notice'] === 'Automated test');
-  r = await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'X', 'hack.key': 'y' } });
   const after2 = (await call('GET', '/api/admin/settings')).data;
+  check('The setting is stored correctly', after2.settings['brand.name'] === 'Renamed', JSON.stringify(after2.settings));
   check('Ignores a settings key outside the allow list', !('hack.key' in after2.settings));
-  await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'Test Prep', 'platform.notice': '' } });
-
-  r = await call('PUT', '/api/admin/packages/pk-single', { price: 59000, active: true });
-  check('Edits the price of a package', r.status === 200);
-  const pkg = (await call('GET', '/api/admin/settings')).data.packages.find(p => p.id === 'pk-single');
-  check('The package price is stored', pkg.price === 59000, 'price ' + pkg.price);
-  await call('PUT', '/api/admin/packages/pk-single', { price: 49000, active: true });
+  await call('PUT', '/api/admin/settings', { settings: { 'brand.name': 'Test Prep' } });
 
   /* 14. Password change: refuse a weak one, refuse a wrong current one */
   r = await call('POST', '/api/admin/password', { current: PASS, next: 'ngan' });
@@ -1215,50 +864,6 @@ const run = async () => {
       asAdmin.data.families.filter(f => f.status === 'coming_soon').length === 5,
       asAdmin.data.families.filter(f => f.status === 'coming_soon').map(f => f.id).join(', '));
   }
-
-  /* 16c. View as a student — preview the student site on the demo account without
-     leaving the admin session, and raise the flag the "back to admin" banner reads. */
-  r = await call('POST', '/api/admin/preview-student');
-  check('An administrator can start a student preview', r.status === 200, 'status ' + r.status);
-  check('The preview raises the banner flag', jar.get('prep_preview') === '1', String(jar.get('prep_preview')));
-  const asStudent = await call('GET', '/api/me');
-  check('The preview browser is now the demo student',
-    asStudent.data.user && asStudent.data.user.username === 'student',
-    JSON.stringify(asStudent.data.user && asStudent.data.user.username));
-  r = await call('GET', '/api/admin/reports');
-  check('The admin session survives the preview — both cookies coexist', r.status === 200, 'status ' + r.status);
-
-  /* 16b. The backup panel.
-     Read-only checks plus one real backup, because the point of putting this on
-     a screen is that somebody can confirm the copy exists without a shell — and
-     a panel that reports health it never verified is worse than no panel. */
-  r = await call('GET', '/api/admin/backup');
-  check('The backup state can be read', r.status === 200, 'status ' + r.status);
-  check('It says which destination is in use',
-    r.data && r.data.health && typeof r.data.health.driver === 'string',
-    JSON.stringify(r.data && r.data.health));
-  check('And never claims to be healthy without saying why not',
-    r.data.health.ok === (r.data.health.problems.length === 0),
-    JSON.stringify(r.data.health.problems));
-  const before = r.data.count;
-
-  r = await call('POST', '/api/admin/backup');
-  check('A backup can be taken from the screen', r.status === 200 && r.data.ok,
-    JSON.stringify(r.data).slice(0, 200));
-  check('And it carries a real count of what it copied', r.data.users > 0,
-    'users=' + (r.data && r.data.users));
-
-  r = await call('GET', '/api/admin/backup');
-  check('Which then shows up in the list', r.data.count === before + 1,
-    before + ' → ' + r.data.count);
-  check('Newest first, so the top row is the one just taken',
-    r.data.recent.length > 0 && r.data.recent[0].at >= (r.data.recent[1] ? r.data.recent[1].at : 0),
-    JSON.stringify(r.data.recent.slice(0, 2).map(b => b.name)));
-  /* An unauthenticated caller must not learn the bucket name or the file names,
-     which together are a map of where the data lives. */
-  const anon = await fetch(BASE + '/api/admin/backup', { redirect: 'manual' });
-  check('An unauthenticated request is refused', anon.status === 401 || anon.status === 403,
-    'status ' + anon.status);
 
   /* ==================================================================== *
    * 16d. Entering questions by hand

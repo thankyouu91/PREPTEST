@@ -10,7 +10,7 @@
  * - Write limit: call the middleware directly with a fake req/res. Firing 300
  *   real requests just to see a 429 costs time and proves less.
  * - The guard table: read the Express stack, assert that EVERY mutating route has
- *   csrfGuard and an auth guard, except the eight declared in PUBLIC_WRITES. Then
+ *   csrfGuard and an auth guard, except the few declared in PUBLIC_WRITES. Then
  *   regenerate the table in docs/SECURITY.md and compare — one line adrift is red.
  *   Add an endpoint without a guard and it breaks here, not at the next sweep.
  */
@@ -163,6 +163,13 @@ try {
   ok(Number(last.headers['retry-after']) > 0, 'With Retry-After in seconds',
     String(last.headers['retry-after']));
 
+  /* An exam room is one address, signed out, and all of it at once. */
+  let entered = 0;
+  for (let i = 0; i < security.WRITE_PER_MIN + 2; i++) {
+    await security.writeLimit({ ...fakeReq('POST', '', '198.51.100.10'), path: '/api/code/enter' }, fakeRes(), () => entered++);
+  }
+  ok(entered === security.WRITE_PER_MIN + 2, 'A whole room may enter its codes from one address', String(entered));
+
   /* ---------------------------- The read ceiling ----------------------------
      Block 8. A GET changes nothing, which is why reads went uncounted for so
      long — but one signed-in script pulling the same paper in a loop is a
@@ -171,30 +178,28 @@ try {
      each one is checked here because getting any of them wrong is worse than
      not having the limit at all. */
   const readReq = (method, cookie, path) => ({
-    method, ip: '203.0.113.30', path: path || '/api/me',
+    method, ip: '203.0.113.30', path: path || '/api/attempts/current',
     headers: cookie ? { cookie } : {}
   });
 
   /* A page, the stylesheet, a font: through express's static handler and nearly
-     free. Metering them would put a database write in front of every image.
+     free, so they are not counted.
 
-     Counted from `throttle_hits` rather than from whether next() ran, and that
+     Read from the counter itself rather than from whether next() ran, and that
      correction matters: the first version of this check asserted only that the
      request passed, which it does either way while the count is under the
      ceiling. Deleting the `/api/` narrowing left it green. What has to be
      asserted is that NO ALLOWANCE WAS SPENT. */
-  const { q: sq } = createRequire(import.meta.url)('../server/db.js');
   const probeCookie = 'prep_user=' + 'q'.repeat(20);
   const probeKey = security.readKey(readReq('GET', probeCookie));
-  await sq.run('DELETE FROM throttle_hits WHERE bucket=?', probeKey);
   for (const p of ['/', '/tailwind-built.css', '/prep/hoc/', '/fonts/x.woff2', '/']) {
     await security.readLimit(readReq('GET', probeCookie, p), fakeRes(), () => {});
   }
-  const spentOnPages = await sq.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=?', probeKey);
+  const spentOnPages = security.spent(probeKey);
   ok(spentOnPages === 0, 'Five page and asset reads spend NO read allowance at all', String(spentOnPages));
 
-  await security.readLimit(readReq('GET', probeCookie, '/api/me'), fakeRes(), () => {});
-  const spentOnApi = await sq.val('SELECT COUNT(*) c FROM throttle_hits WHERE bucket=?', probeKey);
+  await security.readLimit(readReq('GET', probeCookie, '/api/attempts/current'), fakeRes(), () => {});
+  const spentOnApi = security.spent(probeKey);
   ok(spentOnApi === 1, 'and one /api/ read spends exactly one', String(spentOnApi));
 
   /* Signed out, the only key available is the IP — and one school behind one
@@ -277,10 +282,11 @@ try {
   const RL = 'probe-window|' + Date.now();
   ok(await A2.rateLimitPeek(RL, 3, 60e3) === 0, 'An untouched key has its full allowance');
   ok(await A2.rateLimitPeek(RL, 3, 60e3) === 0, 'And asking twice does not spend any of it');
-  await A2.rateLimit(RL, 3, 60e3);
-  await A2.rateLimit(RL, 3, 60e3);
-  ok(await A2.rateLimit(RL, 3, 60e3) === 0, 'Three go through');
-  const wait = await A2.rateLimit(RL, 3, 60e3);
+  await A2.rateLimitNote(RL);
+  await A2.rateLimitNote(RL);
+  ok(await A2.rateLimitPeek(RL, 3, 60e3) === 0, 'Three go through');
+  await A2.rateLimitNote(RL);
+  const wait = await A2.rateLimitPeek(RL, 3, 60e3);
   ok(wait > 0, 'The fourth is refused', String(wait));
   /* 0 means "go ahead" to every caller, so a window with under a second left
      must still answer 1 rather than rounding down into an open door. */
@@ -440,43 +446,13 @@ try {
       stripped.slice(0, 90));
     sec.resetWarnings();
 
-    /* ---- The same missing variable, against a much worse outcome ----
-     *
-     * `POST /api/auth/forgot` answers an ANONYMOUS caller. Where no mail service
-     * is configured it used to hand back the reset link itself, held off by
-     * NODE_ENV alone — the one variable this deployment has already lost once.
-     * With it gone, anyone who knew a learner's e-mail address could take the
-     * account in a single request. The request now gets a vote, exactly as it
-     * does for the cookie. */
-    const auth = require_('../server/auth.js');
-    ok(auth.publicDeployment({ headers: { host: 'vpetprep.vn' } }) === true,
-      'A registered hostname is a real deployment, whatever the environment says');
-    ok(auth.publicDeployment({ headers: { 'x-forwarded-proto': 'https', host: 'localhost:3000' } }) === true,
-      'and so is anything that arrived over TLS');
-    ok(withEnv_({ NODE_ENV: undefined }, () =>
-      auth.publicDeployment({ headers: { host: 'localhost:3000' } })) === false,
-      'A laptop on localhost is not, so the links a dev build needs still appear');
-    ok(withEnv_({ NODE_ENV: undefined }, () =>
-      auth.publicDeployment({ headers: { host: '127.0.0.1:3000' } })) === false,
-      'nor is the loopback address');
-    ok(withEnv_({ NODE_ENV: 'production' }, () =>
-      auth.publicDeployment({ headers: { host: 'localhost:3000' } })) === true,
-      'and NODE_ENV still decides on its own when it is there');
-
-    sec.resetWarnings();
-    const leaking = withEnv_({ AUTH_DEV_LINKS: '1', NODE_ENV: undefined }, () =>
-      say(() => sec.checkDeployment({ headers: { host: 'vpetprep.vn' }, secure: false })));
-    ok(/take their account/.test(leaking),
-      'Forcing the links on for a real deployment is reported, and named as an account takeover',
-      leaking.slice(0, 90));
-    sec.resetWarnings();
   }
 
   head('Per-endpoint guard table');
 
   const map = await import('./security-map.mjs');
   const rows = map.routeTable(require_);
-  ok(rows.length >= 70, 'The route table reads out of the Express stack', String(rows.length));
+  ok(rows.length >= 60, 'The route table reads out of the Express stack', String(rows.length));
 
   const mutating = rows.filter(r => r.mutating);
   ok(mutating.length >= 40, 'Enough mutating routes for the table to mean anything', String(mutating.length));
@@ -484,11 +460,9 @@ try {
   /* The point of the whole sweep: every mutating route has an auth guard and
      csrfGuard, except the ones declared. "Except" checked in both directions. */
   const key = r => r.method + ' ' + r.path;
-  const signedWebhook = new Set(Object.keys(map.SIGNED_WEBHOOKS));
   const declared = new Set(Object.keys(map.PUBLIC_WRITES));
   const naked = mutating.filter(r =>
-    !r.guards.includes('requireAdmin') && !r.guards.includes('requireUser')
-    && !signedWebhook.has(key(r)));
+    !r.guards.includes('requireAdmin') && !r.guards.includes('requireUser'));
   const undeclared = naked.filter(r => !declared.has(key(r)));
   ok(undeclared.length === 0,
     'No mutating route lacks an auth guard without being declared in PUBLIC_WRITES',
@@ -501,43 +475,13 @@ try {
   ok(Object.values(map.PUBLIC_WRITES).every(v => v && v.length > 15),
     'Every exception names what stands in for a guard');
 
-  /* A payment gateway cannot hold a cookie, so an IPN can have neither an auth
-     guard nor csrfGuard. What it has instead is an HMAC it must match, and that
-     substitution is declared rather than quietly allowed. */
-  const signedRows = rows.filter(r => r.guards.includes('gatewaySigned'));
-  ok(signedRows.length > 0 && signedRows.every(r => signedWebhook.has(key(r))),
-    'Every route carrying gatewaySigned is declared in SIGNED_WEBHOOKS',
-    signedRows.filter(r => !signedWebhook.has(key(r))).map(key).join(', '));
-  ok([...signedWebhook].every(k => signedRows.some(r => key(r) === k)),
-    'and every declared webhook really still carries it — the entry cannot outlive the guard',
-    [...signedWebhook].filter(k => !signedRows.some(r => key(r) === k)).join(', '));
-  ok(Object.values(map.SIGNED_WEBHOOKS).every(v => v && v.length > 25),
-    'Each names the signature that stands in for the guard');
-
-  /* The sweep calls GET safe, which is what lets it claim every mutating route
-     is guarded — so a GET that writes is invisible to it AND outside the global
-     write limit. One exists, because VNPay specifies its IPN that way. It is
-     listed, and the list is checked in both directions. */
-  const mutatingGets = new Set(Object.keys(map.MUTATING_GETS));
-  ok([...mutatingGets].every(k => rows.some(r => key(r) === k)),
-    'Every declared state-changing GET is a route that exists',
-    [...mutatingGets].filter(k => !rows.some(r => key(r) === k)).join(', '));
-  ok([...mutatingGets].every(k => {
-    const row = rows.find(r => key(r) === k);
-    return row && row.guards.length > 0;
-  }), 'and each one is guarded, since the global write limit does not cover it');
-  ok(Object.values(map.MUTATING_GETS).every(v => /rate limit/i.test(v)),
-    'and each says how it is rate limited instead');
-
   /* No longer split by whether there is an auth guard: since 2026-08-12 the
      prep_csrf cookie is minted the moment an HTML page is served, so a signed-out
      visitor holds a token too and EVERY mutating route must carry csrfGuard. Before
      that, six public endpoints stood outside it — the one hole the previous sweep
      found and did not close. */
-  ok(mutating.every(r => r.guards.includes('csrfGuard') || signedWebhook.has(key(r))),
-    'Every mutating route has csrfGuard, or a declared HMAC in its place',
-    mutating.filter(r => !r.guards.includes('csrfGuard') && !signedWebhook.has(key(r)))
-      .map(key).join(', '));
+  ok(mutating.every(r => r.guards.includes('csrfGuard')), 'Every mutating route has csrfGuard',
+    mutating.filter(r => !r.guards.includes('csrfGuard')).map(key).join(', '));
 
   ok(mutating.every(r => r.writeLimited),
     'Every mutating route sits under the global write limit');

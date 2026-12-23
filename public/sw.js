@@ -23,7 +23,7 @@
 /* Bump this and every older cache is deleted on the next activation. It also
    changes this file's bytes, which is the only thing that makes a browser
    install a new worker at all — see the note on the fetch handler. */
-const CACHE = 'testprep-shell-v6';
+const CACHE = 'testprep-shell-v7';
 const OFFLINE_URL = '/prep/offline/';
 
 /* Small on purpose. Anything missing is fetched normally and then cached on
@@ -68,7 +68,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;          // never cache, never intercept
-  if (url.pathname.startsWith('/auth/')) return;         // OAuth round trip
   if (url.pathname.startsWith('/admin/')) return;        // admin screens stay online-only
 
   /* Navigations: always go to the network so auth guards and fresh content

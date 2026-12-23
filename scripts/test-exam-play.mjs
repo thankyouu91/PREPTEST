@@ -19,8 +19,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import { launchChromium } from './_browser.mjs';
-import { signInStudent } from './_code.mjs';
-import { DEMO_USER, DEMO_PASSWORD, ADMIN_PASSWORD } from './_demo.mjs';
+import { codeFor, enterCode } from './_code.mjs';
+import { ADMIN_PASSWORD } from './_demo.mjs';
 
 const BASE = process.env.BASE_URL || process.env.BASE || 'http://127.0.0.1:3000';
 let pass = 0, fail = 0;
@@ -126,29 +126,7 @@ try {
     };
   });
 
-  /* The fixture paper is not one an exam code opens, so the demo learner (who
-     holds a plan) signs in through the API and opens a sitting of it. */
-  await signInStudent(ctx, BASE, DEMO_USER, DEMO_PASSWORD);
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-
-  /* A sitting of this paper, opened through the same API the page uses, after
-     handing in whatever sitting the suite before this one left open. */
-  const made = await page.evaluate(async id => {
-    const csrf = decodeURIComponent((document.cookie.match(/prep_csrf=([^;]+)/) || [])[1] || '');
-    const cur = await fetch('/api/attempts/current', { headers: { Accept: 'application/json' } })
-      .then(x => x.json()).catch(() => null);
-    if (cur && cur.attempt) {
-      await fetch('/api/attempts/' + cur.attempt.id + '/submit', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
-    }
-    const x = await fetch('/api/attempts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ testId: id })
-    });
-    return x.json();
-  }, testId);
-  ok(!!(made && made.attempt), 'The student opens a sitting of it', JSON.stringify(made).slice(0, 160));
-
+  await enterCode(ctx, BASE, (await codeFor(testId)).code);
   await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
   await page.locator('button', { hasText: /Listening without a letter/ }).first().click();
   await page.waitForTimeout(300);

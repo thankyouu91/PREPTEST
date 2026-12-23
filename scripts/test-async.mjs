@@ -32,27 +32,22 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
    at require() time, before anything is listening, and stays synchronous. */
 const FILES = [
   'server.js',
-  'server/api.js', 'server/user-api.js', 'server/exam-api.js', 'server/payment-api.js',
-  'server/google-auth.js', 'server/auth.js', 'server/entitlements.js', 'server/marking.js',
-  'server/security.js', 'server/analytics.js', 'server/secrets.js'
+  'server/api.js', 'server/code-api.js', 'server/exam-api.js', 'server/ops-api.js',
+  'server/auth.js', 'server/marking.js', 'server/security.js',
+  'server/ai-marking-run.js', 'server/marker.js'
 ];
 
 /* The scripts reach into the same modules, and four of them broke on exactly
-   this during the migration — `A2.rateLimit(…) === 0` compared a Promise to a
+   this during the migration — `A2.rateLimitPeek(…) === 0` compared a Promise to a
    number and reported a rate limit that was not working. A test that lies about
    a rate limit is worse than no test, so they are checked too. */
 const SCRIPTS = [
   'scripts/accounts.js', 'scripts/test-accounts.js', 'scripts/test-security.mjs',
-  'scripts/test-analytics.mjs', 'scripts/test-payments.mjs',
-  'scripts/test-user-api.mjs'
 ];
 
 /** Calls that are asynchronous and deliberately not awaited, with the reason. */
 const NOT_AWAITED = {
-  'analytics.track':
-    'fire-and-forget by contract — the promise exists for the tests, and a page ' +
-    'view must never hold up the response it is counting. It cannot reject: ' +
-    'server/analytics.js catches everything inside post().'
+  'work': 'one paper from the marking queue: it catches its own errors, and drain() starts several at once on purpose'
 };
 
 const ARRAY_METHODS = 'map|forEach|filter|some|every|find|findIndex|findLast|reduce|sort|flatMap';

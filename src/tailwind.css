@@ -6,13 +6,13 @@
 @tailwind utilities;
 
 /* ============================================================
-   TOKENS — white-label theo tenant.
-   Đổi --color-primary / --color-accent (qua data-tenant hoặc JS)
+   TOKENS.
+   Đổi --color-primary / --color-accent
    là toàn bộ UI đổi màu theo. KHÔNG hardcode hex brand trong trang.
    ============================================================ */
 @layer base {
   :root {
-    --color-primary: #1c3d8f;   /* navy tin cậy (tenant mặc định: Test Prep) */
+    --color-primary: #1c3d8f;   /* navy tin cậy */
     --color-accent:  #0e8577;   /* teal — accent duy nhất toàn trang */
     --color-surface: #f6f7fb;
     --color-card:    #ffffff;
@@ -38,7 +38,7 @@
        được chọn "không hiển thị luôn".
 
        Định nghĩa ở đây chứ không sửa 13 chỗ gọi, vì tên gọi vốn đúng — brand là
-       primary, line là border — và một chỗ định nghĩa thì tenant với dark mode
+       primary, line là border — và một chỗ định nghĩa thì dark mode
        tự đi theo. `--color-border` từ trước tới nay không có ai gọi bằng var()
        cũng chỉ vì lý do này. */
     --color-line:         var(--color-border);
@@ -53,16 +53,6 @@
     --exam-vpet:  #0e9384;      /* teal */
     --exam-vept:  #2f9e4f;      /* xanh lá */
     --exam-ote:   #4338ca;      /* chàm */
-  }
-
-  /* Tenant demo (white-label): đặt data-tenant trên <html> */
-  [data-tenant='evergreen'] {
-    --color-primary: #175c3d;
-    --color-accent:  #0e7490;
-  }
-  [data-tenant='sunrise'] {
-    --color-primary: #9a3f12;
-    --color-accent:  #11615a;
   }
 
   .dark {
@@ -85,15 +75,6 @@
     --color-brand-soft:   color-mix(in srgb, var(--color-primary) 26%, var(--color-card));
     --color-brand-strong: color-mix(in srgb, var(--color-primary) 72%, white);
   }
-  .dark[data-tenant='evergreen'] {
-    --color-primary: #52b788;
-    --color-accent:  #3fbdd8;
-  }
-  .dark[data-tenant='sunrise'] {
-    --color-primary: #e88e5a;
-    --color-accent:  #3ec2b3;
-  }
-
   html { scroll-behavior: smooth; }
   /* Thuộc tính hidden phải thắng mọi display của component class */
   [hidden] { display: none !important; }
@@ -251,7 +232,7 @@
   }
   .tile { @apply rounded-2xl border border-line; }
 
-  /* Nền tint theo token (đổi màu theo tenant) */
+  /* Nền tint theo token */
   .bg-brand-soft  { background: color-mix(in srgb, var(--color-primary) 8%, transparent); }
   .bg-accent-soft { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
   .text-brand-strong { color: color-mix(in srgb, var(--color-primary) 84%, black); }

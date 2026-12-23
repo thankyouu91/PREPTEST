@@ -8,7 +8,11 @@
  * The admin side uses plain fetch with its own cookie jar, so it never shares a
  * session with the candidate's browser.
  */
+import { createRequire } from 'node:module';
+import { randomInt } from 'node:crypto';
 import { postWithCsrf } from './_csrf.mjs';
+
+const require = createRequire(import.meta.url);
 
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
 
@@ -52,11 +56,27 @@ export async function enterCode(ctx, base, code) {
 }
 
 /**
- * The demo learner, signed in through the API. Only for suites whose subject is
- * a fixture paper that no exam code can open (codes open the two VPET papers):
- * the learner sign-in page is gone, the session it set is not.
+ * Open `testId` for `client` (its `req(method, path, body)` keeps the cookies)
+ * through a fresh exam code. Issuing only opens the two VPET papers, so a suite
+ * with a fixture paper writes the code row itself. Every sitting is its own
+ * hidden candidate, as in production.
  */
-export async function signInStudent(ctx, base, username, password) {
-  const r = await postWithCsrf(ctx, base, '/api/auth/login', { username, password });
-  if (r.status() !== 200) throw new Error('student sign-in failed: ' + r.status() + ' ' + await r.text());
+export async function sit(client, testId) {
+  const { q } = require('../server/db.js');
+  const { code, tin } = await codeFor(testId);
+  const r = await client.req('POST', '/api/code/enter', { code });
+  if (r.status !== 200) return { status: r.status, data: r.data, code, tin };
+  const cur = await client.req('GET', '/api/attempts/current');
+  const attempt = cur.data.attempt;
+  return { status: 200, data: { attempt }, code, tin,
+    userId: Number(await q.val('SELECT user_id FROM attempts WHERE id = ?', attempt.id)) };
+}
+
+/** An unused code for any paper, written straight into the test database. */
+export async function codeFor(testId) {
+  const { q, makeCode, nowISO } = require('../server/db.js');
+  const code = makeCode(), tin = '99' + String(randomInt(0, 1e10)).padStart(10, '0');
+  await q.run("INSERT INTO codes (code, unlock_type, unlock_ref, status, tin, created_at) VALUES (?, 'test', ?, 'unused', ?, ?)",
+    code, testId, tin, nowISO());
+  return { code, tin };
 }

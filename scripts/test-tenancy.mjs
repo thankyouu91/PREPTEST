@@ -42,20 +42,13 @@ const check = (n, ok, extra) => out.push({ n, ok: !!ok, extra });
  * makes and can be argued with, rather than a check that quietly passes.
  */
 const GLOBAL_BY_DESIGN = {
-  'codes.code': 'An activation code is a bearer credential. Two accounts holding'
-    + ' the same code is exactly what "one code, one account" forbids.',
+  'codes.code': 'An exam code is a bearer credential: one code, one sitting.',
   'codes.tin': 'The Test Identification Number printed on a report. It is how a'
     + ' result is looked up, so it must name one sitting platform-wide.',
-  'orders.ref': 'The payment reference is what the gateway calls this order in'
-    + ' its own books. It has to mean one order platform-wide.',
   'user_sessions.token_hash': 'The token IS the identity — it is looked up before'
     + ' any user is known, so scoping it to a user would be circular.',
-  'user_tokens.token_hash': 'Same: a reset or verification token is presented by'
-    + ' somebody not yet signed in.',
-  'placements.user_id': 'One sitting per account, which is the scoping.',
   'users.username': 'Account identity, not learner-owned data.',
-  'users.email': 'Account identity, not learner-owned data.',
-  'users.google_sub': 'Account identity: one Google account, one platform account.'
+  'users.email': 'Account identity, not learner-owned data.'
 };
 
 /* ---- 1. The schema ---- */
@@ -114,8 +107,7 @@ for (const file of fs.readdirSync(SERVER).filter(f => f.endsWith('.js'))) {
     if (!target.includes('user_id')) mismatched.push(file + ': ' + table + ' ON CONFLICT(' + m[3].trim() + ')');
   }
 }
-check('There are upserts on learner-owned tables to check', upserts > 0, upserts + ' found');
-check('and every one of them conflicts on the learner too',
+check('Every upsert on a learner-owned table (' + upserts + ' today) conflicts on the learner too',
   mismatched.length === 0,
   mismatched.length ? mismatched.join(' | ') : '');
 

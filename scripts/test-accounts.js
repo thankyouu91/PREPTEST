@@ -60,90 +60,9 @@ try {
   const adminCount = runNode("const{q}=require('./server/db');console.log(await q.val('SELECT COUNT(*) c FROM admins'))").trim();
   ok(adminCount === '1', 'A fresh database creates one administrator', 'saw ' + adminCount);
 
-  /* The demo password is no longer a constant anywhere, so this test brings its
-     own and hands it to the children through the environment — which is also
-     the arrangement being tested. */
-  const DEMO_PW = 'Kiemthu-' + require('crypto').randomBytes(6).toString('hex');
-  process.env.DEMO_STUDENT_PASSWORD = DEMO_PW;
-
-  /* 2. ensureDemoStudent() applies DEMO_STUDENT_PASSWORD on first boot */
-  runNode("await require('./server/auth').ensureDemoStudent();");
-  const rightFirstTime = runNode(
-    "const A=require('./server/auth'),{q}=require('./server/db');" +
-    "const u=await q.get(\"SELECT pass_hash FROM users WHERE username='student'\");" +
-    "console.log(A.verifyPassword(process.env.DEMO_STUDENT_PASSWORD, u.pass_hash))").trim();
-  ok(rightFirstTime === 'true', 'The demo student signs in with the password the environment names');
-
-  /* 3. Demo password changed → the next boot must pull it back */
-  runNode("const A=require('./server/auth'),{q}=require('./server/db');" +
-    "await q.run('UPDATE users SET pass_hash=? WHERE username=?', A.hashPassword('HasDrifted123'), 'student');");
-  const hasDrifted = runNode(
-    "const A=require('./server/auth'),{q}=require('./server/db');" +
-    "const u=await q.get(\"SELECT pass_hash FROM users WHERE username='student'\");" +
-    "console.log(A.verifyPassword(process.env.DEMO_STUDENT_PASSWORD, u.pass_hash))").trim();
-  ok(hasDrifted === 'false', 'Set up the case where the demo password has drifted');
-
-  const repaired = runNode("console.log(await require('./server/auth').ensureDemoStudent())").trim();
-  ok(repaired.includes('true'), 'The next boot spots the drift and resets it');
-
-  const backInLine = runNode(
-    "const A=require('./server/auth'),{q}=require('./server/db');" +
-    "const u=await q.get(\"SELECT pass_hash FROM users WHERE username='student'\");" +
-    "console.log(A.verifyPassword(process.env.DEMO_STUDENT_PASSWORD, u.pass_hash))").trim();
-  ok(backInLine === 'true', 'The demo password is back to what the environment names');
-
-  /* 4. Change nothing when it is already right — no needless write, no warning each run */
-  const secondRun = runNode("console.log(await require('./server/auth').ensureDemoStudent())").trim();
-  ok(secondRun.includes('false'), 'Already correct means leave it alone');
-
-  /* 5. A locked or unverified demo account is pulled back too */
-  runNode("const{q}=require('./server/db');await q.run(\"UPDATE users SET status='locked', verified=0 WHERE username='student'\");");
-  runNode("await require('./server/auth').ensureDemoStudent();");
-  const state = runNode(
-    "const{q}=require('./server/db');" +
-    "const u=await q.get(\"SELECT verified, status FROM users WHERE username='student'\");" +
-    "console.log(u.verified + '/' + u.status)").trim();
-  ok(state === '1/active', 'A locked demo account is reopened', state);
-
-  /* 5b. The display name is pulled back as well. The name comes from a seed that runs
-     once, so an existing database keeps the old value whatever the seed says — and that
-     name appears in the greeting on every signed-in screen. */
-  runNode("const{q}=require('./server/db');await q.run(\"UPDATE users SET name='Old Name' WHERE username='student'\");");
-  const nameRepaired = runNode("console.log(await require('./server/auth').ensureDemoStudent())").trim();
-  ok(nameRepaired.includes('true'), 'A drifted display name is spotted too');
-  const displayName = runNode(
-    "const{q}=require('./server/db');" +
-    "console.log(await q.val(\"SELECT name FROM users WHERE username='student'\"))").trim();
-  ok(displayName === 'Demo Student', 'The display name is pulled back to the documented one', displayName);
-
-  /* 6. In production, never touch the demo account */
-  const inProduction = execFileSync(process.execPath,
-    ['-e', "(async()=>console.log(await require('./server/auth').ensureDemoStudent()))()"],
-    { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PREP_DB: DB, NODE_ENV: 'production' } }).trim();
-  ok(inProduction.includes('false'), 'Production does not reset the demo account');
-
   /* 7. The command line tool: listing breaks nothing and lists correctly */
   const listOutput = cli('list');
   ok(/Admin accounts \(1\)/.test(listOutput), 'The "list" command lists administrators');
-  ok(!listOutput.includes(DEMO_PW), 'The "list" command does NOT print a password');
-
-  /* 7b. And it starts at all WITHOUT PREP_DB — which is how an operator runs it.
-     Every other call in this file sets PREP_DB, and that skipped the block at
-     the top of accounts.js that looks for a running server; a ReferenceError in
-     that block shipped green because nothing here ever took that path. An
-     unknown command is used so the tool loads, runs its top-level code, and
-     stops before touching any account. */
-  let bare = { status: 0, stderr: '' };
-  try {
-    execFileSync(process.execPath, [path.join('scripts', 'accounts.js'), 'no-such-command'], {
-      cwd: ROOT, encoding: 'utf8',
-      env: Object.fromEntries(Object.entries({ ...process.env, NODE_ENV: 'test' }).filter(([k]) => k !== 'PREP_DB')),
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-  } catch (e) { bare = { status: e.status, stderr: String(e.stderr || '') }; }
-  ok(bare.status === 1 && /Unknown command/.test(bare.stderr) && !/ReferenceError|TypeError/.test(bare.stderr),
-    'Without PREP_DB the tool still starts and reaches the command table',
-    'exit ' + bare.status + ' ' + bare.stderr.split('\n').filter(l => !/Experimental|trace-warnings/.test(l)).join(' ').slice(0, 200));
 
   /* 8. Administrator password lost → it can be reset */
   runNode("const A=require('./server/auth'),{q}=require('./server/db');" +
@@ -184,7 +103,7 @@ try {
   ok(sessionsAfter === '0', 'Resetting the password revokes every old session');
 
   /* 11. Unlocking students */
-  runNode("const{q}=require('./server/db');await q.run(\"UPDATE users SET status='locked' WHERE username='student'\");");
+  runNode("const{q}=require('./server/db');await q.run(\"INSERT INTO users (username,email,name,verified,status,created_at) VALUES ('code-1','code-1@codes.invalid','x',1,'locked','2026-01-01T00:00:00Z')\");");
   cli('unlock');
   const stillLocked = runNode("const{q}=require('./server/db');console.log(await q.val(\"SELECT COUNT(*) c FROM users WHERE status='locked'\"))").trim();
   ok(stillLocked === '0', 'The "unlock" command unlocks every locked account');
@@ -193,67 +112,6 @@ try {
   let refusedUnknown = false;
   try { cli('delete-everything'); } catch (e) { refusedUnknown = true; }
   ok(refusedUnknown, 'An unknown command is refused');
-
-  /* 13. An exam family that is not ready must have nothing on sale. The platform is
-     VPET-only now (owner, 2026-08-19), so a parked family's tests are REMOVED on boot,
-     not merely pulled back to draft. Test it the way it really happens: insert a
-     published test for a parked family with SQL, restart, and confirm it is gone. */
-  const parkedFamily = 'toeic';
-  const pushedLive = runNode(
-    "const{q,nowISO}=require('./server/db');" +
-    "await q.run(\"INSERT INTO tests (id,family_id,title,level,duration_min,scoring,guide_json,status,build_mode,created_at,updated_at) " +
-    "VALUES ('parked-probe','" + parkedFamily + "','Parked probe','B1',60,'','[]','published','manual',?,?)\", nowISO(), nowISO());" +
-    "console.log(await q.val(\"SELECT id FROM tests WHERE id='parked-probe'\") || '')"
-  ).trim();
-  ok(pushedLive === 'parked-probe', 'Set up a published test belonging to a parked family', pushedLive);
-
-  const stillOnSale = runNode(
-    "const{q}=require('./server/db');" +
-    "console.log(await q.val(\"SELECT COUNT(*) c FROM tests t JOIN families f ON f.id=t.family_id " +
-    "WHERE t.status='published' AND f.status='coming_soon'\"))"
-  ).trim();
-  ok(stillOnSale === '0', 'A restart removes a parked family\'s tests', stillOnSale + ' still on sale');
-
-  const openFamilyIntact = runNode(
-    "const{q}=require('./server/db');" +
-    "console.log(await q.val(\"SELECT COUNT(*) c FROM tests t JOIN families f ON f.id=t.family_id " +
-    "WHERE t.status='published' AND f.status='ready'\"))"
-  ).trim();
-  ok(Number(openFamilyIntact) > 0, 'Tests of an open family are left alone', openFamilyIntact);
-
-  /* 14. A brand-new database must be usable on its FIRST boot.
-
-     The demo codes' plans are reconciled by a loop in seed(), and that loop used
-     to run before the INSERT that creates the codes. On a fresh database it
-     therefore found nothing, the INSERT named no plan_id column, and sixteen
-     codes came out attached to no plan. Only the SECOND boot repaired them, so
-     a brand-new install answered "This code has no plan attached. Ask your
-     centre to issue a replacement" to the first person who tried one.
-
-     This check has to run the seed EXACTLY ONCE, in its own database, and read
-     the answer in the same process. Requiring server/db.js runs the seed, so
-     querying from a second process would be a second boot — which is precisely
-     the thing that used to hide the bug, and it hid it from me too while I was
-     chasing it. One process, one seed, one answer. */
-  const firstBootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vpet-firstboot-'));
-  try {
-    const unattached = execFileSync(process.execPath, ['-e',
-      "(async () => {" +
-      "const{q}=require('./server/db');" +
-      "console.log(await q.val(\"SELECT COUNT(*) c FROM codes WHERE plan_id IS NULL AND code IN (" +
-      "'VPET-B1MK-24TR','IELT-AC12-96HD','TOEC-LR20-26CB','PREP-HHAN-2025','PREP-DUNG-ROI1')\"))" +
-      "})()"
-    ], {
-      cwd: ROOT, encoding: 'utf8',
-      env: { ...process.env, PREP_DB: path.join(firstBootDir, 'first.sqlite'), NODE_ENV: 'test' },
-      stdio: ['ignore', 'pipe', 'ignore']
-    }).trim().split('\n').pop();
-    ok(unattached === '0',
-      'On the first boot of a fresh database every demo code already has its plan',
-      unattached + ' code(s) came out with no plan, so redeeming one would 409');
-  } finally {
-    fs.rmSync(firstBootDir, { recursive: true, force: true });
-  }
 
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -103,15 +103,12 @@
     'Generate papers from the question bank': 'Tạo đề từ ngân hàng câu hỏi',
     'Issue codes in batches, class by class': 'Cấp mã theo lô, từng lớp một',
     /* ---- Nav / chrome / shared ---- */
-    'Practise': 'Luyện thi',
     'Sign in': 'Đăng nhập',
     'Sign up': 'Đăng ký',
     'Platform': 'Nền tảng',
     'Support': 'Hỗ trợ',
 
     /* ---- Hero ---- */
-    'Marked automatically': 'Chấm điểm tự động',
-    'Unlocked': 'Đã mở',
     'ready': 'sẵn sàng',
     'Listening': 'Nghe',
     'Reading': 'Đọc',
@@ -122,34 +119,15 @@
        Ruột hai bản PDF vốn đã là tiếng Việt cho cả hai ngôn ngữ giao diện: đó là
        học liệu cho người học Việt Nam, không phải chữ của giao diện. Ở đây chỉ
        dịch phần vỏ quanh nó. */
-    'Study pack': 'Tài liệu',
-    'The study pack': 'Bộ tài liệu luyện thi',
     'Versant Professional English Test': 'Bài thi tiếng Anh chuyên nghiệp Versant',
-    'Parts A-J, 58 items, AI scored speaking.': 'Gồm 10 phần A-J, 58 câu, phần Nói chấm bằng AI.',
-
-    /* ---- Three steps ---- */
-    'Create an account': 'Tạo tài khoản',
 
     /* ---- Pricing ---- */
     'month': 'tháng',
     'months': 'tháng',
-    'Ten full sittings, enough to see where you stand.': 'Mười lượt thi đầy đủ, đủ để biết mình đang ở đâu.',
-    'Practise without counting, and have something to study between sittings.':
-      'Luyện không giới hạn, lại có tài liệu để học giữa các lượt thi.',
-    '10 full VPET sittings': '10 lượt thi VPET đầy đủ',
-    'Score and CEFR band after every sitting': 'Có điểm và bậc CEFR sau mỗi lượt thi',
-    'Practice stops after the tenth sitting': 'Hết lượt thứ mười là dừng',
-    'Vocabulary and grammar area stays locked': 'Chưa mở khu từ vựng và ngữ pháp',
-    'Score only, no per-part breakdown': 'Chỉ có điểm, không phân tích từng phần',
-    'Unlimited VPET sittings': 'Thi VPET không giới hạn',
-    'The whole self-study area: vocabulary, grammar, linking words, pronunciation':
-      'Toàn bộ khu tự học: từ vựng, ngữ pháp, từ nối, phát âm',
-    'Best value per month': 'Tính theo tháng là rẻ nhất',
     /* Ba trang pháp lý đã có thật, nên nhãn "(đang soạn)" cũ bị bỏ hẳn thay vì
        giữ lại: một chuỗi không còn trang nào dùng chỉ chờ ngày bị chép lại nhầm.
        Riêng "Privacy" trước đây chưa từng có bản dịch, nên bản tiếng Việt của
        trang đích vẫn hiện chữ Anh — thêm luôn ở đây. */
-    'Terms': 'Điều khoản',
     'Security': 'Bảo mật',
     /* ---- Khung admin ---- */
     'Admin area': 'Khu quản trị',
@@ -157,10 +135,8 @@
     'Navigation': 'Điều hướng',
     'Reports': 'Báo cáo',
     'Test System': 'Hệ thống đề thi',
-    'Account Management': 'Quản lý tài khoản',
     'Codes': 'Mã kích hoạt',
     'Administration': 'Quản trị',
-    'View as a student': 'Xem với vai học viên',
     'Dark mode': 'Chế độ tối',
     'Light mode': 'Chế độ sáng',
     'Toggle dark mode': 'Bật/tắt chế độ tối',
@@ -171,11 +147,8 @@
     'Sign out': 'Đăng xuất',
     'Owner': 'Chủ sở hữu',
     'Editor': 'Biên tập',
-    'Viewing as a student': 'Đang xem với vai học viên',
-    'Back to admin': 'Về trang quản trị',
     'Current password': 'Mật khẩu hiện tại',
     'New password': 'Mật khẩu mới',
-    'At least 10 characters, with both letters and digits.': 'Tối thiểu 10 ký tự, có cả chữ và số.',
     'Update password': 'Cập nhật mật khẩu',
     'Cancel': 'Hủy',
     'Close': 'Đóng',
@@ -184,19 +157,11 @@
     'The data could not be loaded': 'Không tải được dữ liệu',
 
     /* ---- Báo cáo ---- */
-    'Period': 'Kỳ',
-    '30 days': '30 ngày',
-    'Codes activated': 'Mã đã kích hoạt',
     'Content': 'Nội dung',
-    'Tidy-up': 'Dọn dẹp',
-    'Top up': 'Bổ sung',
     'Registered': 'Đã đăng ký',
-    'Email verified': 'Đã xác thực email',
-    'Code activated': 'Đã kích hoạt mã',
     'Exam': 'Kỳ thi',
     'Published': 'Đã xuất bản',
     'Questions': 'Câu hỏi',
-    'Following': 'Đang theo dõi',
     'Audit log': 'Nhật ký',
     /* Ô của hộp thoại "Add a part" vốn chưa được dịch — nay hộp thoại này là chỗ
        soạn cả câu hỏi, để nửa Anh nửa Việt thì khó đọc hẳn. */
@@ -284,57 +249,23 @@
     'Whole paper': 'Cả đề',
 
     /* ---- Quản lý tài khoản ---- */
-    'Create accounts one at a time or in bulk, and manage each one':
-      'Tạo tài khoản lẻ hoặc hàng loạt, và quản lý từng tài khoản',
-    'Verified': 'Đã xác thực',
-    'Not verified': 'Chưa xác thực',
     'Locked': 'Đã khóa',
-    'Search students': 'Tìm học viên',
-    'Search by name or email…': 'Tìm theo tên hoặc email…',
-    'Bulk create': 'Tạo hàng loạt',
-    'New student': 'Học viên mới',
     'Student': 'Học viên',
-    'Spent': 'Đã chi',
-    'Phone number': 'Số điện thoại',
-    'Internal note': 'Ghi chú nội bộ',
     'Save changes': 'Lưu thay đổi',
-    'Mark as verified': 'Đánh dấu đã xác thực',
-    'Lock the account': 'Khóa tài khoản',
-    'Unlock the account': 'Mở khóa tài khoản',
-    'Reset the password': 'Đặt lại mật khẩu',
-    'Issue a code': 'Cấp mã',
-    'Give this account a term': 'Cấp thời hạn cho tài khoản này',
-    'Activated codes': 'Mã đã kích hoạt',
-    'Orders': 'Đơn hàng',
-    'No orders.': 'Chưa có đơn hàng.',
 
     /* ---- Mã kích hoạt ---- */
     'Issue codes': 'Cấp mã',
     'Used': 'Đã dùng',
-    'Unused': 'Chưa dùng',
-    'Activated': 'Đã kích hoạt',
-    'Revoked': 'Đã thu hồi',
-    'Reserved': 'Đã giữ chỗ',
     'Expired': 'Hết hạn',
-    'Unlocks': 'Mở khóa',
-    'Expires': 'Hết hạn',
     'Plan': 'Gói',
-    'Issue to': 'Cấp cho',
-    'Find the account': 'Tìm tài khoản',
     'When': 'Khi nào',
-    'Activation deadline': 'Hạn kích hoạt',
     'Change': 'Đổi',
 
     /* ---- Quản trị / cấu hình ---- */
-    'Plans': 'Các gói',
     'Admin account': 'Tài khoản quản trị',
     'Branding': 'Thương hiệu',
     'Shown at the top of the sidebar and on the landing page.':
       'Hiển thị ở đầu thanh bên và trên trang chủ.',
-    'Tenant palette': 'Bảng màu thương hiệu',
-    'Platform-wide notice': 'Thông báo toàn nền tảng',
-    'A short line for students, a maintenance window for instance.':
-      'Một dòng ngắn cho học viên, ví dụ lịch bảo trì.',
     'Configuration saved.': 'Đã lưu cấu hình.',
     'Save configuration': 'Lưu cấu hình',
     'Exams': 'Các kỳ thi',
@@ -342,56 +273,28 @@
 
     /* ---- Khung chung (sidebar + thanh trên) ---- */
     'Home': 'Trang chủ',
-    'Library': 'Thư viện',
-    'Self-study': 'Tự học',
-    'My codes': 'Mã của tôi',
-    'Progress': 'Tiến độ',
     'Profile': 'Hồ sơ',
     /* 'Student' is already above, in the admin block - one entry serves both. */
-    'Enter code': 'Nhập mã',
-    'Enter a code': 'Nhập mã',
     'Back to home': 'Về trang chủ',
     'Manage': 'Quản lý',
-    'Got it': 'Đã hiểu',
-
-    /* ---- Bảng điều khiển học viên ---- */
-    'Hello,': 'Xin chào,',
-    'Your progress': 'Tiến độ của bạn',
-    'Active codes': 'Mã đang hiệu lực',
-    'tests unlocked': 'bài thi đã mở',
 
     /* ---- Đăng nhập / đăng ký / mật khẩu ---- */
     'Your password': 'Mật khẩu của bạn',
     'Password': 'Mật khẩu',
     'Email': 'Email',
-    'Full name': 'Họ và tên',
     'Username': 'Tên đăng nhập',
     'Show password': 'Hiện mật khẩu',
-    'Forgot password?': 'Quên mật khẩu?',
-    'No account yet?': 'Chưa có tài khoản?',
-    'Create account': 'Tạo tài khoản',
-    'Already have an account?': 'Đã có tài khoản?',
-    'Continue with Google': 'Tiếp tục với Google',
     /* Đăng ký nói "Đăng ký", đăng nhập nói "Tiếp tục" — cùng một nút, nhưng ở
        trang tạo tài khoản thì người đọc cần biết bấm vào là sẽ có tài khoản mới. */
     'or': 'hoặc',
     'Enter your password.': 'Hãy nhập mật khẩu.',
-    'That email address is not valid.': 'Địa chỉ email không hợp lệ.',
-    'At least 8 characters, letters and numbers': 'Tối thiểu 8 ký tự, có chữ và số',
     'At least 8 characters': 'Tối thiểu 8 ký tự',
-    'Password needs at least 8 characters, with both letters and numbers.':
-      'Mật khẩu cần tối thiểu 8 ký tự, gồm cả chữ và số.',
-    'That phone number does not look right - e.g. 0912345678.':
-      'Số điện thoại chưa đúng - ví dụ 0912345678.',
     'and the': 'và',
-    'Reset password': 'Đặt lại mật khẩu',
     'Password changed': 'Đã đổi mật khẩu',
-    'That link is not valid': 'Liên kết không hợp lệ',
 
     /* ---- Thư viện ---- */
     'Filter by skill': 'Lọc theo kỹ năng',
     'Filter by status': 'Lọc theo trạng thái',
-    'Skill: all': 'Kỹ năng: tất cả',
 
     /* ---- Chi tiết bài thi ---- */
     'Test structure': 'Cấu trúc bài thi',
@@ -418,8 +321,6 @@
     'Cannot play this': 'Không phát được bản ghi này',
     'The browser blocked autoplay': 'Trình duyệt chặn tự động phát',
     'Connection lost': 'Mất kết nối',
-    'This part has no questions yet, so there is nothing to sit. It is on the paper because the exam has it - your result will not count it.':
-      'Phần này chưa có câu hỏi nào nên chưa làm được. Nó vẫn nằm trên đề vì kỳ thi thật có phần này - kết quả của bạn sẽ không tính phần này.',
     'Hand in': 'Nộp bài',
     'Hand in now?': 'Nộp bài ngay?',
     'Handed in': 'Đã nộp bài',
@@ -429,43 +330,19 @@
       'Trắc nghiệm và điền khuyết đã được chấm. Viết và Nói chấm theo thang tiêu chí nên sẽ có sau.',
 
     /* ---- Kết quả ---- */
-    'Test result': 'Kết quả bài thi',
-    'Overall': 'Tổng thể',
     'Band': 'Bậc',
     /* Mức thấp nhất của thang GSE, do server/bands.js trả về bằng tiếng Anh
        như mọi nhãn khác; hiện ở ô "Bậc" và ở vòng tiến độ trang chủ. */
     'below A1': 'dưới A1',
     'out of 10': 'trên 10',
-    'Mark per skill': 'Điểm từng kỹ năng',
-    'The part-by-part breakdown': 'Phân tích từng phần',
-    'Part by part, item by item': 'Từng phần, từng câu',
-    'No result yet': 'Chưa có kết quả',
-    'Sit another test': 'Làm bài khác',
-    'See the price list': 'Xem bảng giá',
-    'Your own answers are kept here so you can compare. The correct answers are not shown, because the paper is still used for later sittings.':
-      'Câu trả lời của bạn được giữ lại để đối chiếu. Đáp án đúng không hiển thị, vì đề còn dùng cho các lượt thi sau.',
 
     /* ---- Mã / mua mã ---- */
-    'Activation code': 'Mã kích hoạt',
     'Code': 'Mã',
-    'Unlocked.': 'Đã mở khóa.',
-    'Price list': 'Bảng giá',
     'one account': 'một tài khoản',
-    'You will be taken to the payment provider and brought straight back. Your code is issued the moment the payment settles, and it works for one account only.':
-      'Bạn sẽ được chuyển sang cổng thanh toán rồi quay lại ngay. Mã được cấp ngay khi thanh toán hoàn tất, và chỉ dùng cho một tài khoản.',
 
     /* ---- Hồ sơ / tài khoản ---- */
     'Security': 'Bảo mật',
-    'Notifications': 'Thông báo',
-    'Order history': 'Lịch sử đơn hàng',
     'Repeat the new password': 'Nhập lại mật khẩu mới',
-    'Enter your current password.': 'Hãy nhập mật khẩu hiện tại.',
-    'A new password needs at least 8 characters, with both letters and digits.':
-      'Mật khẩu mới cần tối thiểu 8 ký tự, gồm cả chữ và số.',
-    'That setting could not be saved.': 'Không lưu được cài đặt này.',
-    'Paid': 'Đã thanh toán',
-    'Awaiting payment': 'Chờ thanh toán',
-    'Refunded': 'Đã hoàn tiền',
 
     /* ---- Mất kết nối ---- */
     'No network connection': 'Không có kết nối mạng',
@@ -474,76 +351,32 @@
 
     /* ---- Khu tự học: chỉ phần vỏ giao diện ---- */
     'Filter by level': 'Lọc theo bậc',
-    'Irregular verbs': 'Động từ bất quy tắc',
     'Linking words': 'Từ nối',
-    'Clauses': 'Mệnh đề',
-    'Conditionals': 'Câu điều kiện',
-    'Tenses': 'Các thì',
     'Review': 'Ôn tập',
 
     /* ---- Bảng điều khiển: các nhãn còn lại ---- */
-    'Start practising': 'Bắt đầu luyện',
-    'All exams': 'Tất cả kỳ thi',
     'Active': 'Đang hiệu lực',
-    'Mua code': 'Mua mã',
 
-    /* ---- Nội dung gói, do server gửi kèm (server/data/plans.js) ----
-       Dịch ở đây thay vì thêm cột tiếng Việt vào plans.js: mỗi chuỗi là trọn
-       một nút văn bản nên từ điển khớp được, và giá cả vẫn chỉ có một nguồn. */
-    'Ten full sittings to see where you stand.': 'Mười lượt thi đầy đủ để biết bạn đang ở đâu.',
-    '10 full VPET sittings in one month': '10 lượt thi VPET đầy đủ trong một tháng',
-    'Every part of the test, exactly as the real thing': 'Đủ mọi phần của bài thi, đúng như thật',
-    'Score only - no per-part breakdown or written feedback':
-      'Chỉ có điểm - không phân tích từng phần hay nhận xét',
-    'Practise without counting, and study between sittings.':
-      'Luyện không giới hạn, và có cái để học giữa các lượt thi.',
-    'Unlimited VPET sittings for 3 months': 'Thi VPET không giới hạn trong 3 tháng',
-    'Unlimited VPET sittings for 6 months': 'Thi VPET không giới hạn trong 6 tháng',
-    'Full self-study area: vocabulary, grammar, linking words, pronunciation':
-      'Toàn bộ khu tự học: từ vựng, ngữ pháp, từ nối, phát âm',
-    'Detailed report: every part scored, with written feedback':
-      'Báo cáo chi tiết: chấm từng phần, kèm nhận xét',
-    'New practice sets as they are published': 'Bộ đề mới ngay khi phát hành',
-    'Six months, for a target date that is further out.': 'Sáu tháng, cho ngày thi còn xa.',
     /* Bản không dấu chấm: chuỗi format của kỳ thi do API gửi về. */
     'Parts A-J, 58 items, AI scored speaking': 'Gồm 10 phần A-J, 58 câu, phần Nói chấm bằng AI',
 
     /* ---- Ôn tập lặp ngắt quãng ---- */
-    'Coming soon': 'Sắp có',
     'Everything': 'Tất cả',
     'Vocabulary': 'Từ vựng',
     'Voice': 'Giọng đọc',
     'Grammar': 'Ngữ pháp',
     'Again': 'Lại từ đầu',
     'New': 'Mới',
-    'Check again': 'Kiểm tra lại',
     'Press': 'Bấm',
-    'Space': 'Space',
-
-    /* ---- Xếp lớp, ôn tập, kế hoạch tuần (blocks 3.5, 5, 6) ----
-       Những chuỗi này trước đây nằm trong data-en/data-vi trên chính thẻ HTML,
-       mà không có đoạn mã nào đọc hai thuộc tính đó. Xem ghi chú ở cuối tệp. */
-    'What to do next': 'Việc nên làm tiếp',
-    'Writing and Speaking are placed later, from your first real paper.':
-      'Phần Viết và Nói sẽ được xếp sau, từ bài thi đầy đủ đầu tiên của bạn.',
-    /* Bài giảng ngữ pháp dẫn sang màn ôn tập của đúng chủ đề đó. */
-    'Practice': 'Luyện tập',
-    'This set': 'Lượt này',
 
     /* ---- Trang chủ, sau khi gộp tab Tiến độ vào ---- */
-    'Where you stand': 'Bạn đang ở đâu',
-    'not measured': 'chưa đo',
     'Accuracy': 'Độ chính xác',
-    'Part practice': 'Luyện theo phần',
-    'Revision': 'Ôn tập',
-    'What to do next': 'Việc nên làm tiếp',
 
     /* ---- Luyện thi theo phần (block 4) ---- */
     'Your level': 'Mức của bạn',
     'Leave': 'Thoát',
     'Next': 'Tiếp',
     'Skip': 'Bỏ qua',
-    'Another one': 'Làm tiếp lượt nữa',
     'Back': 'Quay lại'
   };
 

@@ -23,12 +23,12 @@
  * unmarked, because a zero and "we could not read this" look identical on a
  * result screen and only one of them is true.
  *
- * ## One paper at a time
+ * ## A few papers at a time, and never one paper twice
  *
- * A queue of one, keyed by attempt. Two submits of the same paper - a retry, a
- * double click - must not have two passes writing the same rows, and a hundred
- * candidates finishing at once must not open a hundred concurrent conversations
- * with the model.
+ * MARK_CONCURRENCY papers at once in this process, keyed by attempt, so a double
+ * click does not start two passes over the same rows. When a whole intake hands
+ * in together the Worker starts marking containers (server/marker.js) that take
+ * papers from the same table. What keeps two of them off one paper is claim().
  *
  * ## And something outside the process remembers
  *
@@ -38,8 +38,8 @@
  * refused, and nothing else ever asked again. The candidate kept the null band
  * this whole feature exists to end.
  *
- * So `ai_marking_backlog` holds a row per paper that still owes marks, and
- * `sweep()` re-queues whatever is due. That one table also answers three
+ * So `ai_marking_backlog` holds a row per paper that still owes marks, written in
+ * the submit transaction, and `sweep()` re-queues whatever is due. That one table also answers three
  * separate complaints with the same mechanism:
  *
  *   · papers submitted BEFORE anybody pasted a key, which no submit will ever
@@ -53,6 +53,7 @@
 const { q, nowISO } = require('./db');
 const ai = require('./ai-marking');
 const storage = require('./storage');
+const errors = require('./error-log');
 const { markAttempt } = require('./marking');
 const rubric = require('./rubric');
 const repeat = require('./repeat');
@@ -69,9 +70,22 @@ const repeat = require('./repeat');
  */
 const inFlight = new Map();
 
-/** Papers waiting their turn. Marking runs one paper at a time, in order. */
+/** Papers waiting their turn, in order. */
 const queue = [];
-let draining = false;
+let running = 0;
+/* Small by default: this process is also serving the exam. */
+const CONCURRENCY = Math.max(1, Number(process.env.MARK_CONCURRENCY) || 4);
+
+/* Who has a paper is written on its backlog row: this note, and a next_try that is
+   moved on before every item. A process that dies stops moving it, and five minutes
+   later the paper is due again. One item takes at most about two. */
+const CLAIMED = 'Being marked now.';
+const CLAIM_MS = 5 * 60e3;
+/** How long a paper waits after "too many requests" that names no time of its own. */
+const BUSY_MS = 60e3;
+const inMs = ms => new Date(Date.now() + ms).toISOString();
+/** The provider is over its rate, which says nothing about this paper. */
+const isBusy = e => !!e && (e.status === 429 || e.status === 529);
 
 /**
  * Minutes to wait before trying a paper again, by how many tries it has had.
@@ -92,8 +106,8 @@ const BACKOFF_MIN = [1, 5, 20, 60, 360, 1440];
 /** How many papers one sweep may queue. A bound, not a target. */
 const SWEEP_LIMIT = 20;
 
-/** How often to look for work. */
-const SWEEP_EVERY_MS = 10 * 60e3;
+/** How often to look for work. A result is promised within ten minutes. */
+const SWEEP_EVERY_MS = 60e3;
 
 /* Not at zero: the first sweep waits until the server is actually serving.
    Marking a backlog is never more urgent than answering the first request. */
@@ -104,9 +118,8 @@ const SWEEP_FIRST_MS = 15e3;
  *
  * There is no timeout inside the storage drivers - none of the S3, GCS or
  * Supabase fetches carries a signal - and Node's default is to wait for ever.
- * Papers are marked ONE at a time, so a single stalled read is not one slow
- * item: it is every candidate on this server waiting behind it, indefinitely,
- * with the queue silent. Thirty seconds is far longer than a one-megabyte
+ * Only a few papers are marked at a time, so a few stalled reads are every
+ * candidate waiting behind them, indefinitely, with the queue silent. Thirty seconds is far longer than a one-megabyte
  * object ever legitimately takes.
  */
 const STORAGE_MS = 30e3;
@@ -248,8 +261,9 @@ async function words(row, tries, ctx) {
     /* The ceiling again. Rethrown rather than turned into a retry note, so the
        pass stops here instead of spending the remaining twenty answers finding
        out the same thing twenty more times. */
-    if (e.budget) throw e;
+    if (e.budget || isBusy(e)) throw e;
     console.warn('[ai] transcription failed: ' + ai.scrub(e && e.message));
+    errors.note('marking', 'Chép lời: ' + ai.scrub(e && e.message));
     return { retry: 'The recording could not be transcribed. It will be tried again.' };
   }
   /* An empty transcript is ambiguous in the one direction that costs a
@@ -396,14 +410,17 @@ async function markRow(attemptId, row, tries, userId) {
             ? 'the marker ran out of room before it finished'
             : 'the marking service refused the request';
         console.warn('[ai] stopping the pass: ' + why + ' — ' + ai.scrub(e.message));
+        errors.note('marking', ai.scrub(e.message));
         await q.run('UPDATE attempt_answers SET mark_note=?, marked_at=? WHERE id=?',
           'Not marked - ' + why + '. An administrator has to look at the settings.', nowISO(), rowId);
         e.fatal = why;
         throw e;
       }
       console.warn('[ai] item ' + row.question_id + ' could not be marked: ' + ai.scrub(e.message));
+      errors.note('marking', ai.scrub(e.message));
       await q.run('UPDATE attempt_answers SET mark_note=?, marked_at=? WHERE id=?',
         'Not marked yet - the marker could not be reached. It will be tried again.', nowISO(), rowId);
+      if (isBusy(e)) throw e;
       return 'failed';
   }
   }
@@ -461,13 +478,13 @@ async function markRow(attemptId, row, tries, userId) {
      re-runnable and a second pass must correct the record, not grow it. */
   await q.run('DELETE FROM rubric_scores WHERE attempt_id=? AND question_id=?',
     attemptId, row.question_id);
-  for (const c of graded.criteria) {
+  if (graded.criteria.length) {
     await q.run(
       `INSERT INTO rubric_scores
          (attempt_id, question_id, criterion, score, evidence, comment, version, marked_by, at)
-       VALUES (?,?,?,?,?,?,?,'ai',?)`,
-      attemptId, row.question_id, c.key, c.score, c.evidence, c.comment,
-      graded.version, nowISO());
+       VALUES ${graded.criteria.map(() => "(?,?,?,?,?,?,?,'ai',?)").join(',')}`,
+      ...graded.criteria.flatMap(c => [attemptId, row.question_id, c.key, c.score, c.evidence, c.comment,
+        graded.version, nowISO()]));
   }
 
   /* One point per item, the same as every other item on the paper. An 18-minute
@@ -550,8 +567,11 @@ async function clearRubricMarks(attemptId) {
  * for a reason that will still be true tomorrow, and a pass that fell over
  * before its last item counted nothing at all. So this asks the same question
  * the next pass will ask, `pending()`, and records the answer.
+ *
+ * `busyMs` is set when the provider was over its rate. That is not a failed try:
+ * the paper waits that long and keeps its place on the ladder.
  */
-async function noteOutcome(attemptId) {
+async function noteOutcome(attemptId, busyMs) {
   const left = (await pending(attemptId)).length;
   const now = nowISO();
   if (!left) {
@@ -559,8 +579,9 @@ async function noteOutcome(attemptId) {
     return 0;
   }
   const tries = (await q.val('SELECT tries FROM ai_marking_backlog WHERE attempt_id=?', attemptId)) || 0;
-  const wait = BACKOFF_MIN[Math.min(tries, BACKOFF_MIN.length - 1)];
-  const next = new Date(Date.now() + wait * 60e3).toISOString();
+  /* Spread out, or everything turned away together comes back together. */
+  const next = inMs(busyMs ? busyMs + Math.random() * 15e3
+    : BACKOFF_MIN[Math.min(tries, BACKOFF_MIN.length - 1)] * 60e3);
   const note = left + ' item(s) still unmarked after ' + (tries + 1) + ' attempt(s).';
   await q.run(
     `INSERT INTO ai_marking_backlog (attempt_id,tries,next_try,last_note,updated_at)
@@ -568,46 +589,71 @@ async function noteOutcome(attemptId) {
      ON CONFLICT(attempt_id) DO UPDATE
         SET tries=excluded.tries, next_try=excluded.next_try,
             last_note=excluded.last_note, updated_at=excluded.updated_at`,
-    attemptId, tries + 1, next, note, now);
+    attemptId, busyMs ? Math.max(tries, 1) : tries + 1, next, note, now);
   return left;
 }
 
 /**
- * Submitted papers that still owe rubric marks and are due another try.
+ * Put a paper on the list. Called inside the submit transaction, so there is no
+ * moment at which a paper is handed in and nothing remembers it owes marks.
  *
- * A paper with no backlog row has never been looked at - a sitting submitted
- * before the key was configured, or one whose pass died with the process - and
- * is due immediately. That is the whole point: the row is a record of tries, not
- * a licence to be marked.
+ * Due in half a minute rather than now: the submit route is still scoring what a
+ * machine can score, and kick() follows at once in any case.
  */
-async function due(limit) {
-  return q.all(
-    `SELECT a.id
-       FROM attempts a
-       JOIN attempt_parts ap ON ap.attempt_id = a.id
-       JOIN section_items si ON si.section_id = ap.section_id
-       JOIN questions qs ON qs.id = si.question_id
-       LEFT JOIN attempt_answers aa
-              ON aa.attempt_id = a.id AND aa.question_id = si.question_id
-       LEFT JOIN ai_marking_backlog b ON b.attempt_id = a.id
-      WHERE a.status = 'submitted'
-        AND qs.type IN ('essay','speaking')
-        AND aa.earned IS NULL
-        AND (b.next_try IS NULL OR b.next_try <= ?)
-      GROUP BY a.id
-      ORDER BY a.submitted_at
-      LIMIT ?`, nowISO(), limit);
+async function enqueue(attemptId) {
+  await q.run(`INSERT INTO ai_marking_backlog (attempt_id,tries,next_try,updated_at) VALUES (?,0,?,?)
+    ON CONFLICT(attempt_id) DO NOTHING`, attemptId, inMs(30e3), nowISO());
+}
+
+/** Papers handed in before enqueue() existed, or put here by hand. Once per boot:
+    it reads every sitting there is. */
+async function adopt() {
+  await q.run(
+    `INSERT INTO ai_marking_backlog (attempt_id,tries,next_try,updated_at)
+     SELECT a.id, 0, ?, ? FROM attempts a
+      WHERE a.status='submitted' AND EXISTS (
+        SELECT 1 FROM attempt_parts ap
+          JOIN section_items si ON si.section_id = ap.section_id
+          JOIN questions qs ON qs.id = si.question_id
+          LEFT JOIN attempt_answers aa ON aa.attempt_id = a.id AND aa.question_id = si.question_id
+         WHERE ap.attempt_id = a.id AND qs.type IN ('essay','speaking') AND aa.earned IS NULL)
+     ON CONFLICT(attempt_id) DO NOTHING`, nowISO(), nowISO());
 }
 
 /**
- * Queue every paper that is due. Returns how many, without waiting for them.
+ * Take a paper, or find that another process has it. True when it is ours.
  *
- * Bounded on purpose. An install that turns marking on for the first time may
- * have hundreds of finished papers, and queueing all of them at once would hold
- * the single marking queue for hours - so every new submission would wait behind
- * a backlog from last month. Twenty per sweep, ten minutes apart, clears a
- * hundred papers in under an hour and never blocks the front of the queue for
- * long.
+ * One UPDATE, so of any number of processes asking at once exactly one is told
+ * yes. A paper with no row owes nothing, and the answer is no as well.
+ */
+async function claim(attemptId) {
+  const now = nowISO();
+  const r = await q.run(
+    `UPDATE ai_marking_backlog SET next_try=?, last_note=?, updated_at=?
+      WHERE attempt_id=? AND (COALESCE(last_note,'') <> ? OR next_try <= ?)`,
+    inMs(CLAIM_MS), CLAIMED, now, attemptId, CLAIMED, now);
+  return r.changes === 1;
+}
+
+/** Papers whose turn has come, oldest first. */
+async function due(limit) {
+  return q.all('SELECT attempt_id id FROM ai_marking_backlog WHERE next_try <= ? ORDER BY next_try, attempt_id LIMIT ?',
+    nowISO(), limit);
+}
+
+/** Papers waiting now or being marked now: what the Worker sizes the markers by.
+    Not the ones waiting out a failure, which more machines would not help. */
+async function load() {
+  if (!await ai.ready()) return 0;
+  return Number(await q.val(
+    'SELECT COUNT(*) c FROM ai_marking_backlog WHERE next_try <= ? OR last_note = ?', nowISO(), CLAIMED));
+}
+
+/**
+ * Queue papers that are due. Returns how many, without waiting for them.
+ *
+ * Bounded: the list is shared, and a long private copy of it would mostly be
+ * papers somebody else has finished by the time their turn came.
  */
 async function sweep(opts) {
   const limit = (opts && opts.limit) || SWEEP_LIMIT;
@@ -621,7 +667,7 @@ async function sweep(opts) {
 let sweepTimer = null;
 
 /**
- * Start looking for unmarked papers, now and then every ten minutes.
+ * Start looking for unmarked papers, now and then every minute.
  *
  * Unref'd, both timers. A test script that requires this module must still be
  * able to exit, and a timer that keeps the event loop alive turns every suite
@@ -629,22 +675,27 @@ let sweepTimer = null;
  */
 function startSweeper(opts) {
   if (sweepTimer) return sweepTimer;
-  const go = () => sweep(opts).catch(e => console.warn('[ai] sweep: ' + ai.scrub(e && e.message)));
-  setTimeout(go, (opts && opts.firstMs) || SWEEP_FIRST_MS).unref();
+  const go = async () => {
+    try { if (!queue.length) await sweep(opts); }
+    catch (e) { console.warn('[ai] sweep: ' + ai.scrub(e && e.message)); }
+  };
+  setTimeout(() => adopt().catch(e => console.warn('[ai] adopt: ' + ai.scrub(e && e.message))).then(go),
+    (opts && opts.firstMs) || SWEEP_FIRST_MS).unref();
   sweepTimer = setInterval(go, (opts && opts.everyMs) || SWEEP_EVERY_MS);
   sweepTimer.unref();
   return sweepTimer;
 }
 
-/** For tests, which must not inherit a timer from the suite before them. */
-function stopSweeper() {
-  if (sweepTimer) clearInterval(sweepTimer);
-  sweepTimer = null;
-}
-
 /** Mark everything outstanding on one paper, then re-score it. */
 async function run(attemptId, opts) {
   if (!await ai.ready()) return { skipped: 'no-key' };
+
+  /* kick() is for papers on the list. Anybody asking for one paper by name may
+     name one that is not on it. */
+  if (!(opts && opts.listed)) await enqueue(attemptId);
+  if (!await claim(attemptId)) {
+    return { marked: 0, failed: 0, skipped: 0, left: (await pending(attemptId)).length };
+  }
 
   /* A forced re-mark wipes the existing marks before it knows whether it can
      produce new ones, and `ai.ready()` is not that knowledge: it only checks
@@ -664,11 +715,11 @@ async function run(attemptId, opts) {
   }
 
   const rows = await pending(attemptId);
-  /* Nothing owed. Still worth a call: a paper finished by an earlier pass may
-     have left a backlog row behind, and a row that outlives the work it stands
-     for is a sweep that keeps picking up a paper with nothing to do. */
+  /* Nothing owed, but the row was still there: the pass that marked the last item
+     died before it could add the paper up. */
   if (!rows.length) {
-    try { await noteOutcome(attemptId); } catch (e) { /* the next pass tidies it */ }
+    await markAttempt(attemptId);
+    await noteOutcome(attemptId);
     return { marked: 0, failed: 0, skipped: 0, left: 0 };
   }
 
@@ -687,13 +738,14 @@ async function run(attemptId, opts) {
      per-account ceiling in server/ai-budget.js mean anything. */
   const userId = await q.val('SELECT user_id FROM attempts WHERE id=?', attemptId);
 
-  let marked = 0, failed = 0, skipped = 0, stopped = null, restored = 0;
+  let marked = 0, failed = 0, skipped = 0, stopped = null, restored = 0, busyMs = 0;
   for (const row of rows) {
     /* markRow's own try covers the model call only. Transcription, storage and
        the writes throw too, and an uncaught one used to end the pass - so a
        single unreadable recording left every later item unmarked for ever. */
     let r;
     try {
+      await q.run('UPDATE ai_marking_backlog SET next_try=? WHERE attempt_id=?', inMs(CLAIM_MS), attemptId);
       r = await markRow(attemptId, row, tries, userId);
     } catch (e) {
       /* The one exception to "one item failing does not fail the paper". A
@@ -706,17 +758,20 @@ async function run(attemptId, opts) {
          the identical refusal, and on a spoken one it pays for a transcription
          to get there. See the classification in markRow. */
       if (e.fatal) { stopped = { en: e.fatal, vi: e.fatal, fatal: true }; break; }
+      /* And again for "too many requests": asking faster is what caused it. The
+         rest goes back on the list and whoever is free takes it. */
+      if (isBusy(e)) {
+        busyMs = e.retryAfter ? e.retryAfter * 1000 : BUSY_MS;
+        failed = rows.length - marked - skipped;
+        break;
+      }
       console.warn('[ai] item ' + row.question_id + ' threw: ' + ai.scrub(e && e.message));
+      errors.note('marking', ai.scrub(e && e.message));
       r = 'failed';
     }
     if (r === 'marked') marked++;
     else if (r === 'failed') failed++;
     else skipped++;
-
-    /* Re-score after every item rather than only at the end. A candidate
-       refreshing the result screen watches the marks arrive, and a pass that
-       dies halfway still leaves the paper consistent with what was marked. */
-    try { await markAttempt(attemptId); } catch (e) { /* re-scored again below */ }
   }
 
   /* The pass replaced nothing, so put back what the clear above took. */
@@ -735,7 +790,7 @@ async function run(attemptId, opts) {
      comes back. Its own try, because a bookkeeping failure must not throw away
      a pass that did real work. */
   let left = 0;
-  try { left = await noteOutcome(attemptId); }
+  try { left = await noteOutcome(attemptId, busyMs); }
   catch (e) { console.warn('[ai] attempt ' + attemptId + ': backlog not recorded: ' + ai.scrub(e && e.message)); }
   console.warn(`[ai] attempt ${attemptId}: ${marked} marked, ${skipped} skipped, ${failed} failed`
     + (left ? `, ${left} still owed.` : '.')
@@ -748,23 +803,24 @@ async function run(attemptId, opts) {
   };
 }
 
-async function drain() {
-  if (draining) return;
-  draining = true;
+async function work(job) {
   try {
-    while (queue.length) {
-      const job = queue.shift();
-      try {
-        job.resolve(await run(job.id, job.opts));
-      } catch (e) {
-        console.warn('[ai] attempt ' + job.id + ': the marking pass stopped: ' + ai.scrub(e && e.message));
-        job.resolve({ marked: 0, failed: 0, skipped: 0, error: ai.scrub(e && e.message) });
-      } finally {
-        inFlight.delete(job.id);
-      }
-    }
+    job.resolve(await run(job.id, job.opts));
+  } catch (e) {
+    console.warn('[ai] attempt ' + job.id + ': the marking pass stopped: ' + ai.scrub(e && e.message));
+    errors.note('marking', ai.scrub(e && e.message));
+    job.resolve({ marked: 0, failed: 0, skipped: 0, error: ai.scrub(e && e.message) });
   } finally {
-    draining = false;
+    inFlight.delete(job.id);
+    running--;
+    drain();
+  }
+}
+
+function drain() {
+  while (running < CONCURRENCY && queue.length) {
+    running++;
+    work(queue.shift());
   }
 }
 
@@ -799,7 +855,7 @@ function start(attemptId, opts) {
  * not optional: an unhandled one would take the process down.
  */
 function kick(attemptId) {
-  start(attemptId).catch(e => console.warn('[ai] ' + ai.scrub(e && e.message)));
+  start(attemptId, { listed: true }).catch(e => console.warn('[ai] ' + ai.scrub(e && e.message)));
   return true;
 }
 
@@ -810,5 +866,5 @@ function runNow(attemptId, opts) {
 
 module.exports = {
   kick, runNow, pending, clearRubricMarks, RUBRIC_PARTS,
-  sweep, due, startSweeper, stopSweeper, noteOutcome, BACKOFF_MIN, SWEEP_LIMIT
+  sweep, due, startSweeper, noteOutcome, enqueue, claim, load, BACKOFF_MIN, SWEEP_LIMIT, CONCURRENCY
 };

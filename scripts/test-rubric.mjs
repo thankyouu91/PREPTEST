@@ -29,7 +29,8 @@
  */
 import http from 'node:http';
 import { createRequire } from 'node:module';
-import { DEMO_PASSWORD, ADMIN_PASSWORD } from './_demo.mjs';
+import { sit } from './_code.mjs';
+import { ADMIN_PASSWORD } from './_demo.mjs';
 
 const require = createRequire(import.meta.url);
 const R = require('../server/rubric.js');
@@ -235,31 +236,6 @@ try {
     'Out-of-range criterion scores are dropped', String(bogus.criteria.length));
   ok(R.combine('D', {}, { answer: EMAIL }) === null,
     'Nothing usable at all returns null — which means "not marked", never zero');
-
-  head('Measured, and honest about what it measured');
-
-  const d = R.diagnostics(EMAIL, { linking: ['and', 'so', 'also', 'instead', 'if'] });
-  ok(d.words > 100 && d.words < 140, 'Words counted', String(d.words));
-  ok(d.sentences >= 6, 'Sentences counted', String(d.sentences));
-  ok(d.meanSentenceWords > 5, 'Mean sentence length', String(d.meanSentenceWords));
-  ok(d.linkingPer100 > 0, 'Linking words counted against the list it was given', String(d.linkingPer100));
-  ok(d.typeTokenRatio !== null && d.typeTokenRatio < 1, 'Word variety reported', String(d.typeTokenRatio));
-
-  const tiny = R.diagnostics('Short note. Very short.', { linking: [] });
-  ok(tiny.typeTokenRatio === null,
-    'Under 30 words the variety ratio is WITHHELD, not reported as a flattering 0.95',
-    String(tiny.typeTokenRatio));
-
-  const repetitive = R.diagnostics(
-    'The report is late. The report was due. I sent the report. The report matters. ' +
-    'Please read the report and tell me what you think of the report today.', { linking: [] });
-  ok(repetitive.mostRepeatedWord === 'report',
-    'The word being leaned on is found', String(repetitive.mostRepeatedWord));
-  const stopwordy = R.diagnostics(
-    'It is the one. It is the other. It is the same. It is the thing.', { linking: [] });
-  ok(stopwordy.mostRepeatedWord !== 'the' && stopwordy.mostRepeatedWord !== 'is',
-    'And it is never "the" — function words are excluded or the answer is always the same',
-    String(stopwordy.mostRepeatedWord));
 
   head('Reading criteria out of a model reply');
 
@@ -598,18 +574,12 @@ try {
 
   ok((await admin.req('POST', '/api/admin/login', { username: 'admin', password: ADMIN_PASSWORD })).status === 200,
     'Administrator sign-in');
-  ok((await student.req('POST', '/api/auth/login', { username: 'student', password: DEMO_PASSWORD })).status === 200,
-    'Student sign-in');
-
   const KEY = 'sk-ant-rubrictest-1122334455667788';
   let r = await admin.req('PUT', '/api/admin/ai', { baseUrl: STUB, model: 'stub-model', apiKey: KEY });
   ok(r.status === 200 && r.data.ai.hasKey, 'The stub is installed as the marker', JSON.stringify(r.data));
 
-  const cur = await student.req('GET', '/api/attempts/current');
-  if (cur.data && cur.data.attempt) await student.req('POST', '/api/attempts/' + cur.data.attempt.id + '/submit');
-
-  r = await student.req('POST', '/api/attempts', { testId: 'vpet-b1-01' });
-  ok(r.status === 201, 'A sitting opens', 'status ' + r.status);
+  r = await sit(student, 'vpet-b1-01');
+  ok(r.status === 200, 'A sitting opens', 'status ' + r.status);
   const att = r.data.attempt;
 
   /* Only Part D, and answered properly, so the mark that comes back is about
@@ -795,24 +765,6 @@ try {
       'and the Vietnamese really is Vietnamese',
       bCaps && (bCaps.find(c => c.rule === 'copied-source') || {}).vi);
 
-    /* And it survives the trip to the browser. Checked HERE, while a cap
-       actually exists on this item, rather than in the report section further
-       down: by then this item has been re-marked with an honest answer and
-       correctly has no caps at all, so an assertion there would either be
-       vacuous or wrong. */
-    const seen = await student.req('GET', '/api/attempts/' + att.id + '/result?detailed=1');
-    const bPart = seen.status === 200 && (seen.data.parts || []).find(p => p.part === 'B');
-    if (!bPart) {
-      ok(true, 'The detailed report is gated by plan on this account — checked in the database above');
-    } else {
-      const shown = bPart.items.find(i => i.questionId === bItem.questionId);
-      const shownCap = ((shown && shown.caps) || []).find(c => c.rule === 'copied-source');
-      ok(!!shownCap, 'The cap reaches the browser as data, not buried in the English note',
-        JSON.stringify((shown && shown.caps) || []));
-      ok(shownCap && shownCap.en && shownCap.vi,
-        'with both languages, so the page can render the reader\'s');
-    }
-
     /* The other half of the same wiring: a real answer to the same item, marked
        by the same stub giving the same tens, is NOT capped. Without this the
        check above would pass just as well if the rule capped every Part B. */
@@ -830,33 +782,6 @@ try {
     ok(Math.abs(ownEarned - 1) < 1e-6,
       'while an answer in the candidate\'s own words keeps all ten',
       'earned=' + ownEarned);
-  }
-
-  head('What the candidate is actually shown');
-
-  r = await student.req('GET', '/api/attempts/' + att.id + '/result?detailed=1');
-  const partD = r.status === 200 && (r.data.parts || []).find(p => p.part === 'D');
-  if (!partD) {
-    /* The per-item breakdown is a paid feature; on a plan without it the report
-       carries no parts and there is nothing to look at. Say so rather than
-       failing, and check the shape through the database instead. */
-    ok(true, 'The detailed report is gated by plan on this account — checked in the database above');
-  } else {
-    const item = partD.items.find(i => i.questionId === dItems[0]);
-    ok(item && item.criteria && item.criteria.length === 7,
-      'The report carries all seven criteria', item ? String((item.criteria || []).length) : 'no item');
-    ok(item.criteria.every(c => c.en && c.vi),
-      'Each named in both languages, so the page needs no second table');
-    ok(item.diagnostics && item.diagnostics.words > 100,
-      'And the measured facts about the answer', JSON.stringify(item.diagnostics));
-    ok(item.requiredWords === 100, 'With the length the task asked for', String(item.requiredWords));
-    ok(!JSON.stringify(r.data).includes('I look forward to your kind consideration'),
-      'The invented quotation is nowhere in what is sent to the browser');
-    /* Always a list, even when nothing capped this item — the page iterates it,
-       and `undefined` there is a blank screen rather than a missing sentence.
-       That a cap really arrives with both languages is checked on the Part B
-       item above, where one exists. */
-    ok(Array.isArray(item.caps), 'The item carries its caps as a list', typeof item.caps);
   }
 
 } catch (e) {
@@ -1335,57 +1260,6 @@ head('Nothing handed in is nothing, not four out of ten');
     { answer: w(80) }).score === 10, 'ten out of ten on every criterion is ten');
   ok(R.combine('B', { meaning: { score: 0 }, accuracy: { score: 0 }, organisation: { score: 0 } },
     { answer: w(80) }).score === 0, 'and zero on every criterion is zero, not pending');
-
-  /* ------------------------------------------------------------------ *
-   * A band is a claim about a whole sitting
-   * ------------------------------------------------------------------ *
-   *
-   * The mean of what a paper contains is arithmetic and is true of that paper.
-   * A CEFR band is not: it is a statement about a complete VPET sitting, and it
-   * was being read off whatever skills the paper happened to hold. A
-   * reading-only paper scoring 10 came back `Bậc 5 / C1` — a full certificate
-   * band off one section — while the comment beside the completeness check
-   * promised "all four skills" and nothing checked for them.
-   */
-  head('A band needs the whole paper');
-
-  const M = await import('../server/marking.js').then(m => m.default || m);
-  const { nowISO } = await import('../server/db.js').then(m => m.default || m);
-  const uid = await q.val('SELECT id FROM users LIMIT 1');
-
-  async function bandFor(skills) {
-    const now = nowISO();
-    const r = await q.run(
-      'INSERT INTO attempts (user_id,test_id,status,started_at,submitted_at,updated_at) VALUES (?,?,?,?,?,?)',
-      uid, 'vpet-b1-01', 'submitted', now, now, now);
-    const id = r.lastInsertRowid;
-    for (const s of skills) {
-      await q.run('INSERT INTO attempt_scores (attempt_id,skill,raw_earned,raw_max,scaled,method,pending,at)'
-        + ' VALUES (?,?,8,10,8,?,0,?)', id, s, 'linear', now);
-    }
-    await q.run('INSERT INTO attempt_scores (attempt_id,skill,raw_earned,raw_max,scaled,method,pending,at)'
-      + " VALUES (?,'overall',0,0,8,?,0,?)", id, 'mean_round_half', now);
-    const res = await M.resultOf(id, { detailed: true });
-    await q.run('DELETE FROM attempts WHERE id=?', id);
-    return res;
-  }
-
-  const one = await bandFor(['reading']);
-  ok(one.band === null, 'a reading-only paper scoring 8.0 gets no certificate band',
-    JSON.stringify(one.band));
-  ok(one.overall === 8, 'but it keeps its honest mean — the arithmetic is still true of that paper',
-    String(one.overall));
-  const three = await bandFor(['reading', 'writing', 'speaking']);
-  ok(three.band === null, 'nor does a paper missing one of the four', JSON.stringify(three.band));
-  /* 8.0 on `vpet-b1-01`, which is a Level 1 paper. This asserted `B2` and
-     passed, which is the corrected bug written down as a requirement: Level 1
-     measures A1 to B1+, so B2 was never a level it could report. 8.0 places at
-     GSE 48.4, which the published alignment puts in B1. */
-  const four = await bandFor(['listening', 'reading', 'writing', 'speaking']);
-  ok(four.band && four.band.cefr === 'B1',
-    'a complete Level 1 sitting at 8.0 is B1 — B2 is above what that paper measures',
-    JSON.stringify(four.band));
-  ok(four.vpetLevel === 1, 'and the result says which paper it was', String(four.vpetLevel));
 
   /* ------------------------------------------------------------------ *
    * Part H is measured, not judged

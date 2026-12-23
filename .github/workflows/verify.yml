@@ -1,22 +1,11 @@
 # `npm run verify` on every push.
 #
-# The suite has always been able to run headless and return a non-zero exit
-# code; what was missing was anything running it when a person forgets. Now
-# that the gate is no longer flaky (test-auth.mjs, 2026-08-12) and takes about
-# six minutes instead of fifteen, putting it in CI is both safe and cheap —
-# wiring a flaky gate into CI just teaches everyone to press re-run.
+# Runs on every branch except production, whose pushes are merges already checked
+# on their pull request.
 name: verify
 
 on:
   push:
-    # Every branch EXCEPT the deploy branch, where .github/workflows/deploy.yml
-    # already runs the same suite as the gate in front of production — and runs
-    # more of it, since it does not set SKIP_SHOTS. Both firing there meant
-    # about fourteen minutes of CI per commit to answer one question twice.
-    #
-    # Ignoring rather than deleting this workflow: it is the only thing that
-    # checks any OTHER branch, and a pull request still runs it whatever the
-    # target, so nothing arrives at the deploy branch unchecked.
     branches-ignore: ['claude/prep-test-platform-design-fpiuqn']
   pull_request:
   workflow_dispatch:
@@ -58,10 +47,4 @@ jobs:
 
       - run: npx playwright-core install --with-deps chromium
 
-      # SKIP_SHOTS on purpose. The screenshot step writes PNGs into
-      # docs/screenshots/, which is an authoring artefact reviewed by eye and
-      # committed by hand — CI producing images nobody looks at, into a working
-      # tree that is thrown away, buys nothing and costs two minutes. Every
-      # correctness gate (ten test suites plus the interface audit, which does
-      # need the browser) still runs.
-      - run: SKIP_SHOTS=1 npm run verify
+      - run: npm run verify

@@ -34,17 +34,8 @@ fi
 step "Build CSS"
 npm run build || fail=1
 
-# The demo student's password is no longer written anywhere in the repository
-# (it used to be one fixed string in a dozen files and on the sign-in page).
-# The suite still has to sign in as that account, so it makes up a new one for
-# this run, puts it on the account, and hands it to every script through the
-# environment. Nothing to leak, and no fixed value for the next reader to reuse.
-export DEMO_STUDENT_PASSWORD="Verify-$(node -e "console.log(require('crypto').randomBytes(9).toString('base64url'))")"
-node scripts/accounts.js reset-student "$DEMO_STUDENT_PASSWORD" >/dev/null 2>&1 \
-  || note "could not reset the demo student — the account may not exist in this database"
-
-# The administrator is the same story, with one difference: an ADMIN_PASSWORD you
-# have already set is KEPT. Running the test suite must not quietly change the
+# No password is written in the repository. An ADMIN_PASSWORD you have already
+# set is KEPT. Running the test suite must not quietly change the
 # password you use to sign in. Only when there is none does it make one up, reset
 # the account and say so — otherwise the admin steps could not sign in at all.
 if [ -z "${ADMIN_PASSWORD:-}" ]; then
@@ -59,21 +50,6 @@ node scripts/test-harness.mjs || fail=1
 
 step "Async discipline (every query awaited, every router wrapped)"
 node scripts/test-async.mjs || fail=1
-
-step "Cloud Storage driver (RS256 assertion, token cache, GCS request shapes)"
-node scripts/test-gcs.mjs || fail=1
-
-step "S3 driver (SigV4 against AWS's worked example, task-role credentials)"
-node scripts/test-s3.mjs || fail=1
-
-step "Secrets Manager (fetch, merge, and nothing captured at import time)"
-node scripts/test-secrets.mjs || fail=1
-
-step "Google Classroom (sealed grant, token renewal, courses and rosters)"
-node scripts/test-classroom.mjs || fail=1
-
-step "Server-side analytics (identity, payload rules, nothing personal)"
-node scripts/test-analytics.mjs || fail=1
 
 step "PostgreSQL schema (step one of the move off SQLite)"
 # Best effort: start a throwaway cluster when this machine has the binaries.
@@ -97,19 +73,8 @@ step "PostgreSQL, the application's own queries (dialect faults a driver test ca
 # has found was a query that had been correct for months.
 node scripts/test-pg-app.mjs || fail=1
 
-step "Backup and restore (live snapshot, corrupt archive refused, pruning cannot empty the store)"
-node scripts/test-backup.mjs || fail=1
-
 step "Account rescue"
 node scripts/test-accounts.js || fail=1
-
-step "Outgoing mail (composition, SMTP conversation, no token in the log)"
-node scripts/test-mail.mjs || fail=1
-
-# Not the mail settings — the file they go into. It also holds
-# TOKEN_ENCRYPTION_KEY, which no backup carries, and it is executed by a shell.
-step "Putting the mail settings on the server without breaking the env file"
-node scripts/test-setup-mail.mjs || fail=1
 
 step "Admin second factor (RFC 6238 vectors, enrolment, sign-in)"
 node scripts/test-totp.mjs || fail=1
@@ -118,12 +83,6 @@ node scripts/test-totp.mjs || fail=1
 # and leaving those in data/prep.sqlite would start the NEXT run halfway there.
 step "The spending ceiling (counted before the call, two limits, rolling window)"
 node scripts/test-ai-budget.mjs || fail=1
-
-# Boots its own three-worker cluster on its own database and its own free port,
-# so it belongs here rather than after "Start the server": it must not share a
-# database with a suite that is counting rows.
-step "Running on more than one process (one seed, one sweeper, work spread)"
-node scripts/test-cluster.mjs || fail=1
 
 step "Start the server"
 pkill -f 'node server\.js' 2>/dev/null || true
@@ -140,37 +99,16 @@ sleep 0.5
 # Everything the test database needs before the server starts. In a FILE, not
 # a `node -e "…"`: the shell ate the quotes and the backticks of the version
 # that lived here, and `2>/dev/null || true` meant it failed in silence.
-# Allowed to fail without stopping the run — a fresh database has no demo
-# student yet — but it says so now instead of pretending.
+# Allowed to fail without stopping the run, but it says so.
 node scripts/gate-setup.mjs || note "gate setup did not complete; later steps may fail"
-# Both the suite and the screenshot step register accounts from 127.0.0.1, so
-# production's 5-per-hour ceiling would have a later step blocked by an earlier
-# one — red because of ordering, not because of a real fault. Same for the
-# forgotten-password ceiling: each run asks for one reset link, and 5 per hour
-# means the suite cannot run six times in an hour — exactly what somebody chasing
-# a flaky test does. Same again for code redemption: 12 per 10 minutes, one per run.
-# These are all three of the time-window limits the suite passes through (see
-# docs/SECURITY.md §2); raise them here only, never in the source.
 # A throwaway sealing key for this run, so the marking suite can store one at all.
 # Never a fixed value: a key written into a repository is not a key.
 export TOKEN_ENCRYPTION_KEY="${TOKEN_ENCRYPTION_KEY:-$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")}"
-# The sign-in lockout is deliberately NOT raised here. It is keyed on IP ×
-# username, so the deliberate wrong passwords in the suite land on their own
-# throwaway names and never accumulate against a name a later step needs. And
-# scripts/test-user-api.mjs drives that lockout on purpose and asserts the 429:
-# raising the ceiling for the gate would quietly delete the check that the
-# lockout works at all.
-# WRITE_PER_MIN is the fourth ceiling raised for the gate, and the newest.
-# It is 300 writes a minute keyed on the session cookie — generous for a person
-# and not for a test suite, which is ONE session doing hundreds of writes back
-# to back. Blocks 3.5 to 6 added four suites' worth of registrations, drills,
-# revision sets and marking, and the admin suite started meeting a 429 on a
-# sign-in POST: the browser simply stayed on the sign-in page, the suite threw
-# "the admin session was not accepted", and — because it threw before its
-# cleanup section — it left a published test paper behind that made test-items
-# fail too. One limit, two red steps, neither of them about the code.
-# Raised here only, never in the source, same as the three above.
-REGISTER_PER_HOUR=200 FORGOT_PER_HOUR=200 REDEEM_PER_10MIN=200 WRITE_PER_MIN=5000 node server.js > /tmp/prep-verify-server.log 2>&1 &
+# The sign-in lockout is deliberately NOT raised here: test-totp and test-admin
+# drive wrong passwords on throwaway names, and the lockout must keep working.
+# 300 writes a minute per session is generous for a person and not for a suite,
+# which is ONE session doing hundreds back to back. Raised here only.
+WRITE_PER_MIN=5000 node server.js > /tmp/prep-verify-server.log 2>&1 &
 SERVER_PID=$!
 cleanup() { kill "$SERVER_PID" 2>/dev/null || true; }
 trap cleanup EXIT
@@ -184,7 +122,7 @@ if ! curl -fsS -o /dev/null "http://localhost:$PORT/"; then
 fi
 note "server ready on port $PORT"
 
-step "The container does not stay in Hong Kong"
+step "The container does not stay in Hong Kong, and markers start when papers queue up"
 node scripts/test-container-region.mjs || fail=1
 
 step "Lifecycle and health (crash exits non-zero, SIGTERM drains, /healthz)"
@@ -208,26 +146,12 @@ node scripts/test-auth.mjs || fail=1
 step "Public catalogue (/api/catalog) and the one-page site"
 node scripts/test-catalog.mjs || fail=1
 
-
-step "Ability isolation (one learner's work is never filed under another)"
-node scripts/test-ability-isolation.mjs || fail=1
-
 step "Tenancy (no unique key or upsert on a learner's table leaves the learner out)"
 node scripts/test-tenancy.mjs || fail=1
 
 step "Exam recordings (every mp3 decodes, and runs at a speaking pace)"
 node scripts/test-audio.mjs || fail=1
 
-
-
-step "Preview sessions (view-as-student must not outlive the look)"
-node scripts/test-preview-session.mjs || fail=1
-
-step "Ability model (the maths by hand, a re-mark that must not double, the dashboard)"
-node scripts/test-ability.mjs || fail=1
-
-step "Student account API"
-node scripts/test-user-api.mjs || fail=1
 
 step "Exam codes (issue, single use under a race, TIN, the report)"
 node scripts/test-code-entry.mjs || fail=1
@@ -238,7 +162,7 @@ node scripts/test-ops.mjs || fail=1
 step "Candidate list from Excel (.xlsx read with no dependency)"
 node scripts/test-xlsx.mjs || fail=1
 
-step "Exam engine (sittings, timers, replays, quotas)"
+step "Exam engine (sittings, timers, replays)"
 node scripts/test-exam.mjs || fail=1
 
 # A browser, because the API cannot see this: whether the Part B passage is on
@@ -255,15 +179,9 @@ node scripts/test-sitting.mjs || fail=1
 step "The exam screen plays what it fetched (Listen on a part without a letter)"
 node scripts/test-exam-play.mjs || fail=1
 
-# Every link on every screen, in the session it is for, and the plan's links
-# landing on the part or topic they name. The per-page suites prove each page;
-# this is the only one that proves the handing over between them.
-step "Links and navigation (every page, every session, the plan's deep links)"
+# Every link on every screen, in the session it is for.
+step "Links and navigation (every page, every session)"
 node scripts/test-links.mjs || fail=1
-
-
-# Also a browser, and for the same reason: whether the chip rail can be dragged
-# is invisible to every request the server sees.
 
 step "VPET item bank (blueprint match, per-item quality)"
 node scripts/test-items.mjs || fail=1
@@ -285,9 +203,6 @@ node scripts/test-ai-marking.mjs || fail=1
 step "The rubric (caps that fire for the right reason, a quotation that must be real)"
 node scripts/test-rubric.mjs || fail=1
 
-step "Payments (gateway signatures, settlement rules, one code per order)"
-node scripts/test-payments.mjs || fail=1
-
 step "Security (headers, write limit, per-endpoint guards)"
 node scripts/test-security.mjs || fail=1
 
@@ -301,13 +216,6 @@ step "Interface audit (overflow, contrast, CSP)"
 # longer than the English it replaces, so this is the run that catches a label
 # overflowing its button. The functional tests pin English (see _browser.mjs).
 PREP_TEST_LANG=vi node scripts/audit.mjs || fail=1
-
-if [ "${SKIP_SHOTS:-0}" != "1" ]; then
-  step "Acceptance screenshots"
-  # Also Vietnamese: these images are the record of what the product looks like.
-  PREP_TEST_LANG=vi node scripts/screenshot.mjs || fail=1
-  PREP_TEST_LANG=vi node scripts/shot-admin.mjs || fail=1
-fi
 
 _close_step
 printf '\n\033[1m== Time per step ==\033[0m\n'

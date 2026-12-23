@@ -1,10 +1,7 @@
 /**
  * The same schema, in PostgreSQL.
  *
- * Step one of moving off SQLite. The database is embedded today, which is fine
- * on one machine and fatal in a container: `/app/data` is replaced with the
- * task, and the accounts go with it. So the platform has to be able to speak to
- * a managed Postgres — RDS, now that the deployment target is AWS.
+ * The site runs on Supabase; SQLite is for a laptop and the tests.
  *
  * ## Translated, not copied
  *
@@ -73,12 +70,6 @@ function tableNames(ddl) {
     .map(m => m[1]);
 }
 
-/** The index names, likewise. */
-function indexNames(ddl) {
-  return [...String(ddl).matchAll(/CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?([A-Za-z_][A-Za-z0-9_]*)/gi)]
-    .map(m => m[1]);
-}
-
 /**
  * The late columns and indexes come from `server/db.js`, which records each one
  * as it applies it. They are NOT listed again here: a hand-kept copy of that
@@ -109,4 +100,4 @@ function fullPostgresDdl(sqliteDdl, addedColumns, addedIndexes) {
   return parts.join('\n');
 }
 
-module.exports = { toPostgres, fullPostgresDdl, tableNames, indexNames };
+module.exports = { toPostgres, fullPostgresDdl, tableNames };

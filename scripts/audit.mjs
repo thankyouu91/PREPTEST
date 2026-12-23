@@ -5,26 +5,10 @@
 import { postWithCsrf } from './_csrf.mjs';
 import { pool, isFailure, JOBS } from './_pool.mjs';
 import { launchChromium } from './_browser.mjs';
-import { DEMO_PASSWORD, ADMIN_USER, ADMIN_PASSWORD } from './_demo.mjs';
+import { ADMIN_USER, ADMIN_PASSWORD } from './_demo.mjs';
 import { issueCode, enterCode } from './_code.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
-/* A real cookie session as the demo account + a local overlay for client-side codes */
-const DEMO = { id: 'student', pw: DEMO_PASSWORD };
-const LOCAL_OVERLAY = {
-  student: {
-    seenTestIds: [], generatedCodes: {},
-    extraCodes: [{ code: 'IELT-AC12-96HD', unlocks: { familyId: 'ielts' }, redeemedAt: '2026-08-05T14:00:00Z', expiresAt: '2026-10-15', status: 'active' }],
-    extraTestIds: [], extraFamilyIds: ['ielts'],
-    /* `status` has to be one the screen knows — the badge map on the account
-       page renders anything else as its raw value, so the old 'demo' put a
-       lowercase "demo" chip into the audited page. `demo: true` is the flag
-       that actually means "no provider ever saw this", and it is what the
-       server sends for a seeded order. */
-    extraOrders: [{ id: 'DH26080101', packageId: 'pk-vpet', name: 'VPET bundle', amount: 129000, at: '2026-08-01T09:28:00Z', status: 'paid', demo: true, code: 'ABCD-EFGH-JKLM' }]
-  }
-};
-
 /* Guest pages (signed out) — the server bounces these to /prep/ when a session
    exists, so they have to be visited from a SIGNED-OUT context. */
 const GUEST_URLS = ['/', '/#dieu-khoan'];
@@ -41,13 +25,12 @@ const GUEST_URLS = ['/', '/#dieu-khoan'];
  * Signed in as an administrator rather than a learner; see ADMIN_URLS below. */
 const ADMIN_URLS = [
   '/admin/', '/admin/de-thi/', '/admin/format/', '/admin/ngan-hang/',
-  '/admin/hoc-vien/', '/admin/code/', '/admin/quan-tri/'
+  '/admin/code/', '/admin/quan-tri/'
 ];
 
 /* The candidate's two screens, opened the way a candidate opens them: with an
-   exam code (see CODE_FOR below). The old plan-paid result page is still served
-   and is reached as the demo learner. The learner area it once sat in is gone. */
-const URLS = GUEST_URLS.concat(['/prep/lam-bai/', '/prep/ket-qua/?tin=:tin', '/prep/ket-qua/:done/'])
+   exam code (see CODE_FOR below). */
+const URLS = GUEST_URLS.concat(['/prep/lam-bai/', '/prep/ket-qua/?tin=:tin'])
   .concat(ADMIN_URLS);
 const WIDTHS = [360, 390, 768, 1024, 1440];
 
@@ -78,21 +61,6 @@ const run = async () => {
   const browser = await launchChromium();
   const issues = [];
 
-  /* The result screen needs a sitting that REALLY exists for the demo account.
-     Hardcode an id and it may not exist or may belong to someone else, the API
-     answers 404, and the audit goes red over data rather than over the interface. */
-  let doneAttempt = null;
-  {
-    const probe = await browser.newContext();
-    await postWithCsrf(probe, BASE, '/api/auth/login', { username: DEMO.id, password: DEMO.pw });
-    const list = await probe.request.get(BASE + '/api/attempts');
-    if (list.ok()) {
-      const items = (await list.json()).items || [];
-      const hit = items.find(a => a.status === 'submitted');
-      if (hit) doneAttempt = hit.id;
-    }
-    await probe.close();
-  }
   /* Two codes: one left in progress for the exam screen, one handed in for the
      report. Every context enters its code again, which resumes rather than
      opening a second sitting — that is the single-use rule doing its job. */
@@ -107,10 +75,7 @@ const run = async () => {
   const CODE_FOR = new Map([['/prep/lam-bai/', sitting.code], ['/prep/ket-qua/?tin=' + reported.tin, reported.code]]);
 
   const urls = URLS
-    .map(u => u.replace(':tin', reported.tin))
-    .map(u => (u.includes(':done') ? (doneAttempt ? u.replace(':done', doneAttempt) : null) : u))
-    .filter(Boolean);
-  if (!doneAttempt) console.log('   (skipping the result screen: the demo account has submitted no sitting)');
+    .map(u => u.replace(':tin', reported.tin));
 
   /* 230 page loads — 2 colour modes × 23 paths × 5 widths — run one at a time was
      the slowest part of `npm run verify`. They are entirely independent: a context
@@ -135,26 +100,14 @@ const run = async () => {
       const errs = [];
       page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
       page.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
-      const guest = GUEST_URLS.includes(url.split('?')[0]);
       const isAdmin = url.startsWith('/admin/');
-      await page.addInitScript(({ o, d, g }) => {
-        localStorage.clear();
-        if (!g) localStorage.setItem('prep.local.v1', JSON.stringify(o));
-        localStorage.setItem('prep.theme', d ? 'dark' : 'light');
-      }, { o: LOCAL_OVERLAY, d: dark, g: guest });
+      await page.addInitScript(d => localStorage.setItem('prep.theme', d ? 'dark' : 'light'), dark);
       if (isAdmin) {
-        /* A different cookie and a different table: prep_admin, not prep_user.
-           Signing in as the learner and then asking for /admin/ answers a
-           redirect, and an audit that measures the sign-in page thirty times
-           over is an audit that reports nothing. */
         const r = await postWithCsrf(ctx, BASE, '/api/admin/login',
           { username: ADMIN_USER, password: ADMIN_PASSWORD });
         if (!r.ok()) mine.push(`[sign-in] ${url}: HTTP ${r.status()}`);
       } else if (CODE_FOR.has(url)) {
         await enterCode(ctx, BASE, CODE_FOR.get(url));
-      } else if (!guest) {
-        const r = await postWithCsrf(ctx, BASE, '/api/auth/login', { username: DEMO.id, password: DEMO.pw });
-        if (!r.ok()) mine.push(`[sign-in] ${url}: HTTP ${r.status()}`);
       }
       await page.goto(BASE + url, { waitUntil: 'networkidle' });
       await page.waitForTimeout(1100);

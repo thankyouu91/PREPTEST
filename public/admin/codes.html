@@ -78,8 +78,7 @@
     : '<span class="text-muted">-</span>';
 
   async function load() {
-    /* Exam codes only: older plan/exam codes from the selling era are not part of this flow. */
-    const p = new URLSearchParams({ limit: state.limit, offset: state.offset, type: 'test' });
+    const p = new URLSearchParams({ limit: state.limit, offset: state.offset });
     if (state.q) p.set('q', state.q);
     /* The export follows the search box, so what is downloaded is what is on screen. */
     AD.qs('#btn-results').href = '/api/admin/codes/results.csv' + (state.q ? '?q=' + encodeURIComponent(state.q) : '');

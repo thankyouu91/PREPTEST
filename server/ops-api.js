@@ -10,10 +10,10 @@
 const { q, nowISO } = require('./db');
 const bands = require('./bands');
 const storage = require('./storage');
-const mail = require('./mail');
 const aiMarking = require('./ai-marking');
 const EXAM_FORMATS = require('./data/exam-formats');
 const { LEVEL_TEST, scoresOf } = require('./code-api');
+const { dayOf } = require('./error-log');
 
 const EXAM = "c.unlock_type='test' AND c.tin IS NOT NULL";
 const levelOf = testId => (testId === LEVEL_TEST[2] ? 2 : 1);
@@ -95,10 +95,7 @@ async function readiness() {
     stt
       ? { key: 'speaking', state: 'ok', label: 'Chuyển giọng nói thành chữ (Nói)', detail: 'Đã cấu hình, mô hình ' + s.sttModel + '.', href: '/admin/quan-tri/', cta: 'Xem cài đặt' }
       : { key: 'speaking', state: 'warn', label: 'Chuyển giọng nói thành chữ (Nói)', detail: (model ? 'Chưa có khoá chuyển giọng nói.' : 'Cần khoá AI chấm bài và khoá chuyển giọng nói.') + ' Bài nói vẫn được ghi âm và lưu lại, nhưng phần Nói sẽ ghi "chờ chấm".', href: '/admin/quan-tri/', cta: 'Nhập khoá' },
-    store, paper1, paper2,
-    mail.enabled()
-      ? { key: 'email', state: 'ok', label: 'Gửi email (tuỳ chọn)', detail: 'Máy chủ gửi được email.', href: null, cta: null }
-      : { key: 'email', state: 'off', label: 'Gửi email (tuỳ chọn)', detail: 'Chưa cấu hình. Không ảnh hưởng buổi thi: thí sinh xem kết quả bằng mã TIN.', href: null, cta: null }
+    store, paper1, paper2
   ];
   return { ready: !items.some(i => i.state === 'bad'), items };
 }
@@ -181,7 +178,7 @@ async function recent(limit) {
 /** Candidates in a sitting now, with the part they are on and its time left. */
 async function live() {
   const rows = await q.all(
-    `SELECT a.id, a.started_at, a.updated_at, a.test_id, c.code, c.tin, c.candidate_name
+    `SELECT a.id, a.started_at, a.test_id, c.code, c.tin, c.candidate_name
        FROM attempts a JOIN codes c ON c.id = a.code_id
       WHERE ${EXAM} AND a.status='in_progress' ORDER BY a.started_at, a.id LIMIT 300`);
   if (!rows.length) return [];
@@ -197,7 +194,7 @@ async function live() {
     const cur = mine.find(p => p.started_at && !done(p));
     return {
       attemptId: r.id, name: r.candidate_name || '', code: r.code, tin: r.tin, level: levelOf(r.test_id),
-      startedAt: r.started_at, lastActiveAt: r.updated_at,
+      startedAt: r.started_at,
       partsDone: mine.filter(done).length, partsTotal: mine.length,
       current: cur ? {
         part: cur.part, name: cur.name,
@@ -207,12 +204,40 @@ async function live() {
   });
 }
 
+/* Marks are promised within ten minutes of handing in. */
+const LATE_MIN = 10;
+
+/** The last seven days in Vietnam, newest first: who sat, how fast the marks came, what broke. */
+async function daily() {
+  const days = Array.from({ length: 7 }, (_, i) => dayOf(Date.now() - i * 864e5));
+  const from = new Date(Date.parse(days[6]) - 7 * 3600e3).toISOString();
+  const [sat, errors] = await Promise.all([
+    q.all(`SELECT a.started_at, a.submitted_at, s.at, s.pending FROM attempts a JOIN codes c ON c.id = a.code_id
+             LEFT JOIN attempt_scores s ON s.attempt_id = a.id AND s.skill='overall'
+            WHERE ${EXAM} AND (a.started_at >= ? OR a.submitted_at >= ?)`, from, from),
+    q.all('SELECT day, source, message, n, last_at FROM error_log WHERE day >= ? ORDER BY day DESC, n DESC LIMIT 300', days[6])
+  ]);
+  const on = (iso, day) => !!iso && dayOf(Date.parse(iso)) === day;
+  return days.map(day => {
+    const handed = sat.filter(a => on(a.submitted_at, day));
+    /* Minutes from handing in to the last mark; a paper still waiting counts up to now. */
+    const took = handed.map(a => (Date.parse(a.pending === 0 ? a.at : nowISO()) - Date.parse(a.submitted_at)) / 60e3);
+    const list = errors.filter(e => e.day === day).map(e => ({ source: e.source, message: e.message, n: e.n, lastAt: e.last_at }));
+    return {
+      day, started: sat.filter(a => on(a.started_at, day)).length, submitted: handed.length,
+      marked: handed.filter(a => a.pending === 0).length,
+      slowestMin: Math.ceil(Math.max(0, ...took)), late: took.filter(m => m > LATE_MIN).length,
+      errors: list.filter(e => e.source !== 'start').reduce((n, e) => n + e.n, 0), list
+    };
+  });
+}
+
 /** Everything the dashboard draws, for a window of `days`. */
 async function dashboard(days) {
   const from = new Date(Date.now() - days * 86400000).toISOString();
-  const [ready, figures, sitting, latest, spread] = await Promise.all(
-    [readiness(), kpi(from), live(), recent(12), distribution(from)]);
-  return { period: { days, from }, readiness: ready, kpi: figures, live: sitting, recent: latest, distribution: spread };
+  const [ready, figures, sitting, latest, spread, perDay] = await Promise.all(
+    [readiness(), kpi(from), live(), recent(12), distribution(from), daily()]);
+  return { period: { days, from }, readiness: ready, kpi: figures, live: sitting, recent: latest, distribution: spread, daily: perDay };
 }
 
-module.exports = { dashboard, live, readiness, kpi, distribution, recent, binsOf };
+module.exports = { dashboard, daily, live, readiness, kpi, distribution, recent, binsOf };

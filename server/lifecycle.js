@@ -37,9 +37,6 @@ const GRACE_MS = parseInt(process.env.SHUTDOWN_GRACE_MS, 10) || 8000;
 
 let shuttingDown = false;
 
-/** For tests: a fresh process is a fresh state, but a suite reuses one. */
-function _reset() { shuttingDown = false; }
-
 /**
  * Stop serving and leave with `code`.
  *
@@ -97,10 +94,12 @@ function install(server, opts) {
   const exit = o.exit || (code => process.exit(code));
   const onFatal = (kind, err) => {
     console.error(describeFatal(kind, err));
+    const errors = require('./error-log');
+    errors.note('crash', err instanceof Error ? err.message : String(err));
     /* Exit non-zero. A supervisor restarts on a non-zero exit and leaves a zero
        alone, so this is the difference between "restart me" and "I meant that". */
     if (o.shutdownOnFatal === false) return exit(1);
-    shutdown(server, 1, kind);
+    Promise.race([errors.flush(), new Promise(r => setTimeout(r, 2000))]).then(() => shutdown(server, 1, kind));
   };
 
   process.on('unhandledRejection', reason => onFatal('unhandledRejection', reason));
@@ -113,4 +112,4 @@ function install(server, opts) {
   process.on('SIGINT', () => shutdown(server, 0, 'SIGINT'));
 }
 
-module.exports = { install, shutdown, describeFatal, GRACE_MS, _reset };
+module.exports = { install, shutdown, describeFatal, GRACE_MS };

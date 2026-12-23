@@ -12,6 +12,14 @@
 /* Loudest sample, 0 to 1, below which a recording holds no speech. */
 const QUIET = 0.01;
 
+/* Tells the daily report what went wrong on this screen. Ten a page is plenty. */
+let reports = 0;
+function report(message) {
+  if (reports++ < 10) PrepApi.post('/api/browser-error', { message }).catch(() => {});
+}
+addEventListener('error', e => { if (e.message) report(e.message + ' · ' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+addEventListener('unhandledrejection', e => report(String((e.reason && e.reason.message) || e.reason)));
+
 const PrepRunner = {
   attempt: null,
   activeSection: null,
@@ -24,30 +32,12 @@ const PrepRunner = {
   /* ---------- Lifecycle ---------- */
 
   async mount() {
-    const params = new URLSearchParams(location.search);
-    const wantTest = params.get('test');
-
-    let res = await PrepApi.get('/api/attempts/current');
-    let att = res.ok ? res.data.attempt : null;
-
-    /* Arriving to sit test B while test A is unfinished: the server allows one
-       open attempt, so silently attaching to A means they press "start" on B
-       and get A with no idea why. Say so, and let them choose. */
-    if (att && wantTest && att.testId !== wantTest) {
-      return this.showBusy(att);
-    }
-
-    /* Arrived from a specific test's "Start the test" button: open a new attempt. */
-    if (!att && wantTest) {
-      const started = await PrepApi.post('/api/attempts', { testId: wantTest });
-      if (!started.ok) return this.showNone(started.data || {});
-      att = started.data.attempt;
-    }
-    if (!att) return this.showNone({});
+    const res = await PrepApi.get('/api/attempts/current');
+    const att = res.ok ? res.data.attempt : null;
+    if (!att) return this.showNone();
 
     this.setAttempt(att);
     PREP.qs('#loading').setAttribute('hidden', '');
-    if (att.status === 'submitted') return this.showDone(null);
 
     PREP.qs('#runner').removeAttribute('hidden');
     PREP.qs('#ex-title').textContent = att.testTitle;
@@ -68,58 +58,9 @@ const PrepRunner = {
     addEventListener('pagehide', () => this.flush());
   },
 
-  showNone(err) {
+  showNone() {
     PREP.qs('#loading').setAttribute('hidden', '');
     PREP.qs('#none').removeAttribute('hidden');
-    /* When the server says why it refused, show exactly that reason. */
-    if (err.error) PREP.qs('#none-why').textContent = err.error;
-  },
-
-  /** The printable report for a sitting opened by code (see /prep/ket-qua/). */
-  reportUrl(tin) { return '/prep/ket-qua/?tin=' + encodeURIComponent(tin); },
-
-  /** Another test is unfinished: say so, and offer both ways out. */
-  showBusy(att) {
-    this.attempt = att;
-    PREP.qs('#loading').setAttribute('hidden', '');
-    PREP.qs('#none').removeAttribute('hidden');
-    PREP.qs('#none').querySelector('h2').textContent = 'You have another test unfinished';
-    PREP.qs('#none-why').textContent =
-      '"' + att.testTitle + '" has not been handed in. Only one test can be open at a time, so carry on with it or hand it in first.';
-    const alt = PREP.qs('#none-alt');
-    alt.removeAttribute('hidden');
-    alt.href = '/prep/lam-bai/';
-    alt.textContent = 'Carry on with it';
-    /* The primary button becomes "hand in the unfinished one" - that is the
-    action that clears the way to the new test, and without it they are
-    stuck with nothing to press. */
-    const main = PREP.qs('#none a.btn-primary');
-    if (main) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn btn-primary btn-md w-full';
-      btn.textContent = 'Hand in the unfinished test';
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        await PrepApi.post('/api/attempts/' + att.id + '/submit');
-        location.href = '/prep/lam-bai/' + location.search;
-      });
-      main.replaceWith(btn);
-    }
-  },
-
-  showDone(summary) {
-    PREP.qs('#runner').setAttribute('hidden', '');
-    PREP.qs('#loading').setAttribute('hidden', '');
-    PREP.qs('#done').removeAttribute('hidden');
-    PREP.qs('#done-count').textContent = summary
-      ? 'You answered ' + summary.answered + '/' + summary.total + ' items.'
-      : 'This test was handed in earlier.';
-    /* Once it is handed in the next thing wanted is the result, so the primary
-       button goes straight there instead of dumping them in the library. */
-    const link = PREP.qs('#done-result');
-    if (link && this.attempt) link.href = this.attempt.tin ? this.reportUrl(this.attempt.tin) : '/prep/ket-qua/' + this.attempt.id + '/';
-    this.stopClock();
   },
 
   /** Take the server's state, and pin each part's deadline to this machine's clock. */
@@ -569,7 +510,7 @@ const PrepRunner = {
           st.queue.shift();
           continue;
         }
-        if (!blob) return failed('The recording did not load. Press Play again.');
+        if (!blob) { report('Tải file nghe: ' + (res ? res.status : 'mất mạng')); return failed('The recording did not load. Press Play again.'); }
         st.clip = URL.createObjectURL(blob);
       }
       state.textContent = 'Playing…';
@@ -582,7 +523,7 @@ const PrepRunner = {
       });
       if (this.pace !== st) return;
       st.playing = null;
-      if (!heard) return failed('No sound came out. Check your speakers, then press Play again.');
+      if (!heard) { report('Không phát được file nghe'); return failed('No sound came out. Check your speakers, then press Play again.'); }
       URL.revokeObjectURL(st.clip);
       st.clip = null;
       st.queue.shift();
@@ -821,6 +762,7 @@ const PrepRunner = {
          turn into an answer that is never sent again. */
       for (const a of answers) if (!this._dirty.has(a.questionId)) this._dirty.set(a.questionId, a.answer);
       el.textContent = 'Not saved';
+      report('Lưu câu trả lời: ' + (r.status || 'mất mạng'));
       return;
     }
     const rejected = (r.data.rejected || []).length;
@@ -893,7 +835,7 @@ const PrepRunner = {
       label.textContent = why;
       btn.disabled = false;
     };
-    audio.addEventListener('error', () => failed('Cannot play this'));
+    audio.addEventListener('error', () => { report('Không phát được file nghe'); failed('Cannot play this'); });
     audio.play().catch(e => failed(e && e.name === 'NotAllowedError'
       ? 'The browser blocked autoplay' : 'Cannot play this'));
   },
@@ -914,6 +856,7 @@ const PrepRunner = {
     if (this._unsent && this._unsent.questionId === questionId) return this.uploadRecording(btn, state, limit);
     if (!navigator.mediaDevices || !window.MediaRecorder) {
       state.textContent = 'This browser cannot record';
+      report('Trình duyệt không ghi âm được');
       return;
     }
 
@@ -926,6 +869,7 @@ const PrepRunner = {
          - say what is needed instead of reporting a breakage. */
       btn.disabled = false;
       state.textContent = 'This page has not been given microphone access';
+      report('Micro: ' + (e && e.name));
       return;
     }
     btn.disabled = false;
@@ -1014,6 +958,7 @@ const PrepRunner = {
     if (!res || !res.ok) {
       const msg = res ? await res.json().catch(() => ({})) : {};
       state.textContent = msg.error || 'Could not upload the recording';
+      report('Gửi bài ghi âm: ' + (res ? res.status : 'mất mạng'));
       label.textContent = 'Upload again';
       btn.disabled = false;
       return;
@@ -1062,9 +1007,6 @@ const PrepRunner = {
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/submit');
     PREP.qs('#submit-modal').classList.remove('show');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
-    /* Code sittings go straight to their report; without a TIN keep the old screen */
-    const tin = r.data.tin || this.attempt.tin;
-    if (tin) { location.href = this.reportUrl(tin); return; }
-    this.showDone(r.data);
+    location.href = '/prep/ket-qua/?tin=' + encodeURIComponent(r.data.tin);
   }
 };

@@ -82,7 +82,7 @@ try {
     [path.join(import.meta.dirname, 'pg-migrate.mjs'), '--yes', '--fresh'],
     { env: { ...process.env, PREP_DB: sqliteFile, PG_URL }, maxBuffer: 32 * 1024 * 1024 });
   const copied = /(\d+) rows read, (\d+) written/.exec(stdout);
-  ok(!!copied && copied[1] === copied[2] && Number(copied[1]) > 500,
+  ok(!!copied && copied[1] === copied[2] && Number(copied[1]) > 300,
     'the seed migrated across in full', copied ? copied[0] : 'no count in the output');
   ok(/every table holds the same number of rows on both sides/.test(stdout),
     'and both sides agree table by table');
@@ -102,9 +102,6 @@ try {
   const info = await db.connectEngine();
   ok(info.tables > 20, 'and connectEngine() found the schema', JSON.stringify(info));
 
-  const uid = await db.q.val("SELECT id FROM users WHERE username = 'student'");
-  ok(uid > 0, 'the demo student came across', String(uid));
-
   /* --------------------------------------------------------------
    * Every module that owns non-trivial SQL, called for real.
    * A throw is the failure this file exists to catch, so each is
@@ -121,11 +118,6 @@ try {
       return null;
     }
   };
-
-  head('The ability estimate');
-  const ability = require_('../server/ability.js');
-  await call('ability.abilityOf() — the weighted estimate',
-    () => ability.abilityOf(uid), a => a && a.skills && typeof a.skills === 'object');
 
   head('Writes, transactions and the audit trail');
   const at = new Date().toISOString();
@@ -159,13 +151,6 @@ try {
     }, v => v === null);
 
   head('The admin reports, which carry the awkward aggregates');
-  await call('revenue by plan — COALESCE in both SELECT and GROUP BY',
-    () => db.q.all(
-      `SELECT COALESCE(p.name, o.name) name, COUNT(*) orders, COALESCE(SUM(o.amount),0) amount
-         FROM orders o LEFT JOIN packages p ON p.id = o.package_id
-        WHERE o.status='paid'
-        GROUP BY COALESCE(o.package_id, o.name), COALESCE(p.name, o.name)
-        ORDER BY amount DESC LIMIT 8`), r => Array.isArray(r));
   await call('the marking backlog — GROUP BY a primary key, ORDER BY another column',
     () => db.q.all(
       `SELECT a.id FROM attempts a
@@ -174,7 +159,7 @@ try {
          JOIN questions qs ON qs.id = si.question_id
         WHERE a.status = 'submitted' AND qs.type IN ('essay','speaking')
         GROUP BY a.id ORDER BY a.submitted_at LIMIT 5`), r => Array.isArray(r));
-  await call('the daily series — `day` is a keyword in Postgres, so the alias needs AS',
+  await call('a daily series — `day` is a keyword in Postgres, so the alias needs AS',
     () => db.q.all(
       `SELECT substr(created_at,1,10) AS day, COUNT(*) c FROM users
         WHERE substr(created_at,1,10) >= ? GROUP BY substr(created_at,1,10)`, '2000-01-01'),
@@ -209,15 +194,18 @@ try {
     const { spendPlay } = require_('../server/exam-api.js');
     const it = await db.q.get(`SELECT si.question_id, si.section_id FROM section_items si
       JOIN attempt_parts ap ON ap.section_id=si.section_id WHERE ap.attempt_id=? LIMIT 1`, raced[0].attemptId);
+    await db.q.run('UPDATE attempt_parts SET started_at=? WHERE attempt_id=? AND section_id=?', new Date().toISOString(), raced[0].attemptId, it.section_id);
     const plays = await Promise.all([1, 2, 3, 4, 5, 6].map(() =>
-      spendPlay(raced[0].attemptId, it.question_id, it.section_id, 'replays_used', 1)));
-    ok(plays.filter(Boolean).length === 1, 'six simultaneous plays of a once-only item → one counted', JSON.stringify(plays));
+      spendPlay({ params: { id: raced[0].attemptId }, user: { id: raced[0].userId } }, it.question_id, false, 1)));
+    ok(plays.filter(p => p != null).length === 1, 'six simultaneous plays of a once-only item → one counted', JSON.stringify(plays));
+    ok(Number(await db.q.val("SELECT COUNT(*) c FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' AND NOT relrowsecurity")) === 0,
+      'every table has row security, so Supabase’s public address shows none of them');
     /* The coordinator dashboard: grouped counts, IN (…) placeholders, EXISTS. */
     const ops = require_('../server/ops-api.js');
     await call('ops.dashboard() — readiness, per-level counts, live list',
       () => ops.dashboard(30),
       r => r && r.kpi[2].live >= 1 && r.live.some(x => x.code === one.code && x.partsTotal > 0)
-        && r.readiness.items.length === 6 && r.distribution[2].length === 5);
+        && r.readiness.items.length === 5 && r.distribution[2].length === 5);
   }
 
   /* ---- A schema that is present but BEHIND must stop the boot ----

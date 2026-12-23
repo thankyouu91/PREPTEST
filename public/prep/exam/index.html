@@ -15,8 +15,6 @@
     (function(){try{
       var t=localStorage.getItem('prep.theme');
       if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');
-      var tn=localStorage.getItem('prep.tenant');
-      if(tn&&tn!=='default')document.documentElement.setAttribute('data-tenant',tn);
     }catch(e){}})();
   </script>
   <!-- Song ngữ: chạy sớm để đặt ngôn ngữ (mặc định tiếng Việt) trước khi vẽ trang -->
@@ -44,7 +42,6 @@
         <p id="none-why" class="text-muted text-[15px] mt-1.5">Bài thi chỉ mở khi bạn nhập mã dự thi ở trang chủ.</p>
         <div class="grid gap-2.5 mt-6 max-w-xs mx-auto">
           <a href="/" class="btn btn-primary btn-md w-full">Về trang chủ để nhập mã</a>
-          <a id="none-alt" hidden href="/" class="btn btn-ghost btn-md w-full">Back to home</a>
         </div>
       </div>
 
@@ -71,21 +68,6 @@
         <!-- The open part -->
         <section id="ex-part" class="mt-6" aria-live="polite"></section>
       </div>
-
-      <!-- Handed in -->
-      <div id="done" hidden class="card p-10 mt-8 text-center">
-        <span class="w-16 h-16 rounded-full bg-accent-soft text-accent-strong inline-flex items-center justify-center mx-auto">
-          <svg viewBox="0 0 24 24" class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.8 10.1A10 10 0 1 1 14 2.2"/><path d="m9 11 3 3L22 4"/></svg>
-        </span>
-        <h2 class="text-2xl font-extrabold tracking-tight mt-5">Handed in</h2>
-        <p id="done-count" class="text-muted text-[15px] mt-2"></p>
-        <p class="text-[13px] text-muted/80 font-medium mt-3 max-w-[48ch] mx-auto">
-          Multiple choice and gap-fill are already marked. Writing and Speaking are marked against a rubric, so they follow later.
-        </p>
-        <div class="grid gap-2.5 mt-6 max-w-xs mx-auto">
-          <a id="done-result" href="/" class="btn btn-primary btn-md w-full">See the result</a>
-        </div>
-      </div>
     </div>
   </main>
 </div>
@@ -106,10 +88,8 @@
 <script src="/prep/_chrome.js"></script>
 <script src="/prep/exam/_runner.js"></script>
 <script>
-  PREP.boot({ auth: true }).then(() => {
-    PrepChrome.mount({ title: 'Sitting the test' });
-    PrepRunner.mount();
-  });
+  PrepChrome.mount({ title: 'Sitting the test' });
+  PrepRunner.mount();
 </script>
 </body>
 </html>

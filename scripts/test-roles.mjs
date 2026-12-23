@@ -52,9 +52,7 @@ for (const cap of ['settings.write', 'admins.manage', 'secrets.manage']) {
     'neither a manager nor a teacher has ' + cap);
 }
 ok(R.can('manager', 'codes.write') && !R.can('teacher', 'codes.write'),
-  'a manager may issue activation codes and a teacher may not — that one is money');
-ok(R.can('manager', 'users.write') && !R.can('teacher', 'users.write'),
-  'a manager may change a learner account and a teacher may not');
+  'a manager may issue exam codes and a teacher may not');
 ok(R.can('teacher', 'bank.write') && !R.can('teacher', 'bank.publish'),
   'a teacher WRITES questions but cannot publish them into a live exam');
 ok(R.can('manager', 'bank.publish'), 'a manager can publish them');
@@ -210,14 +208,11 @@ ok(me.data.admin.caps && me.data.admin.caps.includes('bank.write')
 const DOORS = [
   ['manager', manager, 'GET', '/api/admin/reports', 200],
   ['manager', manager, 'GET', '/api/admin/codes', 200],
-  ['manager', manager, 'GET', '/api/admin/users', 200],
   ['manager', manager, 'GET', '/api/admin/ai', 403],
-  ['manager', manager, 'GET', '/api/admin/backup', 403],
   ['manager', manager, 'GET', '/api/admin/admins', 403],
   ['manager', manager, 'PUT', '/api/admin/settings', 403],
   ['teacher', teacher, 'GET', '/api/admin/reports', 200],
   ['teacher', teacher, 'GET', '/api/admin/questions', 200],
-  ['teacher', teacher, 'GET', '/api/admin/users', 200],
   ['teacher', teacher, 'GET', '/api/admin/codes', 403],
   ['teacher', teacher, 'GET', '/api/admin/audit', 403],
   ['teacher', teacher, 'GET', '/api/admin/ai', 403],
@@ -232,8 +227,8 @@ for (const [who, c, method, path, want] of DOORS) {
 
 /* A write, not just a read: the teacher must be refused at the point of doing
    damage, not merely shown fewer links. */
-const issue = await teacher.call('POST', '/api/admin/codes', { familyId: 'vpet', count: 1 });
-ok(issue.status === 403, 'a teacher cannot issue an activation code', issue.status);
+const issue = await teacher.call('POST', '/api/admin/codes/issue', { level: 1, count: 1 });
+ok(issue.status === 403, 'a teacher cannot issue an exam code', issue.status);
 ok(issue.data && issue.data.need === 'codes.write',
   'and is told which capability was missing, not just "no"', issue.data && issue.data.need);
 
