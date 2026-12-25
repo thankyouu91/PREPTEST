@@ -28,7 +28,7 @@ const aiMarking = require('./ai-marking');
 const router = asyncRoutes(express.Router());
 
 const LEVEL_TEST = { 1: 'vpet-b1-01', 2: 'vpet-c1-01' };
-const LEVEL_LABEL = { 1: 'Level 1 (A1–B1+)', 2: 'Level 2 (B2–C2)' };
+const LEVEL_LABEL = { 1: 'Level 1 (A1–B1+)', 2: 'Level 2 (B1+–C2)' };
 const SKILL_ORDER = ['speaking', 'listening', 'writing', 'reading'];
 const MAX_ISSUE = 500;
 const ENTER_MISSES = 30;                    // wrong codes/TINs per IP per 10 min — a whole room can share one IP
@@ -104,7 +104,10 @@ async function enterCode(raw) {
   const codeStr = normalizeCode(raw);
   if (!codeStr) return null;
   for (let pass = 0; pass < 3; pass++) {
-    const [c, userId] = await Promise.all([q.get('SELECT * FROM codes WHERE code=?', codeStr), codeUser(codeStr)]);
+    /* ON CONFLICT covers one unique index; two entries at once can meet on the
+       e-mail's instead. The row is there by then, so go round again. */
+    const [c, userId] = await Promise.all([q.get('SELECT * FROM codes WHERE code=?', codeStr),
+      codeUser(codeStr).catch(e => { if (e.code === '23505') return null; throw e; })]);
     if (!c || c.status === 'revoked' || c.unlock_type !== 'test' || !c.tin) return null;
     if (c.expires_at && c.expires_at.slice(0, 10) < nowISO().slice(0, 10)) return null;
 

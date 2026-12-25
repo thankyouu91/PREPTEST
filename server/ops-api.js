@@ -17,7 +17,7 @@ const { dayOf } = require('./error-log');
 
 const EXAM = "c.unlock_type='test' AND c.tin IS NOT NULL";
 const levelOf = testId => (testId === LEVEL_TEST[2] ? 2 : 1);
-const PAPER_NAME = { 1: 'Level 1 (A1–B1+)', 2: 'Level 2 (B2–C2)' };
+const PAPER_NAME = { 1: 'Level 1 (A1–B1+)', 2: 'Level 2 (B1+–C2)' };
 const STORAGE_MS = 5000;
 
 /* ----------------------------- readiness ----------------------------- */
@@ -44,9 +44,9 @@ async function paperCheck(lvl) {
     const n = r ? Number(r.n) : 0;
     if (n < bp.items) short.push('Phần ' + part + ' có ' + n + '/' + bp.items + ' câu');
     if (!bp.needsAudio || !r) continue;
-    /* Part G shares one passage per group, but every question is asked aloud,
-       so there each item needs its own question recording. */
-    const missing = Number(bp.sharesAudio ? r.noq : r.noaudio) || 0;
+    /* Part G shares one passage per group, so there the second recording is the
+       one every item must have. Part F needs both. */
+    const missing = Math.max(Number(bp.sharesAudio ? 0 : r.noaudio), Number(bp.asksAloud ? r.noq : 0)) || 0;
     if (missing) silent.push('Phần ' + part + ' thiếu ' + missing + ' file nghe');
   }
   const problems = [];

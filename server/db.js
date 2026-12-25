@@ -909,7 +909,8 @@ function buildPaperFromBlueprint(testId, familyId, level) {
     changed++;
   }
 
-  const minutes = qs.val('SELECT COALESCE(SUM(minutes),0) FROM sections WHERE test_id=?', testId);
+  /* From the seconds: ten parts each rounded to a minute add up to a minute too many. */
+  const minutes = Math.round(qs.val('SELECT COALESCE(SUM(COALESCE(seconds, minutes*60)),0) FROM sections WHERE test_id=?', testId) / 60);
   if (qs.val('SELECT duration_min FROM tests WHERE id=?', testId) !== minutes) {
     qs.run('UPDATE tests SET duration_min=?, updated_at=? WHERE id=?', minutes, at, testId);
     changed++;
@@ -933,7 +934,7 @@ function buildPaperFromBlueprint(testId, familyId, level) {
 /**
  * Put the bank's bundled recordings into whatever store this install uses.
  *
- * Parts E, F, G, H and J are audio items: the words are in `say`, the recording
+ * Parts E to J are audio items: the words are in `say`, the recording
  * is committed at server/data/audio/<key>.mp3 by scripts/make-vpet-audio.mjs,
  * and the question row needs the storage key of a copy that server/storage.js
  * can serve. That copy is what this makes.
@@ -969,15 +970,12 @@ async function attachBankAudio() {
     seenGroup.add(r.group);
     return true;
   });
-  /* Part G's spoken questions, one per item — see slotFor() below. */
-  for (const r of bank) {
-    if (r.part === 'G' && r.prompt) items.push({ key: r.key + '-q', part: r.part });
-  }
+  /* Part G's questions and Part F's replies, one per item — see slotFor() below. */
+  for (const r of bank) if (r.sayNext) items.push({ key: r.key + '-q', part: r.part });
   let attached = 0, missing = 0, failed = 0;
 
-  /* Part G's questions are recorded as `<item key>-q.mp3` and belong in the
-     item's SECOND audio slot, so the passage and the question can be played one
-     after the other without either spending the other's single play. */
+  /* `<item key>-q.mp3` belongs in the item's SECOND audio slot, so the two can be
+     played one after the other without either spending the other's single play. */
   const slotFor = key => key.endsWith('-q')
     ? { ext: key.slice(0, -2), key: 'question_audio_key', bytes: 'question_audio_bytes',
         at: 'question_audio_at', sha: 'question_audio_sha' }

@@ -33,19 +33,19 @@ thời gian nền tảng thật sự bấm cho cả phần, tính ra từ cột 
 | C | Reading Comprehension | Reading | 6 | 3 phút / đoạn (2 câu) | 540s | `reading` | `mcq` | – |
 | D | E-mail Writing | Writing | 2 | 9 phút/câu | 1080s | `writing` | `essay` | – |
 | E | Dictation | Listening + Writing | 8 | 25 giây/câu | 248s | `listening` | `gap` | ✅ |
-| F | Response Selection | Listening | 8 | *guide không nêu* | 152s | `listening` | `mcq` | ✅ |
-| G | Passage Comprehension | Listening | 6 | *guide không nêu* | 180s | `listening` | `mcq` | ✅ |
+| F | Response Selection | Listening | 8 | 8 giây/câu (Validation Summary) | 152s | `listening` | `mcq` | ✅ |
+| G | Passage Comprehension | Listening | 6 | *guide không nêu* | 180s | `listening` | `speaking` | ✅ |
 | H | Repeat | Speaking | 10 | 15 giây/câu | 210s | `speaking` | `speaking` | ✅ |
-| I | Speaking Situations | Speaking | 2 | nghĩ 10s, nói 60s | 140s | `speaking` | `speaking` | – |
+| I | Speaking Situations | Speaking | 2 | nghĩ 10s, nói 60s | 174s | `speaking` | `speaking` | ✅ |
 | J | Story Retellings | Speaking | 3 | 30 giây/câu | 186s | `speaking` | `speaking` | ✅ |
 
-**Tổng cửa sổ bấm giờ: 3346 giây ≈ 55,8 phút.** Guide ghi "approximately 60
+**Tổng cửa sổ bấm giờ: 3380 giây ≈ 56,3 phút.** Guide ghi "approximately 60
 minutes" cho cả buổi thi, phần chênh là mười màn hình hướng dẫn kèm câu mẫu ở đầu
 mỗi phần - nền tảng có hiện chúng nhưng không bấm giờ.
 
-> Hai phần F và G guide **không** công bố thời gian trả lời. Con số ở đây là của
-> nền tảng, đánh dấu `ours: true` trong `vpetTiming()`, chọn sao cho tổng rơi
-> đúng vào 60 phút guide nêu. Ai có số chính thức thì sửa ở đúng một chỗ đó.
+> Phần G guide **không** công bố thời gian trả lời. Con số ở đây là của nền tảng,
+> đánh dấu `ours: true` trong `vpetTiming()`. Ai có số chính thức thì sửa ở đúng
+> một chỗ đó.
 
 Chuỗi số câu để đối chiếu nhanh: **10-3-6-2-8-8-6-10-2-3**.
 
@@ -61,7 +61,7 @@ làm chuẩn, nên sửa blueprint là kiểm thử tự đổi theo.
 
 ## 2. Trình độ và thang điểm
 
-- VPET có **2 cấp**: Level 1 ≈ A1→B1+ (GSE 10-58), Level 2 ≈ B1→C2 (GSE 51-90).
+- VPET có **2 cấp**: Level 1 ≈ A1→B1+ (GSE 10-58), Level 2 ≈ B1+→C2 (GSE 51-90).
 - Nền tảng dùng **CEFR A1-C2**, chấm điểm **riêng từng kỹ năng**
   (`scoring: 'CEFR A1-C2 per skill'`).
 - Phần H, I, J chấm bằng **AI**, sau đó người duyệt có quyền sửa đè.
@@ -93,10 +93,11 @@ bẫy cần tránh**.
 - **Bẫy:** đoạn quá giàu chi tiết số liệu biến bài thành bài kiểm tra trí nhớ.
 
 ### Phần C - Reading Comprehension (6 câu, `reading`/`mcq`)
-- **Làm gì:** đọc đoạn ngắn, chọn 1 trong 4 đáp án.
+- **Làm gì:** **3 đoạn × 2 câu hỏi**, 3 phút mỗi đoạn, mỗi câu chọn 1 trong 4 đáp án.
 - **Đo:** hiểu ý được suy ra, không phải dò từ khóa.
 - **Soạn:** đoạn ~60-90 từ, sau đó **hai dòng trống** (`\n\n`) rồi tới câu hỏi -
   đây là quy ước đang dùng cho toàn bộ item phần C. Đúng **4 phương án**.
+  Câu thứ hai của đoạn viết ở bảng `PART_C2`, chỉ ghi key của câu thứ nhất.
 - **Bẫy:** phương án nhiễu phải *dùng lại chữ trong đoạn* nhưng sai về quan hệ
   (đảo nhân-quả, biến một phần thành toàn bộ, biến "được nêu" thành "bị phê
   phán"). Nhiễu vô lý làm câu hỏi thành cho không.
@@ -125,6 +126,8 @@ bẫy cần tránh**.
   (`server/data/exam-formats.js`), và màn hình soạn đề dựng đúng số ô đó — trước
   đây nó luôn dựng 4 ô cho mọi phần, nên người soạn viết ra một phương án thứ tư
   mà đề **không bao giờ hiển thị**, và item nhìn vẫn như đã xong.
+- Ba phương án **được đọc lên**, màn hình chỉ hiện A, B, C: mỗi item cần thêm
+  `<key>-q.mp3`. Đổi chữ hoặc đổi chỗ đáp án là phải thu lại file đó.
 - Cả ba phương án phải **đúng ngữ pháp**; cái sai là sai *chức năng* (trả lời
   lệch câu hỏi, sai thì, sai mức lịch sự).
 - **Bẫy:** làm nhiễu bằng lỗi ngữ pháp - thí sinh loại được mà không cần nghe.
@@ -160,8 +163,8 @@ bẫy cần tránh**.
 - **Soạn:** độ dài tăng dần qua 10 câu - đây chính là cơ chế phân hoá của phần này.
 - **Bẫy:** câu quá dài ngay từ đầu làm mất khả năng phân biệt trình độ thấp.
 
-### Phần I - Speaking Situations (2 câu, `speaking`/`speaking`, không audio)
-- **Làm gì:** đọc một tình huống, nói tối đa **1 phút**.
+### Phần I - Speaking Situations (2 câu, `speaking`/`speaking`, **cần audio**)
+- **Làm gì:** nghe và đọc một tình huống, nghĩ 10 giây, nói tối đa **1 phút**.
 - **Đo:** nói đúng văn phong theo **quan hệ với người nghe**.
 - **Soạn:** đề **bắt buộc nêu hai thứ**: (1) quan hệ với người nghe, (2) một khó
   khăn. Rồi liệt kê 3 việc phải làm khi nói.
@@ -197,7 +200,8 @@ làm phẳng thành đúng shape mà seed chèn vào bảng `questions`:
                                     // gap: cách các lối viết đều đúng bằng "|"
                                     //      'color | colour' chấp nhận cả hai
   say: '…',                         // chỉ phần cần audio: chữ đem đi thu
-  group: 'g-b1-1',                  // chỉ phần G: ba câu hỏi chung một đoạn
+  sayNext: '…',                     // bản ghi thứ hai: câu hỏi (G), ba câu đáp (F)
+  group: 'g-b1-1',                  // G: ba câu chung một đoạn; C: hai câu chung một đoạn
   explanation: '…',                 // vì sao đáp án đúng VÀ vì sao nhiễu sai
   tags: ['vpet', 'part-c'],         // rows() tự sinh
   source: SOURCE, licence: LICENCE  // rows() tự sinh
@@ -255,12 +259,12 @@ tạo ra đề nửa vời.
 
 → Item gắn sai `part` sẽ không bao giờ được rút, dù `skill` và `type` đều đúng.
 
-### 5.3. Phần cần audio thì chưa sinh đề được
+### 5.3. Phần cần audio
 
-Phần **E, F, G, H, J** đòi mỗi câu hỏi phải có **MP3 đính kèm**; chưa có audio
-thì không sinh đề được. Ngân hàng hiện **chưa có** item nào cho 5 phần này -
-kiểm thử đang chốt đúng 5 phần không audio (`A B C D I`), nên khi bổ sung phần
-audio phải sửa hằng `AUDIO_FREE` trong `scripts/test-items.mjs`.
+Phần **E, F, G, H, I, J** đòi mỗi câu hỏi phải có **MP3 đính kèm**; thiếu một file
+là không sinh đề được. File nằm ở `server/data/audio/`, tạo bằng
+`scripts/make-vpet-audio.mjs`, và `scripts/test-items.mjs` báo đỏ khi chữ đổi mà
+file chưa thu lại.
 
 ### 5.4. Nội dung phải là hàng tự viết
 
@@ -270,26 +274,26 @@ thật, đề mẫu có bản quyền, hay danh sách của bên thứ ba.
 
 ---
 
-## 6. Hiện trạng ngân hàng (2026-08-20)
+## 6. Hiện trạng ngân hàng (2026-12-25)
 
-**68 item**, chỉ ở 5 phần không cần audio:
+**336 item, 231 file MP3.** Hai đề lấy câu ở B1 (Level 1) và C1 (Level 2); cả mười
+phần đều **sâu** ở hai trình độ này.
 
-| Phần | Blueprint | Tổng | Theo trình độ | Trạng thái |
-|:----:|:---------:|:----:|---------------|-----------|
-| A | 10 | 30 | A2:4 · B1:6 · B2:20 | A2, B1 nông · B2 sâu ✅ |
-| B | 3 | 8 | B1:2 · B2:6 | B1 nông · B2 sâu ✅ |
-| C | 6 | 14 | B1:2 · B2:12 | B1 nông · B2 sâu ✅ |
-| D | 2 | 8 | B1:4 · B2:4 | sâu ở **cả hai** ✅ |
-| I | 2 | 8 | B1:4 · B2:4 | sâu ở **cả hai** ✅ |
-| E F G H J | 8·8·6·10·3 | 0 | – | ❌ chưa có, **cần audio** |
+| Phần | Blueprint | Tổng | Theo trình độ |
+|:----:|:---------:|:----:|---------------|
+| A | 10 | 64 | A2:4 · B1:20 · B2:20 · C1:20 |
+| B | 3 | 18 | B1:6 · B2:6 · C1:6 |
+| C | 6 | 60 | B1:12 · B2:24 · C1:24 |
+| D | 2 | 12 | B1:4 · B2:4 · C1:4 |
+| E | 8 | 37 | B1:16 · B2:5 · C1:16 |
+| F | 8 | 37 | B1:16 · B2:5 · C1:16 |
+| G | 6 | 36 | B1:12 · B2:12 · C1:12 |
+| H | 10 | 46 | B1:20 · B2:6 · C1:20 |
+| I | 2 | 12 | B1:4 · B2:4 · C1:4 |
+| J | 3 | 14 | B1:6 · B2:2 · C1:6 |
 
-**Việc còn thiếu, theo thứ tự ưu tiên:**
-
-1. **Phần E, F, G** (nghe, 22 câu/đề) - cần cả item lẫn file MP3.
-2. **Phần H, J** (nói có audio, 13 câu/đề).
-3. **Trình độ ngoài B2**: hiện B2 sâu ở cả 5 phần, các trình độ khác đều nông.
-   Muốn ra đề B1 thật sự đa dạng thì phải nâng B1 lên mức sâu (≥ 2× blueprint).
-4. **A1, C1, C2** hiện chưa có item nào.
+**Còn thiếu:** câu A1, A2 và C2; phần C có biểu đồ hoặc hai văn bản ghép; đủ câu
+cho bốn đề mỗi cấp (hiện đủ hai).
 
 ---
 

@@ -199,7 +199,7 @@ const run = async () => {
   r = await call('POST', '/api/admin/sections/' + secId + '/items', {
     questionIds: bank.items.map(i => i.id)
   });
-  check('Attaches questions to a section', r.status === 200 && r.data.added === bank.items.length, JSON.stringify(r.data));
+  check('Attaches questions to a section', r.status === 200 && r.data.added === bank.items.length + r.data.pulledIn, JSON.stringify(r.data));
 
   // An item of the wrong skill must be skipped, not attached to the section
   const wrongSkill = (await call('GET', '/api/admin/questions?family=vpet&skill=speaking&status=active&limit=2')).data;
@@ -724,7 +724,7 @@ const run = async () => {
 
   /* Everything the blueprint says needs sound, so the format's own count can be
      checked against a second, independent path to the same fact. */
-  const audioLetters = ['E', 'F', 'G', 'H', 'J'];
+  const audioLetters = ['E', 'F', 'G', 'H', 'I', 'J'];
   /* The whole bank, paged.
    *
    * The group checks below are meaningless against a partial list: the item
@@ -764,7 +764,7 @@ const run = async () => {
     check('The VPET format has exactly 58 items across 10 parts', !!vpet && vpet.totalItems === 58 && vpet.sections.length === 10,
       vpet ? vpet.totalItems + ' items / ' + vpet.sections.length + ' parts' : 'format not found');
     const audioParts = vpet ? vpet.sections.filter(s => s.needsAudio) : [];
-    check('The five audio parts are marked', audioParts.length === 5, audioParts.length + ' parts');
+    check('The six audio parts are marked', audioParts.map(s => s.part).join('') === 'EFGHIJ', audioParts.length + ' parts');
     /* `audioShortBy` counts items in an audio part with no recording attached, and
        `ready` is false while any part is short of either items or sound. Both used
        to be asserted in their unhappy state, because the bank had no recordings at

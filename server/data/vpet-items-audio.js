@@ -7,6 +7,9 @@
  * and H it deliberately gives nothing away - printing the sentence next to a
  * dictation question would answer it.
  *
+ * `sayNext` is the second recording of an item, <key>-q.mp3: Part G's question,
+ * and Part F's three replies ("A. … B. … C. …"), which are heard and not shown.
+ *
  * `say` is the single source for the audio. scripts/make-vpet-audio.mjs renders
  * each one to server/data/audio/<key>.mp3 at build time and those files are
  * committed, because the deploy runs `npm ci --omit=dev` and cannot synthesise
@@ -32,15 +35,14 @@
  * than the blueprint count at that level (shallow, so the top-up from the other
  * level varies between sittings) or at least twice it (deep). Never the number in
  * between, which repeats every item with certainty on a retake. Every part here
- * is now DEEP at C1 — two Level 2 sittings can be drawn without repeating an
- * item — and shallow at B1 and B2, which between them fill a Level 1 paper:
+ * is DEEP at B1 and C1, the levels the two papers are drawn at:
  *
  *   part   blueprint   B1   B2   C1   total
- *   E          8        5    5   16      26
- *   F          8        5    5   16      26
- *   G          6        4    4   12      20
- *   H         10        6    6   20      32
- *   J          3        2    2    6      10
+ *   E          8       16    5   16      37
+ *   F          8       16    5   16      37
+ *   G          6       12   12   12      36
+ *   H         10       20    6   20      46
+ *   J          3        6    2    6      14
  *
  * The C1 sets exist because VPET is two papers and Level 2 reports up to C2
  * (docs/VPET-OFFICIAL-SPEC.md §0). A Level 2 paper drawn from B2 material
@@ -160,13 +162,13 @@ const PART_E = [
 /* ---------------------------------------------------------------- *
  * Part F - Response Selection.  Hear a line, pick the natural reply.
  *   [key, level, say, options, answer, explanation]
- * THREE options, not four: "You will listen to a sentence. You will see three
- * possible answers." (Official Guide, Part F). The two distractors that survived
- * the cut are the ones that fail on fit rather than on form - a reply that is
- * merely off-topic teaches nothing.
- * The answer sits at a different position across the ten, because the reading
- * bank was written with the key first in all fourteen of its items and a
- * candidate who notices that scores without listening.
+ * THREE options, not four, and they are read out: the test shows A, B and C only
+ * (docs/VPET-OFFICIAL-SPEC.md, Part F). The two distractors that survived the cut
+ * are the ones that fail on fit rather than on form - a reply that is merely
+ * off-topic teaches nothing.
+ * The answer sits at a different position from item to item, per level
+ * (scripts/test-items.mjs): fifteen of the sixteen C1 items once had it first.
+ * Changing a reply or its place means recording <key>-q.mp3 again.
  * ---------------------------------------------------------------- */
 const PART_F = [
   ['vpet-f-01', 'B1', 'Would you like me to book a table for seven?',
@@ -243,15 +245,11 @@ const PART_F = [
     'Thursday should be fine. Send it over.',
     'A request buried under two hedges. "No, I do not suppose so" answers the grammar and refuses something nobody asked.'],
   ['vpet-f-12', 'C1', 'You would not happen to know who signed this off?',
-    ['It was Mai, I think. Shall I check?',
-      'No, it did not happen.',
-      'Yes, I would.'],
+    ['No, it did not happen.', 'Yes, I would.', 'It was Mai, I think. Shall I check?'],
     'It was Mai, I think. Shall I check?',
     '"You would not happen to know" is a polite question, not a conditional. The other two parse it as one.'],
   ['vpet-f-13', 'C1', 'I would rather we did not go over this again.',
-    ['All right. What would you like to do instead?',
-      'Yes, let us go over it again.',
-      'I would rather too.'],
+    ['Yes, let us go over it again.', 'All right. What would you like to do instead?', 'I would rather too.'],
     'All right. What would you like to do instead?',
     'A refusal stated as a preference. Agreeing with the words ("yes, let us") reverses what was asked.'],
   ['vpet-f-14', 'C1', 'That is one way of putting it.',
@@ -261,15 +259,11 @@ const PART_F = [
     'You do not sound convinced. How would you put it?',
     'A disagreement dressed as acknowledgement. Reading it as praise is the trap, and it is a common one.'],
   ['vpet-f-15', 'C1', 'I will be honest, the timing is not ideal.',
-    ['I understand. Would later in the month be easier?',
-      'Thank you for being honest with me.',
-      'The timing was ideal, actually.'],
+    ['Thank you for being honest with me.', 'The timing was ideal, actually.', 'I understand. Would later in the month be easier?'],
     'I understand. Would later in the month be easier?',
     'A soft refusal that invites a counter-offer. Thanking the speaker for honesty ends the exchange without addressing it.'],
   ['vpet-f-16', 'C1', 'I was rather hoping we could settle this today.',
-    ['We can. What is still open?',
-      'I hope so too.',
-      'Yes, it was settled today.'],
+    ['I hope so too.', 'We can. What is still open?', 'Yes, it was settled today.'],
     'We can. What is still open?',
     '"I was rather hoping" is a request in the past tense. Answering the hope rather than the request leaves the speaker where they started.'],
   ['vpet-f-17', 'C1', 'It is not that I disagree, exactly.',
@@ -279,15 +273,11 @@ const PART_F = [
     'But something is bothering you. Go on.',
     'The hedge announces an objection that has not arrived yet. Treating it as agreement closes a door the speaker just opened.'],
   ['vpet-f-18', 'C1', 'You may want to check that figure again.',
-    ['Which one? I will look now.',
-      'No thank you, I do not want to.',
-      'I checked it again yesterday.'],
+    ['No thank you, I do not want to.', 'I checked it again yesterday.', 'Which one? I will look now.'],
     'Which one? I will look now.',
     '"You may want to" is a warning that something is wrong, not an offer. The literal reading turns a correction into a preference.'],
   ['vpet-f-19', 'C1', 'I will leave that with you then.',
-    ['Understood. I will come back to you by Friday.',
-      'Where will you leave it?',
-      'Thank you, I will leave it with you too.'],
+    ['Where will you leave it?', 'Understood. I will come back to you by Friday.', 'Thank you, I will leave it with you too.'],
     'Understood. I will come back to you by Friday.',
     'A handover of responsibility. The right response accepts the task and names a time; the others take "leave" literally.'],
   ['vpet-f-20', 'C1', 'Is there any chance of moving this to next week?',
@@ -297,9 +287,7 @@ const PART_F = [
     'Probably. Let me see what else is booked.',
     'A request phrased as a question about possibility. Confirming that a chance exists answers nothing.'],
   ['vpet-f-21', 'C1', 'I am not sure that is entirely fair.',
-    ['Tell me which part you disagree with.',
-      'I am not sure either.',
-      'It was completely fair.'],
+    ['I am not sure either.', 'It was completely fair.', 'Tell me which part you disagree with.'],
     'Tell me which part you disagree with.',
     'A challenge with the edges filed off. Agreeing with the uncertainty misses that an objection is being raised.'],
   ['vpet-f-22', 'C1', 'We could always come back to it.',
@@ -309,15 +297,11 @@ const PART_F = [
     'Fine. Let us park it and move on.',
     'A proposal to postpone, phrased as a possibility. The reply that fits accepts the postponement.'],
   ['vpet-f-23', 'C1', 'If it were up to me, I would say yes.',
-    ['So who does need to approve it?',
-      'Thank you. I will take that as a yes.',
-      'It is up to you, though.'],
+    ['Thank you. I will take that as a yes.', 'So who does need to approve it?', 'It is up to you, though.'],
     'So who does need to approve it?',
     'The conditional signals that the speaker cannot decide. Taking it as a yes is the error the item is built around.'],
   ['vpet-f-24', 'C1', 'Let me stop you there.',
-    ['Sorry. Go ahead.',
-      'I have not started yet.',
-      'Where would you like me to stop?'],
+    ['I have not started yet.', 'Where would you like me to stop?', 'Sorry. Go ahead.'],
     'Sorry. Go ahead.',
     'An interruption. The right response yields the floor; the others treat it as a question about stopping.'],
   ['vpet-f-25', 'C1', 'I take your point, but the budget has not changed.',
@@ -327,9 +311,7 @@ const PART_F = [
     'Then shall we look at what we drop?',
     'A concession followed by a refusal, and the refusal is the operative half. Hearing only the concession is the trap.'],
   ['vpet-f-26', 'C1', 'You are welcome to try, of course.',
-    ['You do not think it will work, do you?',
-      'Thank you, I will try.',
-      'You are welcome.'],
+    ['Thank you, I will try.', 'You do not think it will work, do you?', 'You are welcome.'],
     'You do not think it will work, do you?',
     'Permission with obvious reservation. "Thank you, I will try" is not wrong socially but ignores what was actually communicated.'],
 
@@ -944,7 +926,8 @@ function rows() {
 
   for (const [key, level, say, options, answer, explanation] of PART_F)
     push(key, 'F', 'listening', 'mcq', level,
-      'Listen, then choose the best reply.', options, answer, explanation, say);
+      'Listen, then choose the best reply.', options, answer, explanation, say)
+      .sayNext = options.map((o, i) => 'ABC'[i] + '. ' + o).join(' ');
 
   /* Scored as Listening, answered by speaking. The type decides how the answer
      is collected and who marks it; the skill decides which band it counts
@@ -959,6 +942,7 @@ function rows() {
        It travels as `modelAnswer` instead, which only the marker reads. */
     const it = push(key, 'G', 'listening', 'speaking', level, question, [], '', explanation, say, group);
     it.modelAnswer = answer;
+    it.sayNext = question;
   }
 
   for (const [key, level, say, explanation] of PART_H)

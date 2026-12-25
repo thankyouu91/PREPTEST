@@ -169,11 +169,11 @@ router.get('/admin/questions', roles.requireCap('bank.read'), async (req, res) =
     /* `status='active'` on the row as well as on the count, or a group that was
        withdrawn WHOLE — which is a perfectly good thing to do — reads as three
        broken ones. Short means some of it is still in use and the rest is not. */
-    where.push(`group_key IS NOT NULL AND status='active' AND (
+    where.push(`group_key IS NOT NULL AND part='G' AND status='active' AND (
       SELECT COUNT(*) FROM questions g WHERE g.group_key = questions.group_key AND g.status='active'
     ) < ?`);
-    /* Three is the only group size any live blueprint publishes (VPET G). Taken
-       from the blueprint rather than written here the day a second one lands. */
+    /* Part G alone: a Part C pair carries its passage in both prompts, so one of
+       the two left on its own is still a whole question. */
     args.push(groupSizeOf('vpet', 'G'));
   }
 
@@ -476,9 +476,8 @@ const audioBody = express.raw({ type: storage.ACCEPTED_MIME, limit: storage.MAX_
      `audio`           the item's stimulus — Part E's sentence, Part H's
                        sentence, Part J's story, and for Part G the passage the
                        item's whole group shares.
-     `question-audio`  the item's own question, spoken. Part G only, where the
-                       three questions are ASKED out loud rather than read off
-                       the screen.
+     `question-audio`  the item's own second recording: Part G's question, or
+                       Part F's three replies ("A. … B. … C. …").
 
    A table of column names rather than three more route bodies differing by one
    identifier each: the copy that drifts is the one nobody is looking at. */

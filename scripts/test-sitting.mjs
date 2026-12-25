@@ -14,7 +14,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import { launchChromium } from './_browser.mjs';
-import { issueCode, enterCode } from './_code.mjs';
+import { issueCode, enterCode, openPart } from './_code.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 let pass = 0, fail = 0;
@@ -66,7 +66,7 @@ try {
 
   head('A once-only recording plays once');
   const E = partOf(A.att, 'E');
-  await A.c.req('POST', `/api/attempts/${A.att.id}/parts/${E.sectionId}/start`);
+  await openPart(A.c, A.att, E);
   const qid = E.items[0].questionId;
   const raced = await Promise.all(Array.from({ length: 6 }, () => A.c.req('GET', `/api/attempts/${A.att.id}/items/${qid}/audio`)));
   ok(raced.filter(r => r.status === 200).length === E.plays,
@@ -94,7 +94,7 @@ try {
     for (const p of S.att.parts) {
       const audio = p.items.filter(i => i.hasAudio || i.hasQuestionAudio);
       if (!audio.length) continue;
-      await S.c.req('POST', `/api/attempts/${S.att.id}/parts/${p.sectionId}/start`);
+      await openPart(S.c, S.att, p);
       for (const it of audio) {
         for (const slot of [it.hasAudio && 'audio', it.hasQuestionAudio && 'question-audio'].filter(Boolean)) {
           const r = await S.c.req('GET', `/api/attempts/${S.att.id}/items/${it.questionId}/${slot}`);
@@ -108,7 +108,7 @@ try {
   head('Handing in, and a report that says what is still to mark');
   const W = await candidate(1);
   const D = partOf(W.att, 'D');
-  await W.c.req('POST', `/api/attempts/${W.att.id}/parts/${D.sectionId}/start`);
+  await openPart(W.c, W.att, D);
   await W.c.req('PATCH', `/api/attempts/${W.att.id}/answers`,
     { answers: [{ questionId: D.items[0].questionId, answer: 'Dear Sam, thank you for the note about Friday.' }] });
   const sub = await W.c.req('POST', `/api/attempts/${W.att.id}/submit`);
@@ -137,18 +137,19 @@ try {
   const made = await enterCode(ctx, BASE, issued.code);
   const page = await ctx.newPage();
   await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
-  await page.locator('button', { hasText: /Part A/ }).first().click();
   await page.click('#ex-enter');
-  await page.waitForSelector('[data-answer]');
-  const boxes = page.locator('input[data-answer]');
+  const box = page.locator('input[data-answer]');
+  await box.waitFor();
   let dropped = 0;
   await page.route('**/answers', route => { dropped++; return route.abort(); });
-  await boxes.nth(0).fill('since');
-  await boxes.nth(0).blur();
+  await box.fill('since');
+  await box.blur();
   await page.waitForTimeout(600);
   await page.unroute('**/answers');
-  await boxes.nth(1).fill('at');
-  await boxes.nth(1).blur();
+  await page.click('#ex-next');
+  await page.waitForFunction(() => PrepRunner.pace.index === 1);
+  await box.fill('at');
+  await box.blur();
   await page.waitForTimeout(800);
   const st = await ctx.request.get(BASE + '/api/attempts/' + made.attemptId);
   const items = (await st.json()).attempt.parts.find(p => p.part === 'A').items;

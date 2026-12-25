@@ -173,6 +173,8 @@ try {
 
   /* ---------- The per-part clock ---------- */
   head('The per-part clock');
+  r = await student.req('POST', '/api/attempts/' + attemptId + '/parts/' + secSpeak + '/start');
+  ok(r.status === 409, 'The second part cannot be entered before the first is done', 'status ' + r.status);
   r = await student.req('PATCH', '/api/attempts/' + attemptId + '/answers',
     { answers: [{ questionId: made[0], answer: 'Yes, of course.' }] });
   ok(r.data.rejected.length === 1 && r.data.rejected[0].reason === 'part-closed',
@@ -360,15 +362,17 @@ try {
     await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
     await page.waitForTimeout(900);
     ok(await page.locator('#runner').isVisible(), 'The runner opens on the sitting');
-    ok((await page.locator('#ex-parts button').count()) === 2,
-      'Both parts are shown', String(await page.locator('#ex-parts button').count()));
+    ok((await page.locator('#ex-parts .chip').count()) === 2,
+      'Both parts are shown', String(await page.locator('#ex-parts .chip').count()));
 
     /* Before entering a part there are no items — exactly as the server dictates */
-    ok((await page.locator('[data-item]').count()) === 0, 'No items before entering a part');
+    ok((await page.locator('[data-answer]').count()) === 0, 'No items before entering a part');
     await page.click('#ex-enter');
     await page.waitForTimeout(900);
-    ok((await page.locator('[data-item]').count()) === 2, 'Entering part F shows both items',
-      String(await page.locator('[data-item]').count()));
+    ok(await page.locator('#ex-part article').count() === 1 && /1\/2/.test(await page.textContent('#ex-part')),
+      'Entering part F shows the first of its two items');
+    ok(!/^ABC$/.test((await page.locator('#ex-part label').allTextContents()).join('')),
+      'Replies nobody has recorded are still shown in words');
     const clock = (await page.locator('#ex-clock-text').textContent()).trim();
     ok(/^\d+:\d\d$/.test(clock), 'The clock is running on screen', clock);
 
@@ -380,18 +384,20 @@ try {
       'Autosaves and says so', (await page.locator('#ex-saved').textContent()).trim());
 
     /* Listening: one click must drop the remaining count, following the server */
-    const playBtn = page.locator('[data-play]').first();
-    const before = (await page.locator('[data-plays]').first().textContent()).trim();
-    await playBtn.click();
+    const first = async () => (await (await ctx.request.get(BASE + '/api/attempts/current')).json()).attempt.parts[0].items[0];
+    const before = await first();
+    await page.click('[data-pace-play]');
     await page.waitForTimeout(1200);
-    const after = (await page.locator('[data-plays]').first().textContent()).trim();
-    ok(before !== after, 'Clicking Listen changes the remaining count, following the server', before + ' → ' + after);
+    const after = await first();
+    ok(after.replaysLeft === before.replaysLeft - 1, 'Pressing Play spends a play on the server',
+      before.replaysLeft + ' → ' + after.replaysLeft);
 
     /* Reload the page: the paper in progress must come back intact */
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(900);
     ok(await page.locator('#runner').isVisible(), 'Reloading returns to the paper in progress');
-    ok(await page.locator('[data-answer]').first().isChecked(), 'A saved answer survives the reload');
+    ok(after.answer && (await first()).answer === after.answer && /2\/2/.test(await page.textContent('#ex-part')),
+      'A saved answer survives the reload, and the screen opens on the next item');
 
     /* Hand in through the interface */
     await page.click('#ex-submit');

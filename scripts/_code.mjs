@@ -80,3 +80,11 @@ export async function codeFor(testId) {
     code, testId, tin, nowISO());
   return { code, tin };
 }
+
+/** Enter one part of a sitting. The parts run in order, so the ones before it are closed first. */
+export async function openPart(client, attempt, part) {
+  for (const p of attempt.parts.slice(0, attempt.parts.findIndex(x => x.sectionId === part.sectionId))) {
+    await client.req('POST', `/api/attempts/${attempt.id}/parts/${p.sectionId}/close`);
+  }
+  return client.req('POST', `/api/attempts/${attempt.id}/parts/${part.sectionId}/start`);
+}
