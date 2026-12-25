@@ -60,6 +60,7 @@
     'Finished': 'Đã xong',
     'Item': 'Câu',
     'Passage': 'Đoạn',
+    'Your answer': 'Câu trả lời',
     'Loading…': 'Đang tải…',
     'Playing…': 'Đang phát…',
     'This recording has already been played.': 'Bài nghe này đã phát rồi, không phát lại được.',
@@ -303,6 +304,18 @@
     /* ---- Phòng thi ---- */
     'Sitting the test': 'Đang làm bài',
     'Each recording plays once.': 'Mỗi bản ghi chỉ phát một lần.',
+    'Finish the part before this one first.': 'Hãy làm xong phần trước đã.',
+    'items, one after another. You cannot go back.': 'câu, làm lần lượt từng câu. Không quay lại được.',
+    'passages, one after another. You cannot go back.': 'đoạn văn, làm lần lượt từng đoạn. Không quay lại được.',
+    'The three replies are read out, not shown. Choose A, B or C.':
+      'Ba câu đáp được đọc lên, không hiện chữ. Hãy chọn A, B hoặc C.',
+    'seconds for each item.': 'giây cho mỗi câu.',
+    'minutes for each item.': 'phút cho mỗi câu.',
+    'minutes for each passage and its questions.': 'phút cho mỗi đoạn văn và các câu hỏi đi kèm.',
+    'seconds to answer after each recording ends.': 'giây để trả lời sau khi nghe xong.',
+    'Example': 'Ví dụ',
+    'You hear:': 'Bạn nghe:',
+    'Answer:': 'Trả lời:',
     /* Ghi chú chấm bài do khâu chấm rubric ghi lên từng câu. */
     'Awaiting marking': 'Đang chờ chấm',
     'Left blank': 'Bỏ trống',

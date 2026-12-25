@@ -41,17 +41,9 @@ const PrepRunner = {
 
     PREP.qs('#runner').removeAttribute('hidden');
     PREP.qs('#ex-title').textContent = att.testTitle;
-    this.renderParts();
-
-    /* Open whichever part is already running, else the first part not yet finished. */
-    const open = att.parts.find(p => p.open) ||
-                 att.parts.find(p => !p.closedAt) || att.parts[0];
-    if (open) this.showPart(open.sectionId, false);
-
     PREP.qs('#ex-submit').addEventListener('click', () => this.askSubmit());
     this.wireSubmitModal();
-    /* Back after the last clock ran out with the tab closed: hand it in now. */
-    if (this.allClosed()) return this.submit();
+    this.advance();
 
     /* Flush on leaving: closing the tab mid-answer must not lose what was just typed. */
     addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
@@ -71,19 +63,29 @@ const PrepRunner = {
 
   /* ---------- The list of parts ---------- */
 
+  /** Where the candidate is on the paper. Not buttons: the parts run in order. */
   renderParts() {
-    PREP.qs('#ex-parts').innerHTML = this.attempt.parts.map(p => {
-      const done = !!p.closedAt;
-      const label = (p.part ? 'Part ' + p.part : p.name);
-      return '<button type="button" class="chip shrink-0" data-sec="' + p.sectionId + '"' +
-        (p.sectionId === this.activeSection ? ' aria-pressed="true"' : ' aria-pressed="false"') +
-        (done ? ' data-done="1"' : '') + '>' +
-        PREP.esc(label) +
-        (done ? ' ✓' : '') +
-      '</button>';
-    }).join('');
-    PREP.qsa('[data-sec]').forEach(b => b.addEventListener('click', () =>
-      this.showPart(+b.getAttribute('data-sec'), false)));
+    PREP.qs('#ex-parts').innerHTML = this.attempt.parts.map(p =>
+      '<span class="chip shrink-0"' +
+        (p.sectionId === this.activeSection ? ' aria-current="step"' : '') +
+        (this.over(p) ? ' data-done="1"' : '') + '>' +
+        PREP.esc(p.part ? 'Part ' + p.part : p.name) + (this.over(p) ? ' ✓' : '') +
+      '</span>').join('');
+    const here = PREP.qs('#ex-parts [aria-current]');
+    if (here) here.scrollIntoView({ block: 'nearest', inline: 'center' });
+  },
+
+  over: p => !!p.closedAt || (!!p.endsAt && p.secondsLeft === 0),
+
+  /**
+   * On to the part to sit now: the one already running, else the first not
+   * finished. After the last one nothing can change any more, so the paper is
+   * handed in rather than left for nobody to submit.
+   */
+  advance() {
+    const left = this.attempt.parts.filter(p => p.items.length && !this.over(p));
+    const p = left.find(x => x.open) || left[0];
+    return p ? this.showPart(p.sectionId) : this.submit();
   },
 
   part(sectionId) {
@@ -92,47 +94,18 @@ const PrepRunner = {
 
   /* ---------- A single part ---------- */
 
-  async showPart(sectionId, skipFlush) {
-    if (!skipFlush) await this.flush();
-    /* Leaving a paced part abandons its per-item clocks. Coming back starts the
-       part again at the first unanswered item, which is the same thing a reload
-       does and for the same reason: those clocks only ever lived in this tab. */
-    if (this.pace && this.pace.sectionId !== sectionId) {
-      await this.stopRecording();
-      this.stopPace();
-    }
+  showPart(sectionId) {
+    if (this.pace && this.pace.sectionId !== sectionId) this.stopPace();
     this.activeSection = sectionId;
     const p = this.part(sectionId);
     if (!p) return;
     this.renderParts();
-
     const box = PREP.qs('#ex-part');
-    const started = !!p.startedAt;
-    const closed = !!p.closedAt || (p.secondsLeft === 0 && p.endsAt);
-
-    /* A part with nothing in it. The blueprint keeps all ten parts on the paper
-       even when the bank cannot fill one yet, because a paper missing Part E is
-       a different exam from one whose Part E is still being written — and the
-       honest version of the second is to say so here. Offering "Start this
-       part" would start an unpausable clock over an empty screen. */
-    if (!p.items.length) {
-      box.innerHTML =
-        '<div class="card p-8 text-center">' +
-          '<h3 class="font-extrabold text-xl tracking-tight">' + PREP.esc(p.name) + '</h3>' +
-          '<p class="text-muted text-[15px] mt-2 max-w-[46ch] mx-auto">' +
-            'This part has no questions yet, so there is nothing to sit. It is on the paper ' +
-            'because the exam has it - your result will not count it.' +
-          '</p>' +
-        '</div>';
-      this.stopClock();
-      PREP.qs('#ex-clock').setAttribute('hidden', '');
-      return;
-    }
 
     /* Not in the part yet: show a waiting screen with a start button. Pressing it
     starts a clock that cannot be paused, so say so first rather than
     letting someone trip into it. */
-    if (!started) {
+    if (!p.startedAt) {
       box.innerHTML =
         '<div class="card p-8 text-center">' +
           '<h3 class="font-extrabold text-xl tracking-tight">' + PREP.esc(p.name) + '</h3>' +
@@ -151,6 +124,7 @@ const PrepRunner = {
             ? '<p class="text-[14px] font-semibold mt-1">One passage at a time. You get <b>' +
               p.pacing.read + '</b> <span>seconds to read it, then it disappears and you have</span> <b>' +
               p.pacing.answer + '</b> <span>seconds to rewrite it.</span></p>' : '') +
+          (p.pacing && !p.pacing.read && !p.pacing.spoken ? this.paceRules(p) : '') +
           (p.pacing && p.pacing.spoken
             ? '<p class="text-[14px] font-semibold mt-1"><b>' + p.items.length + '</b> ' +
                 '<span>items, one after another. Each has its own recording.</span></p>' +
@@ -166,6 +140,7 @@ const PrepRunner = {
           (p.minutes
             ? '<p class="text-[14px] font-semibold text-muted mt-4 max-w-[44ch] mx-auto">Pressing start begins the clock. When it runs out this part closes, and it cannot be reopened.</p>'
             : '') +
+          (p.example ? this.exampleHTML(p.example) : '') +
           '<button type="button" id="ex-enter" class="btn btn-primary btn-lg mt-6">Start this part</button>' +
         '</div>';
       PREP.qs('#ex-enter').addEventListener('click', () => this.enter(sectionId));
@@ -174,37 +149,54 @@ const PrepRunner = {
       return;
     }
 
-    /* A part the exam paces item by item is a different screen: one item, one
-       phase, and no way to look ahead. Only while the part is OPEN - once it is
-       finished the whole thing is shown at once, because then it is a record of
-       what happened rather than an exam. */
-    if (p.pacing && !closed) return this.showPaced(p);
-    this.stopPace();
+    if (p.pacing) return this.showPaced(p);
 
+    /* A part without a letter has no published pace: all its items at once. */
     box.innerHTML =
       '<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">' +
         '<h3 class="font-extrabold text-xl tracking-tight">' + PREP.esc(p.name) + '</h3>' +
         '<span class="text-[13px] font-semibold text-muted">' + p.items.length + ' items</span>' +
-        (closed ? '<span class="badge badge-muted">Finished</span>' : '') +
       '</div>' +
       '<div class="grid gap-4">' + p.items.map((it, i) => this.itemHTML(p, it, i)).join('') + '</div>' +
-      (closed ? '' :
-        '<button type="button" id="ex-close" class="btn btn-ghost btn-md mt-6">Finish this part</button>');
+      '<button type="button" id="ex-close" class="btn btn-ghost btn-md mt-6">Finish this part</button>';
 
-    this.wireItems(p, closed);
-    if (!closed) {
-      const btn = PREP.qs('#ex-close');
-      if (btn) btn.addEventListener('click', () => this.closePart(sectionId));
-    }
+    this.wireItems(p);
+    PREP.qs('#ex-close').addEventListener('click', () => this.closePart(sectionId));
     this.startClock(p);
+  },
+
+  /** How a written part runs, said before its clock starts. */
+  paceRules(p) {
+    const line = t => '<p class="text-[14px] font-semibold mt-1">' + t + '</p>';
+    const s = p.pacing.answer;
+    const [n, unit] = s % 60 ? [s, 'seconds'] : [s / 60, 'minutes'];
+    const audio = p.items.some(it => it.hasAudio);
+    return line('<b>' + p.items.length / p.pacing.step + '</b> <span>' + (p.pacing.step > 1 ? 'passages' : 'items') +
+        ', one after another. You cannot go back.</span>') +
+      (p.items.some(it => it.type === 'mcq' && it.hasQuestionAudio)
+        ? line('The three replies are read out, not shown. Choose A, B or C.') : '') +
+      line('<b>' + n + '</b> <span>' + unit + (p.pacing.step > 1 ? ' for each passage and its questions.'
+        : audio ? ' to answer after each recording ends.' : ' for each item.') + '</span>');
+  },
+
+  exampleHTML(ex) {
+    const row = (label, text) => !text ? '' :
+      '<p class="mt-2">' + (label ? '<b>' + label + '</b> ' : '') +
+        '<span class="whitespace-pre-wrap">' + PREP.esc(text) + '</span></p>';
+    return '<div class="rounded-xl border border-line text-start text-[14px] leading-relaxed p-4 mt-5 max-w-[56ch] mx-auto">' +
+      '<span class="badge badge-muted">Example</span>' +
+      row('You hear:', ex.heard) + row('', ex.prompt) +
+      (ex.options ? '<ul class="list-disc ps-5 mt-1">' + ex.options.map(o => '<li>' + PREP.esc(o) + '</li>').join('') + '</ul>' : '') +
+      row('Answer:', ex.answer) +
+    '</div>';
   },
 
   /* ---------- Parts the exam paces item by item ---------- */
 
   /**
-   * The parts the exam runs one item at a time.
-   *
-   * Two shapes, for two reasons.
+   * The exam runs every part one item at a time and never goes back. Part C is
+   * the exception in one respect: a passage and its two questions share a screen
+   * and three minutes.
    *
    * Part B takes its stimulus away:
    *
@@ -217,8 +209,8 @@ const PrepRunner = {
    * one thing the part measures: nobody had to remember anything. Somebody
    * practising on it would have practised copying, and found that out on the day.
    *
-   * Parts G, H, I and J are spoken. One item at a time, and the candidate runs
-   * it: Play, Record, Stop, Next. Playing and recording used to start by
+   * Parts G, H, I and J are spoken, and the candidate runs the item: Play,
+   * Record, Stop, Next. Playing and recording used to start by
    * themselves, and when a sound failed to play the screen moved on to a live
    * microphone in silence - in a real sitting that cost most of three parts.
    *
@@ -259,9 +251,16 @@ const PrepRunner = {
    * A spoken part counts a saved recording as an answer, for the same reason.
    */
   firstUnanswered(p) {
-    const done = it => String(it.answer || '').trim() || it.hasRecording;
-    const i = p.items.findIndex(it => !done(it));
-    return i < 0 ? p.items.length - 1 : i;
+    const i = p.items.findIndex(it => !this.answered(it));
+    const at = i < 0 ? p.items.length - 1 : i;
+    return at - at % p.pacing.step;
+  },
+
+  answered: it => !!String(it.answer || '').trim() || it.hasRecording,
+
+  /** The items on screen together: one, except Part C's pair. */
+  onScreen(p) {
+    return p.items.slice(this.pace.index, this.pace.index + p.pacing.step);
   },
 
   /** The phase an item opens in: read it, hear it, think about it, or answer. */
@@ -336,22 +335,21 @@ const PrepRunner = {
   renderPaced(p) {
     const st = this.pace;
     const it = p.items[st.index];
-    if (!it) { this.stopPace(); this.closePart(p.sectionId); return; }
 
-    const spoken = p.pacing.spoken;
-    const last = st.index === p.items.length - 1;
+    const { spoken, step } = p.pacing;
+    const last = st.index + step >= p.items.length;
     /* Listening lasts as long as the recording and speaking starts on a button,
-       so only reading, thinking and Part B's writing run on a clock from here. */
+       so reading, thinking and a written answer run on a clock from here. */
     const seconds = this.phaseSeconds(p, st.phase);
     const timed = seconds && !(spoken && st.phase === 'answer');
     if (st.timer) { clearInterval(st.timer); st.timer = null; }
     if (timed && !st.endsAt) st.endsAt = Date.now() + seconds * 1000;
 
-    const noun = p.pacing.read ? 'Passage' : 'Item';
+    const noun = p.pacing.read || step > 1 ? 'Passage' : 'Item';
     PREP.qs('#ex-part').innerHTML =
       '<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">' +
         '<h3 class="font-extrabold text-xl tracking-tight">' + PREP.esc(p.name) + '</h3>' +
-        '<span class="badge badge-muted"><span>' + noun + '</span>&nbsp;' + (st.index + 1) + '/' + p.items.length + '</span>' +
+        '<span class="badge badge-muted"><span>' + noun + '</span>&nbsp;' + (st.index / step + 1) + '/' + Math.ceil(p.items.length / step) + '</span>' +
       '</div>' +
       '<article class="card p-5">' +
         '<p class="flex flex-wrap items-center gap-2.5 text-[13px] font-semibold">' +
@@ -361,25 +359,19 @@ const PrepRunner = {
         '</p>' +
         this.phaseBody(p, it, st.phase) +
       '</article>' +
-      (spoken
-        ? '<button type="button" id="ex-next" class="btn btn-ghost btn-md mt-6">' +
-            (last ? 'Finish this part' : 'Next item') + '</button>'
-        : '<button type="button" id="ex-close" class="btn btn-ghost btn-md mt-6">Finish this part</button>');
+      /* No way past a passage nobody has written from yet. */
+      (st.phase === 'read' ? '' :
+        '<button type="button" id="ex-next" class="btn btn-ghost btn-md mt-6">' +
+          (last ? 'Finish this part' : 'Next item') + '</button>');
 
-    const close = PREP.qs('#ex-close');
-    if (close) close.addEventListener('click', () => {
-      if (!last && !confirm(PREP.t('There are more items in this part. Finish it anyway?',
-        'Phần này vẫn còn câu chưa làm. Bạn vẫn muốn kết thúc?'))) return;
-      this.stopPace(); this.closePart(p.sectionId);
-    });
     const next = PREP.qs('#ex-next');
     if (next) next.addEventListener('click', () => this.nextItem(p));
     this.startClock(p);
 
-    if (st.phase === 'answer' && !spoken) {
-      this.wireItems(p, false);
-      const ta = PREP.qs('[data-answer="' + it.questionId + '"]');
-      if (ta) ta.focus();
+    if (!spoken) {
+      this.wireItems(p);
+      const box = PREP.qs('#ex-part textarea, #ex-part input:not([type=radio])');
+      if (box && st.phase === 'answer') { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
     }
     const play = PREP.qs('[data-pace-play]');
     if (play) play.addEventListener('click', () => this.playPaced(p, it, play));
@@ -394,19 +386,28 @@ const PrepRunner = {
     }
   },
 
-  /** On to the next spoken item, or out of the part after the last one. */
+  /** Next pressed: save what is there, and ask before leaving something blank. */
   async nextItem(p) {
     const st = this.pace;
     if (!st || st.leaving) return;
     st.leaving = true;
     await this.stopRecording();
+    await this.flush();
     st.leaving = false;
     if (this.pace !== st) return;                    // the part ended meanwhile
-    if (!p.items[st.index].hasRecording && !confirm(PREP.t(
-      'You have not recorded this item, and you cannot come back to it. Continue?',
-      'Bạn chưa ghi âm câu này và không thể quay lại. Vẫn tiếp tục?'))) return;
-    if (st.index === p.items.length - 1) { this.stopPace(); return this.closePart(p.sectionId); }
-    this.goToItem(p, st.index + 1);
+    if (!this.onScreen(p).every(this.answered) && !confirm(p.pacing.spoken
+      ? PREP.t('You have not recorded this item, and you cannot come back to it. Continue?',
+        'Bạn chưa ghi âm câu này và không thể quay lại. Vẫn tiếp tục?')
+      : PREP.t('This is not fully answered, and you cannot come back to it. Continue?',
+        'Bạn chưa trả lời hết và không thể quay lại. Vẫn tiếp tục?'))) return;
+    this.nextScreen(p);
+  },
+
+  /** The next item, or the next part after the last one. */
+  nextScreen(p) {
+    const index = this.pace.index + p.pacing.step;
+    if (index >= p.items.length) return this.closePart(p.sectionId);
+    this.goToItem(p, index);
   },
 
   goToItem(p, index) {
@@ -420,22 +421,24 @@ const PrepRunner = {
     if (phase === 'listen') return 'Listen';
     if (phase === 'think') return 'Think about your answer';
     if (p.pacing.spoken) return 'Speak now';
-    return 'Write it in your own words';
+    return p.pacing.read ? 'Write it in your own words' : 'Your answer';
   },
 
   phaseBody(p, it, phase) {
+    const note = this.pace.note ? '<p class="text-[13px] font-semibold text-danger mt-3">' + this.pace.note + '</p>' : '';
     if (phase === 'read') {
       return '<p class="text-[15px] leading-relaxed whitespace-pre-wrap mt-4">' + PREP.esc(it.prompt) + '</p>' +
         '<p class="text-[13px] text-muted font-semibold mt-4">' +
           'The passage disappears when the time runs out. You cannot get it back.</p>';
     }
     if (phase === 'listen') {
+      /* A choice can be made while listening; a dictation is typed afterwards. */
       return this.promptHTML(p, it) +
         '<div class="flex flex-wrap items-center gap-2.5 mt-4">' +
           '<button type="button" class="btn btn-primary btn-md" data-pace-play>' +
             PREP.icon('play', 'w-4 h-4') + '<span>Play</span></button>' +
           '<span class="text-[13px] font-semibold text-muted" role="status" data-play-state>Plays once - no replay</span>' +
-        '</div>';
+        '</div>' + (it.type === 'mcq' ? this.answerHTML(p, it) : '');
     }
     if (phase === 'think') {
       return this.promptHTML(p, it) +
@@ -444,8 +447,7 @@ const PrepRunner = {
         '</div>';
     }
     if (p.pacing.spoken) {
-      return this.promptHTML(p, it) +
-        (this.pace.note ? '<p class="text-[13px] font-semibold text-danger mt-3">' + this.pace.note + '</p>' : '') +
+      return this.promptHTML(p, it) + note +
         '<div class="flex flex-wrap items-center gap-2.5 mt-4">' +
           '<button type="button" class="btn btn-primary btn-md" data-rec="' + it.questionId + '"' +
             (it.hasRecording ? ' disabled' : '') + '>' +
@@ -454,6 +456,8 @@ const PrepRunner = {
             (it.hasRecording ? 'Recording saved' : 'Press Record, then speak') + '</span>' +
         '</div>';
     }
+    if (p.pacing.step > 1) return this.passageHTML(p);
+    if (!p.pacing.read) return this.promptHTML(p, it) + note + this.answerHTML(p, it);
     /* The prompt is deliberately absent here: this is Part B's writing phase. */
     return '<p class="text-[13px] text-muted font-semibold mt-1">' +
         'Include all the details you can - this is not a summary.</p>' +
@@ -461,8 +465,23 @@ const PrepRunner = {
         'aria-label="Rewrite the passage"></textarea>';
   },
 
+  /** Part C: the passage once, then its questions. Each item carries the passage
+      before its last blank line. */
+  passageHTML(p) {
+    let shown = '';
+    return this.onScreen(p).map(it => {
+      const cut = it.prompt.lastIndexOf('\n\n');
+      const passage = it.prompt.slice(0, Math.max(0, cut));
+      const head = passage === shown ? '' :
+        '<p class="text-[15px] leading-relaxed whitespace-pre-wrap mt-4">' + PREP.esc(passage) + '</p>';
+      shown = passage;
+      return head + '<p class="text-[15px] font-bold mt-5">' + PREP.esc(it.prompt.slice(cut < 0 ? 0 : cut + 2)) + '</p>' +
+        this.answerHTML(p, it);
+    }).join('');
+  },
+
   /**
-   * The prompt of a spoken item.
+   * The prompt of one item.
    *
    * Part G shows every question of the passage from the start, current one in
    * bold: a passage this long cannot be held in memory for questions nobody has
@@ -484,10 +503,11 @@ const PrepRunner = {
   /**
    * Play what this item has, then open the next phase.
    *
-   * Part G's first item has two recordings, the passage and its own question;
-   * everything else has one. Each file is fetched whole before it sounds: the
-   * server counts a play when it sends the bytes, so holding them lets a play
-   * the browser refused be tried again without costing the one play allowed.
+   * Part G's first item has two recordings, the passage and its own question,
+   * and Part F has what is said and the replies; everything else has one. Each
+   * file is fetched whole before it sounds: the server counts a play when it
+   * sends the bytes, so holding them lets a play the browser refused be tried
+   * again without costing the one play allowed.
    */
   async playPaced(p, it, btn) {
     const st = this.pace;
@@ -561,9 +581,7 @@ const PrepRunner = {
       return;
     }
     this.flush().then(() => {
-      if (this.pace !== st) return;
-      if (st.index === p.items.length - 1) { this.stopPace(); this.closePart(p.sectionId); return; }
-      this.goToItem(p, st.index + 1);
+      if (this.pace === st) this.nextScreen(p);
     });
   },
 
@@ -602,41 +620,43 @@ const PrepRunner = {
     '</p>';
   },
 
-  /** One item: the prompt, somewhere to answer, and a play / record button if needed */
-  itemHTML(p, it, i) {
+  /** Somewhere to answer. */
+  answerHTML(p, it) {
     const id = 'q' + it.questionId;
-    let body;
     if (it.type === 'mcq') {
-      body = '<div class="grid gap-2 mt-3">' + it.options.map((o, k) =>
+      return '<div class="grid gap-2 mt-3">' + it.options.map(o =>
         '<label class="flex items-start gap-2.5 rounded-xl border border-line px-3.5 py-2.5 cursor-pointer">' +
           '<input type="radio" name="' + id + '" value="' + PREP.esc(o) + '" ' +
             (o === it.answer ? 'checked ' : '') +
             'class="w-4 h-4 mt-0.5 accent-[color:var(--color-accent)] shrink-0" ' +
-            'data-answer="' + it.questionId + '" aria-label="Option ' + (k + 1) + '">' +
+            'data-answer="' + it.questionId + '">' +
           '<span class="text-[14px]">' + PREP.esc(o) + '</span>' +
         '</label>').join('') + '</div>';
-    } else if (it.type === 'speaking') {
-      body =
-        '<div class="flex flex-wrap items-center gap-2.5 mt-3">' +
+    }
+    if (it.type === 'speaking') {
+      return '<div class="flex flex-wrap items-center gap-2.5 mt-3">' +
           '<button type="button" class="btn btn-soft btn-md" data-rec="' + it.questionId + '">' +
             PREP.icon('mic', 'w-4 h-4') + '<span>Record</span></button>' +
           '<span class="text-[13px] font-semibold text-muted" data-rec-state="' + it.questionId + '">' +
             (it.hasRecording ? 'Recording saved' : 'Not recorded') + '</span>' +
         '</div>';
-    } else if (it.type === 'essay') {
+    }
+    if (it.type === 'essay') {
       /* Part D is nine minutes and at least a hundred words; six rows made that
          look like a comment box. The floor comes from the blueprint, so a part
          without one simply gets no counter rather than an invented target. */
       const min = p.minWords || 0;
-      body = '<textarea class="input mt-3" rows="' + (min ? 14 : 8) + '" data-answer="' + it.questionId + '" ' +
+      return '<textarea class="input mt-3" rows="' + (min ? 14 : 8) + '" data-answer="' + it.questionId + '" ' +
         (min ? 'data-min-words="' + min + '" ' : '') +
         'aria-label="Your writing">' + PREP.esc(it.answer) + '</textarea>' +
         (min ? this.wordCountHTML(it.questionId, it.answer, min) : '');
-    } else {
-      body = '<input class="input mt-3" data-answer="' + it.questionId + '" ' +
-        'value="' + PREP.esc(it.answer) + '" aria-label="Your answer">';
     }
+    return '<input class="input mt-3" data-answer="' + it.questionId + '" autocomplete="off" spellcheck="false" ' +
+      'value="' + PREP.esc(it.answer) + '" aria-label="Your answer">';
+  },
 
+  /** One item of a part shown all at once: the prompt, a play button if it has a recording, and the answer. */
+  itemHTML(p, it, i) {
     const audio = it.hasAudio
       ? '<div class="flex flex-wrap items-center gap-2.5 mt-3">' +
           '<button type="button" class="btn btn-soft btn-sm" data-play="' + it.questionId + '"' +
@@ -651,17 +671,17 @@ const PrepRunner = {
       '<p class="flex gap-2.5">' +
         '<span class="w-6 shrink-0 text-[13px] font-bold text-muted">' + (i + 1) + '</span>' +
         '<span class="text-[15px] leading-relaxed whitespace-pre-wrap">' + PREP.esc(it.prompt) + '</span>' +
-      '</p>' + audio + body +
+      '</p>' + audio + this.answerHTML(p, it) +
     '</article>';
   },
 
-  wireItems(p, closed) {
+  wireItems(p) {
     PREP.qsa('[data-answer]').forEach(el => {
-      if (closed) { el.disabled = true; return; }
       const qid = +el.getAttribute('data-answer');
       const ev = el.type === 'radio' ? 'change' : 'input';
       el.addEventListener(ev, () => {
-        this._dirty.set(qid, el.type === 'radio' ? el.value : el.value);
+        this._dirty.set(qid, el.value);
+        p.items.find(it => it.questionId === qid).answer = el.value;    // drawn again when the recording ends
         const min = +(el.getAttribute('data-min-words') || 0);
         if (min) {
           const n = PREP.qs('[data-wc="' + qid + '"]');
@@ -679,17 +699,14 @@ const PrepRunner = {
       el.addEventListener('blur', () => this.flush());
     });
     PREP.qsa('[data-play]').forEach(b => b.addEventListener('click', () => this.play(+b.getAttribute('data-play'))));
-    PREP.qsa('[data-rec]').forEach(b => {
-      if (closed) { b.disabled = true; return; }
-      b.addEventListener('click', () => this.toggleRecord(+b.getAttribute('data-rec'), b));
-    });
+    PREP.qsa('[data-rec]').forEach(b => b.addEventListener('click', () => this.toggleRecord(+b.getAttribute('data-rec'), b)));
   },
 
   async enter(sectionId) {
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/parts/' + sectionId + '/start');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
     await this.refresh();
-    this.showPart(sectionId, true);
+    this.showPart(sectionId);
   },
 
   async closePart(sectionId) {
@@ -698,8 +715,7 @@ const PrepRunner = {
     const r = await PrepApi.post('/api/attempts/' + this.attempt.id + '/parts/' + sectionId + '/close');
     if (!r.ok) { PrepChrome.toast(PrepApi.err(r), 'error'); return; }
     await this.refresh();
-    if (this.allClosed()) return this.submit();
-    this.showPart(sectionId, true);
+    this.advance();
   },
 
   /* ---------- The clock ---------- */
@@ -727,16 +743,9 @@ const PrepRunner = {
         await this.flush();
         await this.refresh();
         PrepChrome.toast('Time is up for this part', 'error');
-        /* The last clock on the paper ran out: nothing can change any more, so
-           hand it in rather than leave a sitting nobody may ever submit. */
-        if (this.allClosed()) return this.submit();
-        this.showPart(p.sectionId, true);
+        this.advance();
       }
     }, 1000);
-  },
-
-  allClosed() {
-    return this.attempt.parts.every(p => !p.items.length || p.closedAt || (p.endsAt && p.secondsLeft === 0));
   },
 
   stopClock() { if (this._tick) { clearInterval(this._tick); this._tick = null; } },

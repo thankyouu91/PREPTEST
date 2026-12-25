@@ -147,7 +147,7 @@ try {
         'The part letters are the blueprint\'s, in the blueprint\'s order',
         secs.map(s => s.part || 'NULL').join(''));
 
-      const mins = secs.reduce((a, s) => a + s.minutes, 0);
+      const mins = Math.round(secs.reduce((a, s) => a + s.seconds, 0) / 60);
       ok(mins === EXAM_FORMATS.totalMinutes(fmt),
         `The parts add up to ${EXAM_FORMATS.totalMinutes(fmt)} minutes`, String(mins));
 

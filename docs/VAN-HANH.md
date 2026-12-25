@@ -84,3 +84,22 @@ PG_URL='postgres://…' npm run pg:migrate
 
 Máy chủ tự bật row level security cho mọi bảng khi khởi động. Đừng tắt: Supabase mở
 schema `public` ra Internet cho ai có khóa `anon`.
+
+### Đưa câu hỏi mới lên
+
+Triển khai code **không** mang câu hỏi mới vào Supabase. Bản nào đổi ngân hàng câu
+hỏi thì chạy lệnh dưới **trước khi triển khai**, lúc **không có ai đang thi**. Lần
+đầu chỉ in ra những gì sẽ đổi:
+
+```bash
+DATABASE_URL='postgres://…' npm run pg:bank
+```
+
+Đọc thấy đúng thì ghi thật (một giao dịch, lỗi là không ghi gì):
+
+```bash
+DATABASE_URL='postgres://…' npm run pg:bank -- --yes
+```
+
+Phần nào đã có người thi thì phần cũ chuyển sang một đề lưu trữ cùng bài làm, để
+điểm và báo cáo cũ giữ nguyên. Bản ghi âm được gắn khi server khởi động lại.

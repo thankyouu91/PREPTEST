@@ -235,7 +235,7 @@
         <p class="mt-2 leading-relaxed max-w-[44ch]">Cho học viên từ sơ cấp đến trung cấp. Kết quả báo được cao nhất là B1+.</p>
       </div>
       <div class="k-noi bg-[var(--k)] text-white rounded-2xl p-6 sm:p-8">
-        <h3 class="text-[22px] font-extrabold">Level 2, từ B2 đến C2</h3>
+        <h3 class="text-[22px] font-extrabold">Level 2, từ B1+ đến C2</h3>
         <p class="mt-2 leading-relaxed max-w-[44ch]">Cho học viên đã dùng tiếng Anh khá vững. Đề khó hơn và đo được đến C2.</p>
       </div>
     </div>
@@ -410,15 +410,15 @@
      trang này, không lấy từ ngân hàng đề. */
   (function () {
     const PARTS = [
-      { p: 'A', k: 'viet', n: 10, s: 250, ten: 'Hoàn thành câu', lam: 'Câu thiếu đúng một từ, bạn gõ từ còn thiếu vào. Mỗi câu 25 giây.', de: 'The shop is closed ____ Sundays.', go: 'on' },
-      { p: 'B', k: 'viet', n: 3, s: 360, ten: 'Dựng lại đoạn văn', lam: 'Đọc đoạn văn trong 30 giây. Đoạn văn biến mất, bạn viết lại bằng lời của mình trong 90 giây.', de: 'Đoạn văn đã ẩn. Viết lại những gì bạn nhớ.', go: 'Lan missed her bus, so she walked to work' },
-      { p: 'C', k: 'doc', n: 6, s: 540, ten: 'Đọc hiểu', lam: 'Ba đoạn văn, mỗi đoạn hai câu hỏi bốn lựa chọn. Mỗi đoạn có 3 phút.', de: 'The pool will reopen on Friday after repairs. Why is the pool closed?', chon: ['It is too cold.', 'It is being repaired.', 'It is full.', 'It is a holiday.'], dung: 1 },
-      { p: 'D', k: 'viet', n: 2, s: 1080, ten: 'Viết email', lam: 'Viết email trả lời một tình huống, ít nhất 100 từ. Mỗi email 9 phút.', de: 'Báo khách hàng rằng đơn hàng sẽ đến trễ hai ngày.', go: 'Dear Ms. Carter, I am writing to let you know' },
-      { p: 'E', k: 'nghe', n: 8, s: 248, ten: 'Nghe và chép lại', lam: 'Nghe một câu đúng một lần, rồi gõ lại nguyên văn trong 25 giây.', nghe: 1, go: 'Please leave your keys at the front desk.' },
-      { p: 'F', k: 'nghe', n: 8, s: 152, ten: 'Chọn câu đáp lại', lam: 'Nghe một lời thoại, chọn câu đáp tự nhiên nhất trong ba câu.', nghe: 1, chon: ["It's on the desk.", "Sure, I'll send it now.", 'About two hours ago.'], dung: 1 },
+      { p: 'A', k: 'viet', n: 10, s: 280, ten: 'Hoàn thành câu', lam: 'Câu thiếu đúng một từ, bạn gõ từ còn thiếu vào. Mỗi câu 25 giây.', de: 'The shop is closed ____ Sundays.', go: 'on' },
+      { p: 'B', k: 'viet', n: 3, s: 369, ten: 'Dựng lại đoạn văn', lam: 'Đọc đoạn văn trong 30 giây. Đoạn văn biến mất, bạn viết lại bằng lời của mình trong 90 giây.', de: 'Đoạn văn đã ẩn. Viết lại những gì bạn nhớ.', go: 'Lan missed her bus, so she walked to work' },
+      { p: 'C', k: 'doc', n: 6, s: 558, ten: 'Đọc hiểu', lam: 'Ba đoạn văn, mỗi đoạn hai câu hỏi bốn lựa chọn. Mỗi đoạn có 3 phút.', de: 'The pool will reopen on Friday after repairs. Why is the pool closed?', chon: ['It is too cold.', 'It is being repaired.', 'It is full.', 'It is a holiday.'], dung: 1 },
+      { p: 'D', k: 'viet', n: 2, s: 1090, ten: 'Viết email', lam: 'Viết email trả lời một tình huống, ít nhất 100 từ. Mỗi email 9 phút.', de: 'Báo khách hàng rằng đơn hàng sẽ đến trễ hai ngày.', go: 'Dear Ms. Carter, I am writing to let you know' },
+      { p: 'E', k: 'nghe', n: 8, s: 312, ten: 'Nghe và chép lại', lam: 'Nghe một câu đúng một lần, rồi gõ lại nguyên văn trong 25 giây.', nghe: 1, go: 'Please leave your keys at the front desk.' },
+      { p: 'F', k: 'nghe', n: 8, s: 216, ten: 'Chọn câu đáp lại', lam: 'Nghe một lời thoại và ba câu đáp, rồi chọn A, B hoặc C trong 8 giây.', nghe: 1, chon: ["It's on the desk.", "Sure, I'll send it now.", 'About two hours ago.'], dung: 1 },
       { p: 'G', k: 'nghe', n: 6, s: 240, ten: 'Nghe hiểu đoạn dài', lam: 'Nghe hai đoạn nói, mỗi đoạn ba câu hỏi. Bạn trả lời bằng lời.', nghe: 1, mic: 1 },
       { p: 'H', k: 'noi', n: 10, s: 310, ten: 'Nhắc lại câu', lam: 'Nghe một câu rồi nói lại thật chính xác. Mỗi câu 15 giây.', nghe: 1, mic: 1 },
-      { p: 'I', k: 'noi', n: 2, s: 160, ten: 'Nói theo tình huống', lam: 'Có 10 giây để nghĩ, rồi bấm Ghi âm và nói tối đa 60 giây.', de: 'Your friend is late for dinner. Call and ask what happened.', mic: 1 },
+      { p: 'I', k: 'noi', n: 2, s: 194, ten: 'Nói theo tình huống', lam: 'Nghe và đọc một tình huống, có 10 giây để nghĩ, rồi bấm Ghi âm và nói tối đa 60 giây.', de: 'Your friend is late for dinner. Call and ask what happened.', mic: 1 },
       { p: 'J', k: 'noi', n: 3, s: 216, ten: 'Kể lại câu chuyện', lam: 'Nghe một mẩu chuyện ngắn đúng một lần, rồi kể lại trong 30 giây.', nghe: 1, mic: 1 }
     ];
     const KY = { viet: 'Viết', doc: 'Đọc', nghe: 'Nghe', noi: 'Nói' };

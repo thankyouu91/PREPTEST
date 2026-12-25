@@ -128,8 +128,6 @@ try {
 
   await enterCode(ctx, BASE, (await codeFor(testId)).code);
   await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
-  await page.locator('button', { hasText: /Listening without a letter/ }).first().click();
-  await page.waitForTimeout(300);
   await page.click('#ex-enter');
   await page.waitForSelector('[data-play]', { timeout: 10000 });
   ok(await page.locator('[data-play]').count() === 1, 'The part shows a Listen button, not the paced screen');

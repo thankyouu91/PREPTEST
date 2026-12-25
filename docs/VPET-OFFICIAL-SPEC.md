@@ -19,11 +19,11 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa làm
 |---|---|---|
 | Số phần | 10 (A-J) | 10 ✅ |
 | Số câu | "approximately 58 items" | 58 ✅ |
-| Tổng thời gian | "the total length of the test is approximately 60 minutes" | 3346 giây bấm giờ ≈ 55,8 phút + 10 màn hướng dẫn không bấm giờ ✅ |
-| Cách bấm giờ | "Each question is timed." | B, H, I, J bấm **theo từng câu**; A, C, D, E, F, G vẫn bấm theo phần ⚠️ |
+| Tổng thời gian | "the total length of the test is approximately 60 minutes" | 3380 giây bấm giờ ≈ 56,3 phút + 10 màn hướng dẫn không bấm giờ ✅ |
+| Cách bấm giờ | "Each question is timed." | mọi phần bấm **theo từng câu** (C theo từng đoạn), chỉ đi tới, các phần khóa thứ tự ✅ 2026-12-25 |
 | Cấp độ | Level 1 = A1-B1+ (GSE 10-58) · Level 2 = B1-C2 (GSE 51-90) | ✅ |
 | Chủ đề | "the ability to communicate in **everyday workplace English**" | ngân hàng đề bám công sở/đời thường ✅ |
-| Đầu mỗi phần | "Each part starts with instructions and a sample item" | có màn bắt đầu, **chưa có câu mẫu** ⚠️ |
+| Đầu mỗi phần | "Each part starts with instructions and a sample item" | màn bắt đầu có luật giờ và câu mẫu ✅ 2026-12-25 |
 
 ---
 
@@ -67,7 +67,7 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa làm
 | Thuộc tính | Trạng thái |
 |---|---|
 | 6 câu, 3 phút cho mỗi cụm | ✅ giờ đã tính theo cụm |
-| **3 màn hình × 2 câu hỏi mỗi màn** | ❌ đang là 6 câu rời, mỗi câu một đoạn riêng |
+| **3 màn hình × 2 câu hỏi mỗi màn** | ✅ đã sửa 2026-12-25 — hai câu chung `group`, đoạn văn in một lần |
 | Có thể kèm biểu đồ | ❌ chỉ có văn bản |
 
 ---
@@ -112,7 +112,8 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa làm
 |---|---|
 | 8 câu, có bản ghi | ✅ |
 | **Ba lựa chọn** | ✅ đã sửa 2026-08-20 |
-| Thời gian | ⚠️ 15 giây/câu là con số của nền tảng, guide không công bố |
+| Thời gian | ✅ 8 giây sau khi nghe xong — số trong Validation Summary của Pearson, guide không công bố |
+| **Ba câu đáp được ĐỌC LÊN**, màn hình chỉ có A, B, C | ✅ đã sửa 2026-12-25 — theo Validation Summary và video quay màn hình thi; câu "you will see" của guide là ba nút chọn. Server chỉ gửi chữ cái |
 | Nghe một lần | ✅ guide không mô tả nút nghe lại ở phần nào |
 
 ---
@@ -159,6 +160,7 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa làm
 | Thuộc tính | Trạng thái |
 |---|---|
 | 2 câu, cửa sổ 70 giây | ✅ |
+| Tình huống vừa hiện chữ vừa được đọc lên | ✅ đã sửa 2026-12-25 |
 | **10 giây chuẩn bị, rồi tiếng bíp** | ✅ đã sửa 2026-08-20 |
 | **Giới hạn 60 giây mỗi câu** | ✅ đồng hồ riêng từng câu, hết giờ tự lưu |
 
@@ -188,9 +190,10 @@ Ký hiệu: ✅ đúng · ⚠️ đúng một phần · ❌ chưa làm
 | 3 | ~~Tối thiểu 100 từ + đếm từ~~ | D | ✅ xong |
 | 4 | ~~Đoạn văn tự ẩn sau 30 giây~~ | B | ✅ xong |
 | 5 | ~~Đồng hồ và tiếng bíp cho từng câu nói~~ | H, I, J | ✅ xong |
-| 6 | Gom 3 màn × 2 câu hỏi | C | Vừa |
+| 6 | ~~Gom 3 màn × 2 câu hỏi~~ | C | ✅ xong |
 | 7 | ~~Trả lời bằng miệng, 2 đoạn × 3 câu~~ | G | ✅ xong |
-| 8 | Câu mẫu ở đầu mỗi phần | tất cả | Vừa |
+| 8 | ~~Câu mẫu ở đầu mỗi phần~~ | tất cả | ✅ xong |
+| 9 | Biểu đồ, hai văn bản ghép | C | Vừa |
 
 Số câu và thời gian - hai thứ dễ sai nhất và khó thấy nhất - đã đúng và có
 `scripts/test-paper.mjs` giữ. Cách tương tác từng phần có

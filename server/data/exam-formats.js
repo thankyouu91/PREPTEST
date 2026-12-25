@@ -101,13 +101,13 @@ function vstepSections() {
      Part J  "You will hear a short story. It will be spoken once. You have 30
              seconds to tell the story."
 
-   The guide states no answer time for Parts F and G; `answer` for those two is
-   this platform's own allowance, marked below, chosen so the ten parts land on
-   the 60 minutes the guide gives as the total.
+   Part F's 8 seconds is from Pearson's Validation Summary, not the guide. No
+   source states a time for Part G; its `answer` is this platform's own
+   allowance, chosen so the ten parts land near the 60 minutes the guide gives.
 
    `audio` is the playback allowance, measured from the bank's own recordings
-   (server/data/audio/manifest.json) and rounded up: E 5.4s, F 4.0s, H 5.4s,
-   G 29s per passage, J 32s per story. A part's window is arithmetic from these,
+   (server/data/audio/manifest.json) and rounded up: E 5.4s, F 11s (what is said,
+   then the three replies), H 5.4s, I 17s, G 29s per passage, J 32s per story. A part's window is arithmetic from these,
    never a number somebody picked - which is what the old 8/8/7/18/4/3/4/3/2/3
    was, and it gave Part C seven minutes for something the guide gives nine. */
 function vpetTiming() {
@@ -120,10 +120,10 @@ function vpetTiming() {
     C: { groupAnswer: 180, group: 2 },
     D: { answer: 540, group: 1 },
     E: { answer: 25, audio: 6, group: 1 },
-    F: { answer: 15, audio: 4, group: 1, ours: true },
+    F: { answer: 8, audio: 11, group: 1 },
     G: { answer: 20, audio: 30, group: 3, ours: true },
     H: { answer: 15, audio: 6, group: 1 },
-    I: { think: 10, answer: 60, group: 1 },
+    I: { think: 10, answer: 60, audio: 17, group: 1 },
     J: { answer: 30, audio: 32, group: 1 }
   };
 }
@@ -148,39 +148,68 @@ function partSeconds(part, items) {
 }
 
 function vpetSections() {
-  /* How many options an mcq part shows. The guide is explicit for F - "You will
-     see three possible answers" - and silent for C, which keeps the four it has
-     always had. A number here rather than in the items means the suite can check
+  /* How many options an mcq part has. Three for F, which are heard and not read;
+     the guide is silent for C, which keeps the four it has always had. A number here rather than in the items means the suite can check
      every item against it. */
   const CHOICES = { C: 4, F: 3 };
 
   /* How many times an audio item plays. The guide is explicit twice - Part E
      "You will hear the sentence only once", Part J "It will be spoken once" -
-     and describes no replay control anywhere else either, so F, G and H are one
+     and describes no replay control anywhere else either, so F, G, H and I are one
      pass as well. That last part is a reading of the guide rather than a
      quotation from it; if a replay ever turns out to be allowed, this is the one
      place to say so. */
-  const PLAYS = { E: 1, F: 1, G: 1, H: 1, J: 1 };
+  const PLAYS = { E: 1, F: 1, G: 1, H: 1, I: 1, J: 1 };
 
   /* "You must write at least 100 words" (Part D). The guide sets no floor for
      Part B, whose tip is qualitative - "include all the details you can" - so
      part B has none here either rather than one somebody guessed. */
   const MIN_WORDS = { D: 100 };
 
+  /* One solved item per part, shown before its clock starts. Ours, like the bank. */
+  const EXAMPLE = {
+    A: { prompt: 'Please ___ the lights off when you leave the office.', answer: 'turn' },
+    B: { prompt: 'A cafe began taking a little off the price for anyone who brought their own cup. '
+        + 'Within a month, one customer in three was doing it.',
+      answer: 'After a cafe offered a small discount to people with their own cups, about a third of '
+        + 'its customers started to bring one.' },
+    C: { prompt: 'The office will be closed on Monday while the heating is repaired. Staff should work '
+        + 'from home and may collect a laptop on Friday.\n\nWhy is the office closing?',
+      options: ['It is a public holiday', 'The heating needs work', 'There are not enough laptops', 'Staff asked to work from home'],
+      answer: 'The heating needs work' },
+    D: { prompt: 'A client has moved Thursday\'s meeting to Friday at ten. Write to your team: tell them '
+        + 'the new time, say why it moved, and ask them to confirm.',
+      answer: 'Dear all,\nThursday\'s meeting has moved to Friday at ten, because the client has to travel '
+        + 'on Thursday. Please let me know today whether you can come. …' },
+    E: { heard: 'The next train leaves at nine.', answer: 'The next train leaves at nine.' },
+    F: { heard: 'Could you close the window, please?\nA. Yes, of course.\nB. It is on the left.\nC. At nine o\'clock.',
+      answer: 'A' },
+    G: { heard: 'The gym is open until ten on weekdays. At weekends it closes at six.\nWhen does the gym close on Saturday?',
+      answer: 'At six.' },
+    H: { heard: 'Please leave your keys at the front desk.', answer: 'Please leave your keys at the front desk.' },
+    I: { heard: 'A colleague has offered to help with your report, but you finished it this morning. Thank them and explain.',
+      answer: 'That is really kind of you, thank you. I actually finished it this morning, so there is nothing left to do. …' },
+    J: { heard: 'Lan left her umbrella on the bus. The driver saw it, ran after her and gave it back just as the rain began.',
+      answer: 'Lan forgot her umbrella on the bus, but the driver ran after her and returned it before she got wet.' }
+  };
+
   const S = (part, name, skill, type, items, types, needsAudio, note) => ({
     name: 'Part ' + part + ' - ' + name, part, skill, type, items,
     choices: CHOICES[part] || null,
     plays: PLAYS[part] || null,
     minWords: MIN_WORDS[part] || null,
+    example: EXAMPLE[part],
     /* How many items share one stimulus, straight from the timing table so the
        number is not written twice. `sharesAudio` is the narrower question the
        bank actually asks: do these items share one RECORDING, and therefore one
        group_key row-to-row? Part C groups two questions on a passage as well,
-       but each of its items carries that passage in its own prompt, so it is a
-       fact about the clock and nothing else. Part G is the only part where the
+       but each of its items carries that passage in its own prompt, so losing
+       one breaks nothing the other needs. Part G is the only part where the
        stimulus is a file that exists once. */
     group: (vpetTiming()[part] || {}).group || 1,
     sharesAudio: !!needsAudio && ((vpetTiming()[part] || {}).group || 1) > 1,
+    /* Has a second recording per item: Part F's replies, Part G's question. */
+    asksAloud: part === 'F' || part === 'G',
     seconds: partSeconds(part, items),
     /* Kept because the database column, the admin screen and the study pack all
        speak minutes. Derived, never typed: rounding is display only and the
@@ -202,7 +231,7 @@ function vpetSections() {
     S('E', 'Dictation', 'listening', 'Type what you hear', 8, ['gap'], true,
       'One sentence per item, 25 seconds to type it. Needs audio.'),
     S('F', 'Response Selection', 'listening', 'Multiple choice', 8, ['mcq'], true,
-      'Hear a prompt, pick the natural reply from three. Needs audio.'),
+      'Hear a prompt and three replies, pick the natural one in 8 seconds. Needs audio.'),
     S('G', 'Passage Comprehension', 'listening', 'Answer out loud', 6, ['speaking'], true,
       'Two spoken passages, three questions each, answered out loud. Needs audio.'),
     S('H', 'Repeat', 'speaking', 'Say the sentence back', 10, ['speaking'], true,
@@ -213,8 +242,8 @@ function vpetSections() {
          screen, and an administrator who reads it will repeat it to a class. */
       'Repeat each sentence exactly, 15 seconds each. Marked from a transcript, on how much of the '
         + 'sentence survives — not on pronunciation. Needs audio.'),
-    S('I', 'Speaking Situations', 'speaking', 'Respond to a situation', 2, ['speaking'], false,
-      '10 seconds to think, then up to 60 to speak in the register the situation calls for.'),
+    S('I', 'Speaking Situations', 'speaking', 'Respond to a situation', 2, ['speaking'], true,
+      'Hear and read a situation, 10 seconds to think, then up to 60 to speak in the register it calls for. Needs audio.'),
     S('J', 'Story Retellings', 'speaking', 'Retell what you heard', 3, ['speaking'], true,
       'Hear a short story once, then 30 seconds to retell it. Needs audio.')
   ];
@@ -222,8 +251,9 @@ function vpetSections() {
 
 const VPET_GUIDE = [
   'Ten parts, A to J, 58 items in one sitting. Every part has its own timer.',
-  'Parts E, F, G, H and J play audio. Check your headphones before you start.',
-  'Parts H, I and J record your voice. Speak after the beep and stay in the time shown.',
+  'Parts E to J play audio. Check your headphones before you start.',
+  'Parts G to J record your voice. Stay in the time shown.',
+  'The parts run in order, one item at a time. You cannot go back.',
   /* This said "then a reviewer can override", and no such path exists:
      `rubric_scores.marked_by` is the string 'ai' at its one and only insert
      site, and the only marking route an administrator has re-runs the same
@@ -278,7 +308,7 @@ const FORMATS = [
 
      Each lettered part is its own timed section because every part has a
      different task, its own instructions and its own answer mode. Audio parts
-     (E, F, G, H, J) need an MP3 attached to each question. */
+     (E to J) need an MP3 attached to each question. */
   {
     id: 'vpet-full', familyId: 'vpet', kind: 'full',
     name: 'VPET full test (parts A-J, 58 items)',
@@ -635,10 +665,10 @@ function sectionOfPart(familyId, part) {
   return null;
 }
 
-/* Extra seconds an item in the spoken parts, for pressing Play, Record, Stop and
-   Next. Added when a sitting opens the part, so the blueprint keeps the exam's
-   own figure. */
-const BUTTON_SECONDS = { G: 10, H: 10, I: 10, J: 10 };
+/* Extra seconds an item, for pressing Play, Record, Stop and Next and for the
+   saves in between. Added when a sitting opens the part, so the blueprint keeps
+   the exam's own figure, and the last item is not cut short by the part's clock. */
+const BUTTON_SECONDS = { A: 3, B: 3, C: 3, D: 5, E: 8, F: 8, G: 10, H: 10, I: 10, J: 10 };
 
 module.exports = { BUTTON_SECONDS, FORMATS, totalItems, totalMinutes, totalSeconds, inconsistencies,
   partsOf, sectionOfPart, vpetTiming, partSeconds };

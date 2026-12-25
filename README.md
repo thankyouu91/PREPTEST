@@ -4,7 +4,7 @@ Chạy tại <https://testprep.cdimexedu.site>. Thí sinh nhập mã thi ở tra
 bài, rồi xem báo cáo bằng mã TIN. Trung tâm cấp mã, theo dõi buổi thi và tải kết
 quả trong `/admin/`.
 
-- Mỗi mã dùng một lần. Level 1 (A1–B1+) là đề `vpet-b1-01`, Level 2 (B2–C2) là đề `vpet-c1-01`.
+- Mỗi mã dùng một lần. Level 1 (A1–B1+) là đề `vpet-b1-01`, Level 2 (B1+–C2) là đề `vpet-c1-01`.
 - Trắc nghiệm và điền từ được chấm khi nộp. Viết và Nói do mô hình chấm theo
   rubric (`docs/CHAM-DIEM-CHUAN.md`), thường có trong 10 phút.
 - Báo cáo là kết quả thi thử nội bộ, không phải chứng chỉ.

@@ -295,13 +295,15 @@
     @apply text-white;
   }
   .dark .chip[aria-pressed='true'] { color: #0a1020; }
-  /* Chip dùng làm liên kết điều hướng: trang hiện tại tô như đang chọn */
-  .chip[aria-current='page'] {
+  /* Chip dùng làm nhãn tiến độ trong phòng thi, không bấm được */
+  span.chip { @apply cursor-default active:scale-100; }
+  /* Chip dùng làm liên kết điều hướng, hay phần đang làm: tô như đang chọn */
+  .chip[aria-current] {
     background: var(--color-primary);
     border-color: var(--color-primary);
     @apply text-white;
   }
-  .dark .chip[aria-current='page'] { color: #0a1020; }
+  .dark .chip[aria-current] { color: #0a1020; }
 
   .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold tracking-wide; }
   .badge-hl { background: var(--color-hl); color: var(--color-hl-ink); }

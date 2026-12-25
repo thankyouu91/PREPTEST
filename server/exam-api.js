@@ -74,25 +74,11 @@ function playsFor(familyId, part) {
 const SPOKEN_PARTS = ['G', 'H', 'I', 'J'];
 
 /**
- * How this part paces the items inside it, or null when it does not.
+ * How this part paces the items inside it, or null for a part without a letter.
  *
- * Two kinds of part need it, for two different reasons.
- *
- * Part B, because the guide is explicit: the passage "will disappear after 30
- * seconds", then "You have 90 seconds to rewrite the passage." A part rendered
- * all at once, with all three passages sitting on the screen for six minutes,
- * is a copying exercise wearing a memory exercise's name.
- *
- * Parts H, I and J, because a spoken answer is timed per item and the candidate
- * cannot see a clock that only counts the whole part:
- *
- *   H  "You have 15 seconds to answer." · "Start speaking within 6 seconds, or
- *      the test will move on to the next question."
- *   I  "You have 10 seconds to think about your answer. After the beep you have
- *      60 seconds to respond." · "Answer within 15 seconds or the test will move
- *      on."
- *   J  "You have 30 seconds to tell the story. After 30 seconds you will hear
- *      another beep and your answer will be saved."
+ * The exam shows one item at a time, each with its own clock, and never goes
+ * back. Part C is the one that shows two: a passage and its two questions share
+ * three minutes, so `step` is 2 there.
  *
  * The numbers come from the blueprint's timing table, the same one that decides
  * how long the part itself runs, so the two can never drift apart.
@@ -102,24 +88,27 @@ const SPOKEN_PARTS = ['G', 'H', 'I', 'J'];
  * layer, and it does not pretend to be one.
  */
 function pacingFor(familyId, part) {
-  if (!familyId || !part) return null;
-  const t = EXAM_FORMATS.vpetTiming()[part];
-  if (!t) return null;
-  const sec = EXAM_FORMATS.sectionOfPart(familyId, part);
-  if (!sec) return null;
-  const spoken = SPOKEN_PARTS.includes(part);
-  /* `read` makes a part two-phase; a spoken answer makes it paced whatever else
-     is true of it. Everything else - a gap to type, a box to tick - is answered
-     item after item and needs nothing here. */
-  if (!t.read && !spoken) return null;
+  const t = part && EXAM_FORMATS.vpetTiming()[part];
+  if (!t || !EXAM_FORMATS.sectionOfPart(familyId, part)) return null;
   return {
     read: t.read || 0,
     think: t.think || 0,
-    answer: t.answer || 0,
+    answer: t.answer || t.groupAnswer,
     group: t.group || 1,
-    spoken
+    step: t.groupAnswer ? t.group : 1,
+    spoken: SPOKEN_PARTS.includes(part)
   };
 }
+
+/* An mcq whose replies are recorded is one the candidate HEARS (Part F): the
+   browser is given letters, never the words, and the words are what is stored
+   and marked. */
+const LETTERS = 'ABCDEFGH';
+const optionsOf = it => JSON.parse(it.options_json || '[]');
+const heardReplies = it => it.type === 'mcq' && !!it.question_audio_key;
+const toLetter = (it, answer) => heardReplies(it) ? LETTERS[optionsOf(it).indexOf(answer)] || '' : answer;
+const fromLetter = (it, answer) =>
+  it && heardReplies(it) && answer.length === 1 ? optionsOf(it)[LETTERS.indexOf(answer)] || '' : answer;
 
 /* Spoken answers are recorded in the browser and uploaded as bytes. Same
    ceiling and same raw-body approach as the admin MP3 upload: no multipart
@@ -172,10 +161,9 @@ const UPLOAD_GRACE_MS = 30e3;
  * Rounded to minutes those become 30 and 0, and ten such roundings do not
  * cancel out. Falls back to minutes for a paper built before the column existed.
  *
- * A spoken part gets a little more per item: the exam's figure is arithmetic
- * over sound and speech alone, and here somebody also presses Play, Record,
- * Stop and Next and waits for an upload. Without it the last answer of Part G
- * did not fit.
+ * Every item gets a little more: the exam's figure is arithmetic over sound and
+ * answers alone, and here somebody also presses Play, Record, Stop and Next and
+ * waits for a save. Without it the last answer of Part G did not fit.
  */
 function partWindow(s) {
   const own = s.seconds > 0 ? s.seconds : Math.max(0, (s.minutes || 0) * 60);
@@ -220,7 +208,8 @@ async function attemptState(att) {
     startedAt: att.started_at,
     submittedAt: att.submitted_at,
     tin: att.tin || null,
-    parts: (test ? test.sections : []).filter(s => mine.has(Number(s.id))).map(s => {
+    /* The parts it was opened with: a paper rebuilt since then has other ones. */
+    parts: [...paper.sections.values()].filter(s => test && mine.has(Number(s.id))).map(s => {
       const p = mine.get(Number(s.id));
       const items = s.items;
       const open = partOpen(p);
@@ -230,13 +219,6 @@ async function attemptState(att) {
          a word count against it instead of leaving the candidate to guess. */
       const bp = letter ? EXAM_FORMATS.sectionOfPart(test.family_id, letter) : null;
       const minWords = bp && bp.minWords ? bp.minWords : null;
-      /* How the exam paces the items INSIDE this part, when it paces them at
-         all. Part B is the case that forced this: the guide says the passage
-         "will disappear after 30 seconds", and a part that renders all three
-         passages at once and leaves them there is not a memory task, it is a
-         copying task. Sent as the blueprint's own numbers rather than as a flag,
-         so the browser is showing what the exam says instead of a constant
-         somebody typed into a script. */
       const pacing = letter ? pacingFor(test.family_id, letter) : null;
       return {
         sectionId: p.section_id,
@@ -244,6 +226,7 @@ async function attemptState(att) {
         plays,
         minWords,
         pacing,
+        example: bp ? bp.example : null,
         name: s.name,
         skill: s.skill,
         type: s.type,
@@ -260,16 +243,15 @@ async function attemptState(att) {
             questionId: it.id,
             prompt: it.prompt,
             type: it.type,
-            options: JSON.parse(it.options_json || '[]'),
+            options: heardReplies(it) ? optionsOf(it).map((_, i) => LETTERS[i]) : optionsOf(it),
             hasAudio: !!it.audio_key,
             replaysLeft: it.audio_key ? Math.max(0, plays - used) : null,
-            /* Part G asks its three questions out loud. The passage is the
-               group's, played once at the top; this is the item's own question,
-               played when its turn comes. Absent on every other part. */
+            /* The second recording: Part G's own question, asked after the passage
+               its group shares, and Part F's three replies. */
             hasQuestionAudio: !!it.question_audio_key,
             questionPlaysLeft: it.question_audio_key
               ? Math.max(0, plays - (saved ? saved.question_replays_used || 0 : 0)) : null,
-            answer: saved ? saved.answer : '',
+            answer: saved ? toLetter(it, saved.answer || '') : '',
             hasRecording: !!(saved && saved.audio_key)
           };
         })
@@ -335,6 +317,9 @@ router.get('/attempts/:id', A.requireUser, async (req, res) => {
  *
  * The deadline is computed and stored here rather than sent by the client, and
  * entering a part that has already run is not a way to get a fresh clock.
+ *
+ * Parts run in the paper's order: one cannot be entered while an earlier one
+ * still has time or has not been sat. A part with no questions in it is skipped.
  */
 router.post('/attempts/:id/parts/:sectionId/start', A.requireUser, A.csrfGuard, async (req, res) => {
   const sectionId = int(req.params.sectionId, 0);
@@ -346,12 +331,18 @@ router.post('/attempts/:id/parts/:sectionId/start', A.requireUser, A.csrfGuard, 
     `UPDATE attempt_parts SET started_at=?, ends_at=?
       WHERE section_id=? AND started_at IS NULL AND closed_at IS NULL
         AND attempt_id=(SELECT id FROM attempts WHERE id=? AND user_id=? AND status='in_progress')
-      RETURNING id`, at.toISOString(), ends, sectionId, int(req.params.id, 0), req.user.id);
+        AND NOT EXISTS (SELECT 1 FROM attempt_parts e JOIN sections es ON es.id = e.section_id
+          WHERE e.attempt_id = attempt_parts.attempt_id
+            AND es.sort < (SELECT sort FROM sections WHERE id = attempt_parts.section_id)
+            AND e.closed_at IS NULL AND (e.ends_at IS NULL OR e.ends_at > ?)
+            AND EXISTS (SELECT 1 FROM section_items si WHERE si.section_id = es.id))
+      RETURNING id`, at.toISOString(), ends, sectionId, int(req.params.id, 0), req.user.id, at.toISOString());
   if (fresh) return res.json({ sectionId, startedAt: at.toISOString(), endsAt: ends, secondsLeft: secs || null });
 
   const { row, refused } = await partOf(req, sectionId);
   if (refused) return res.status(refused.status).json(refused.body);
   if (row.closed_at) return bad(res, 'This part has finished.');
+  if (!row.started_at) return res.status(409).json({ error: 'Finish the part before this one first.' });
   /* Re-entering an open part is perfectly normal (a page reload, a dropped
      connection); it must never grant a fresh clock. */
   res.json({ sectionId, startedAt: row.started_at, endsAt: row.ends_at, secondsLeft: secondsLeft(row) });
@@ -398,7 +389,11 @@ router.patch('/attempts/:id/answers', express.json({ limit: '256kb' }), A.requir
   if (!list.length) return bad(res, 'There are no answers to save.');
 
   /* The last answer to a question wins; one statement may not write a row twice. */
-  const answers = new Map(list.map(a => [int(a && a.questionId, 0), str(a && a.answer, 20000)]));
+  const items = new Map([...(await papers()).sections.values()].flatMap(s => s.items.map(i => [Number(i.id), i])));
+  const answers = new Map(list.map(a => {
+    const id = int(a && a.questionId, 0);
+    return [id, fromLetter(items.get(id), str(a && a.answer, 20000))];
+  }));
   const at = nowISO();
   const saved = (await q.all(
     `INSERT INTO attempt_answers (attempt_id,question_id,section_id,answer,updated_at)
@@ -436,7 +431,7 @@ router.get('/attempts/:id/items/:questionId/:slot(audio|question-audio)', A.requ
   const questionId = int(req.params.questionId, 0);
   /* Which of the item's two recordings this is. `audio` is the stimulus — the
      sentence, the story, or for Part G the passage the group shares. `question-
-     audio` is Part G's own question, asked out loud. They count separately:
+     audio` is Part G's own question or Part F's replies. They count separately:
      hearing question two must not spend the single play of the passage it is
      asking about. */
   const isQuestion = req.params.slot === 'question-audio';

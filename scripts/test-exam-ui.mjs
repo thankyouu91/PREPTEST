@@ -16,6 +16,7 @@
  */
 import { launchChromium } from './_browser.mjs';
 import { issueCode, enterCode } from './_code.mjs';
+import { postWithCsrf } from './_csrf.mjs';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 let pass = 0, fail = 0;
@@ -42,9 +43,22 @@ try {
   const made = await enterCode(ctx, BASE, code);
   ok(!!(made && made.attemptId), 'A sitting opens', JSON.stringify(made).slice(0, 140));
 
-  await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
-  await page.locator('button', { hasText: /Part B/ }).first().click();
-  await page.waitForTimeout(400);
+  const state = async () => (await (await ctx.request.get(BASE + '/api/attempts/' + made.attemptId)).json()).attempt;
+  const part = async letter => (await state()).parts.find(p => p.part === letter);
+  const post = (sec, what) => postWithCsrf(ctx, BASE, '/api/attempts/' + made.attemptId + '/parts/' + sec + '/' + what, {});
+  /* The parts run in order, so everything before this one is closed first. */
+  const goTo = async letter => {
+    for (const p of (await state()).parts) if (p.part < letter && !p.closedAt) await post(p.sectionId, 'close');
+    await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
+    await page.waitForSelector('#ex-enter');
+  };
+
+  const early = await post((await part('B')).sectionId, 'start');
+  ok(early.status() === 409, 'Part B cannot be entered before Part A is done', String(early.status()));
+  await goTo('B');
+  ok(await page.locator('#ex-parts button').count() === 0
+    && /Part B/.test(await page.textContent('#ex-parts [aria-current="step"]')),
+    'The parts are a progress line, not a menu');
 
   /* The rule has to be stated BEFORE the clock starts. By the time a candidate
      could discover that the passage disappears, it has disappeared. */
@@ -99,19 +113,90 @@ try {
      fake microphone, because a sitting was lost to exactly what a mocked player
      cannot show - a screen that moved on in silence. */
   const open = async letter => {
-    await page.goto(BASE + '/prep/lam-bai/', { waitUntil: 'networkidle' });
-    await page.locator('button', { hasText: new RegExp('Part ' + letter) }).first().click();
-    await page.waitForSelector('#ex-enter');
+    await goTo(letter);
     const text = await page.textContent('#ex-part') || '';
     await page.click('#ex-enter');
     await page.waitForSelector('#ex-next');
     return text;
   };
   const phase = (want, ms) => page.waitForFunction(w => PrepRunner.pace && PrepRunner.pace.phase === w, want, { timeout: ms || 60000 });
-  const part = async letter => (await (await ctx.request.get(BASE + '/api/attempts/' + made.attemptId)).json())
-    .attempt.parts.find(p => p.part === letter);
   const asked = [];
+  /* Eight times speed: the order is under test, not the listening. */
+  const fast = () => page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.playbackRate = 8; return play.call(this); };
+  });
   page.on('dialog', d => { asked.push(d.message()); d.dismiss(); });
+
+  head('Part C: one passage, its two questions, three minutes');
+  const cStart = await open('C');
+  ok(/3 minutes for each passage/.test(cStart.replace(/\s+/g, ' ')) && /Example/.test(cStart),
+    'The start screen says the pace and shows an example', cStart.slice(0, 300));
+  const c = (await part('C')).items;
+  ok(await page.locator('#ex-part input[type=radio]').count() === 8 && /1\/3/.test(await page.textContent('#ex-part')),
+    'Two questions of four options are on screen, passage 1 of 3');
+  const [text, one] = c[0].prompt.split(/\n\n(?=[^]*$)/);
+  const shownC = await page.textContent('#ex-part');
+  ok(shownC.split(text).length === 2 && shownC.includes(one) && c[1].prompt.startsWith(text),
+    'The passage is printed once, above both questions');
+  await page.locator('#ex-part input[type=radio]').first().check();
+  await page.click('#ex-next');
+  await page.waitForTimeout(400);
+  ok(asked.length === 1 && await page.evaluate(() => PrepRunner.pace.index) === 0,
+    'Leaving a question blank asks first', JSON.stringify(asked));
+  await page.locator('#ex-part input[type=radio]').last().check();
+  await page.click('#ex-next');
+  await page.waitForFunction(() => PrepRunner.pace.index === 2);
+  ok((await part('C')).items.slice(0, 2).every(i => i.answer), 'Both answers are saved, and the next passage follows');
+  asked.length = 0;
+
+  head('Part E: hear it, then type it');
+  await open('E');
+  ok(await page.locator('#ex-part input').count() === 0, 'There is nowhere to type while the sentence is still to be heard');
+  await fast();
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(await page.locator('#ex-part input[data-answer]').count() === 1 && parseInt(await page.textContent('[data-pace-left]'), 10) >= 23,
+    'Then the box is there, with twenty-five seconds');
+
+  head('Part F: the replies are heard, not read');
+  const fStart = await open('F');
+  ok(/8 seconds to answer/.test(fStart.replace(/\s+/g, ' ')) && /not shown/.test(fStart), 'The start screen says so', fStart.slice(0, 300));
+  const f = (await part('F')).items;
+  ok(f.every(i => i.options.join('') === 'ABC' && i.hasAudio && i.hasQuestionAudio),
+    'The server sends letters, and two recordings an item', JSON.stringify(f[0]));
+  await page.locator('#ex-part input[type=radio]').nth(1).check();
+  await fast();
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(await page.locator('#ex-part input[type=radio]').nth(1).isChecked(), 'A choice made while listening survives the end of the recording');
+  const left = parseInt(await page.textContent('[data-pace-left]'), 10);
+  ok(left <= 8 && left >= 6, 'Then the eight seconds run', String(left));
+  await page.evaluate(() => { PrepRunner.pace.endsAt = Date.now(); });
+  await page.waitForFunction(() => PrepRunner.pace.index === 1);
+  ok((await part('F')).items[0].answer === 'B', 'Time running out saves the letter and goes on', (await part('F')).items[0].answer);
+  asked.length = 0;
+
+  head('Part G: the questions are there before the passage plays');
+  await open('G');
+  ok(await page.locator('#ex-part ol li').count() === 3, 'All three questions of the passage are listed',
+    String(await page.locator('#ex-part ol li').count()));
+  ok(await page.locator('#ex-part ol li.font-bold').count() === 1, 'and the one being asked stands out');
+
+  /* A reload mid-part used to fetch the question twice and open the microphone
+     over it. */
+  const got = [];
+  page.on('response', r => { if (/\/(question-)?audio$/.test(r.url())) got.push(r.url().split('/').pop() + ' ' + r.status()); });
+  await fast();
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(got.join() === 'audio 200,question-audio 200', 'Play gives the passage, then the question, once each', got.join());
+  got.length = 0;
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('[data-pace-play]');
+  await phase('answer');
+  ok(got.join() === 'audio 429,question-audio 429' && /already been played/.test(await page.textContent('#ex-part')),
+    'After a reload what was played is not played again, and the screen says so', got.join());
 
   head('Part H: Play, Record, Stop, Next');
 
@@ -190,37 +275,14 @@ try {
   await page.waitForFunction(() => /saved/.test(document.querySelector('[data-rec-state]').textContent));
   ok(!await page.isEnabled('[data-rec]'), 'A take with sound is saved, and is the one take');
 
-  head('Part G: the questions are there before the passage plays');
-  await open('G');
-  ok(await page.locator('#ex-part ol li').count() === 3, 'All three questions of the passage are listed',
-    String(await page.locator('#ex-part ol li').count()));
-  ok(await page.locator('#ex-part ol li.font-bold').count() === 1, 'and the one being asked stands out');
-
-  /* A reload mid-part used to fetch the question twice and open the microphone
-     over it. Eight times speed: the order is under test, not the listening. */
-  const got = [];
-  page.on('response', r => { if (/\/(question-)?audio$/.test(r.url())) got.push(r.url().split('/').pop() + ' ' + r.status()); });
-  const fast = () => page.evaluate(() => {
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () { this.playbackRate = 8; return play.call(this); };
-  });
-  await fast();
-  await page.click('[data-pace-play]');
-  await phase('answer');
-  ok(got.join() === 'audio 200,question-audio 200', 'Play gives the passage, then the question, once each', got.join());
-  got.length = 0;
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('button', { hasText: /Part G/ }).first().click();
-  await page.click('[data-pace-play]');
-  await phase('answer');
-  ok(got.join() === 'audio 429,question-audio 429' && /already been played/.test(await page.textContent('#ex-part')),
-    'After a reload what was played is not played again, and the screen says so', got.join());
-
   head('Part I: two situations, and the first does not end the part');
   const iStart = await open('I');
   ok(/2 items, one after another/.test(iStart), 'The start screen says there are two', iStart.slice(0, 160));
   ok(/1\/2/.test(await page.textContent('#ex-part')) && /Next item/.test(await page.textContent('#ex-next')),
     'The first one says 1/2 and leads to the next');
+  await page.click('[data-pace-play]');
+  await phase('think');
+  ok(true, 'The situation is read out, then there is time to think');
   await page.click('[data-pace-ready]');
   await phase('answer');
   await page.click('[data-rec]');

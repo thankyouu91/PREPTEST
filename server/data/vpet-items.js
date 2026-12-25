@@ -1,13 +1,14 @@
 /**
- * VPET item bank - parts A, B, C, D and I. The five parts that need a recording
- * (E, F, G, H, J) are in vpet-items-audio.js and come back from the same rows().
+ * VPET item bank - parts A, B, C, D and I. The parts that are nothing without a
+ * recording (E, F, G, H, J) are in vpet-items-audio.js and come back from the same
+ * rows(). Part I is read AND heard: its recording says the situation on screen.
  *
  * WRITING NEW ITEMS? Read docs/VPET-BLUEPRINT.md first. It describes all ten
  * parts - what each one measures, how to write one, and the traps - plus the
  * depth rule below and what the bank is still missing.
  *
- * A 50, B 14, C 26, D 12, I 12 here; E 10, F 10, G 8, H 12, J 4 next door. A
- * hundred and fifty-eight in all, enough to fill every part of a paper.
+ * A 64, B 18, C 60 (30 passages of two questions), D 12, I 12 here; E 37, F 37,
+ * G 36, H 46, J 14 next door. 336 in all.
  *
  * Depth is counted per level, not per part, because that is what the generator
  * reacts to. It orders the pool exact-level-first and then takes what it needs,
@@ -17,11 +18,8 @@
  * the two. Every part therefore holds either fewer items at a level than the
  * blueprint count (a shallow level, which only tops a paper up, and the top-up
  * varies) or at least twice it (a level two different papers can be drawn from).
- * Never the number in between. Today every part is deep at B2; parts D and I are
- * deep at B1 as well, and A, B, C, D and I are deep at C1. A, B and C are still
- * shallow at B1, A2 is shallow everywhere, and C1 has nothing yet in the five
- * audio parts — which is what stops a Level 2 paper being drawn at C1 across
- * the board. scripts/test-items.mjs holds that rule.
+ * Never the number in between. Today every part is deep at B1 and C1, the levels
+ * the two papers are drawn at; A2 is shallow. scripts/test-items.mjs holds that rule.
  *
  * WHY C1 EXISTS AT ALL. VPET is two papers: Level 1 measures A1 to B1+ and
  * Level 2 B1+ to C2 (docs/VPET-OFFICIAL-SPEC.md §0, and server/bands.js turns a
@@ -175,7 +173,38 @@ const PART_A = [
   ['vpet-a-49', 'C1', 'She prevailed ___ the committee to reconsider its decision.', 'on|upon',
     'prevail on/upon someone to do something = persuade them. Note that "prevail over" means defeat, not persuade.'],
   ['vpet-a-50', 'C1', 'The clause was inserted ___ the express purpose of preventing this.', 'for',
-    'for the express purpose of. "With the express purpose" is heard, but "for" is the settled form with "purpose".']
+    'for the express purpose of. "With the express purpose" is heard, but "for" is the settled form with "purpose".'],
+
+  /* B1 again, so a Level 1 paper is written at its own level: six items of ten
+     left four to be drawn from A2 and B2. */
+  ['vpet-a-51', 'B1', 'Can you pick me ___ from the station at six?', 'up',
+    'pick somebody up = collect them by car. The object sits between the verb and the particle.'],
+  ['vpet-a-52', 'B1', 'She is responsible ___ ordering the office supplies.', 'for',
+    'responsible for + -ing. "responsible of" is a common transfer error.'],
+  ['vpet-a-53', 'B1', 'The printer has run out ___ paper again.', 'of',
+    'run out of + noun. Three words that travel together.'],
+  ['vpet-a-54', 'B1', 'We have been waiting for a reply ___ last Monday.', 'since',
+    'since + a point in time, with the present perfect continuous.'],
+  ['vpet-a-55', 'B1', 'I would rather walk ___ wait an hour for the next bus.', 'than',
+    'would rather + verb + than + verb. No "to" after either.'],
+  ['vpet-a-56', 'B1', 'They went ahead with the picnic in ___ of the rain.', 'spite',
+    'in spite of + noun. "despite" means the same and takes neither "in" nor "of".'],
+  ['vpet-a-57', 'B1', 'The first bus was late this morning, ___ usual.', 'as',
+    'as usual. "like usual" is speech, not writing.'],
+  ['vpet-a-58', 'B1', 'This is the woman ___ car is blocking the entrance.', 'whose',
+    'whose + noun for possession. "who" and "that" cannot stand before "car".'],
+  ['vpet-a-59', 'B1', 'This box is ___ heavy for me to carry alone.', 'too',
+    'too + adjective + for somebody + to-infinitive. "very" and "so" do not take the infinitive.'],
+  ['vpet-a-60', 'B1', 'He is not tall ___ to reach the top shelf.', 'enough',
+    'adjective + enough + to-infinitive. The word order is the point.'],
+  ['vpet-a-61', 'B1', 'I used ___ live near the airport, but I moved last year.', 'to',
+    'used to + infinitive for a past state. Compare "get used to" + -ing.'],
+  ['vpet-a-62', 'B1', 'The date has ___ changed by the client, so check your calendar.', 'been',
+    'Present perfect passive; "by the client" is what makes it one.'],
+  ['vpet-a-63', 'B1', 'Let me know as ___ as the documents arrive.', 'soon',
+    'as soon as + present simple for a future event.'],
+  ['vpet-a-64', 'B1', 'We look after the garden by ___, without any help.', 'ourselves',
+    'by + reflexive pronoun = without help, which the end of the sentence repeats.']
 ];
 
 /* ---------------- Part B · Passage Reconstruction (writing, essay) ----------------
@@ -287,7 +316,37 @@ const PART_B = [
     'The average gift fell, but the number of donors rose enough that total income was ' +
     'slightly higher. The finance director notes that the charity has not yet been through ' +
     'a year in which the two move in the same direction.',
-    'An average down, a count up, a total marginally up, and an explicit warning that the arithmetic has not been stress-tested. The warning is the hardest part to keep and the most important.']
+    'An average down, a count up, a total marginally up, and an explicit warning that the arithmetic has not been stress-tested. The warning is the hardest part to keep and the most important.'],
+
+  /* B1 again: two sittings of Level 1 without borrowing a B2 passage. */
+  ['vpet-b-15', 'B1',
+    'Read this passage, then write it again in your own words after it disappears.\n\n' +
+    'A garden centre began lending its customers tools for the weekend. They pay ' +
+    'nothing, but they leave a small deposit, which they get back when the tool is ' +
+    'returned. Most people who borrow something also buy plants before they go home, so ' +
+    'the centre has bought twenty more tools.',
+    'What is lent, on what terms, and why the centre is glad of it. The last sentence is a result: a reconstruction that lists it as one more fact has lost the reason.'],
+  ['vpet-b-16', 'B1',
+    'Read this passage, then write it again in your own words after it disappears.\n\n' +
+    'Our office used to hold its weekly meeting on Monday mornings, when many people were ' +
+    'still answering emails from the weekend. In March we moved it to Tuesday afternoon. ' +
+    'The meetings are now ten minutes shorter, and almost everyone arrives with something ' +
+    'useful to say.',
+    'Before, change, after. The problem with Monday has to survive, or the move has no reason.'],
+  ['vpet-b-17', 'B1',
+    'Read this passage, then write it again in your own words after it disappears.\n\n' +
+    'A hotel noticed that guests often asked for the same three things at the front desk: a ' +
+    'map, an umbrella and a phone charger. It put all three in every room. The staff now ' +
+    'have more time to talk to new arrivals, although the umbrellas sometimes leave with ' +
+    'the guests.',
+    'A list of three, one decision, one gain and one small cost. Both the gain and the cost are wanted.'],
+  ['vpet-b-18', 'B1',
+    'Read this passage, then write it again in your own words after it disappears.\n\n' +
+    'When the bridge closed for repairs, a farmer started taking people across the river in ' +
+    'a small boat. At first he carried only his neighbours. By the end of the summer he was ' +
+    'making thirty trips a day, and some passengers asked him to continue after the bridge ' +
+    'opened again.',
+    'Four events in order. Listen for the growth from neighbours to thirty trips, and for the request at the end.']
 ];
 
 /* ---------------- Part C · Reading Comprehension (reading, mcq) ----------------
@@ -466,10 +525,10 @@ const PART_C = [
     'return three times as often as non-members. Its own analysts are more cautious: joining ' +
     'requires filling in a form at the till, which is a thing that frequent shoppers are far ' +
     'more likely to have had the opportunity to do.\n\nWhat objection do the analysts raise?',
-    ['That the scheme may be recording loyal shoppers rather than creating them',
-      'That the form at the till takes too long to complete',
+    ['That the form at the till takes too long to complete',
       'That non-members return to the shop more often than the figures suggest',
-      'That three times as often is too small a difference to be meaningful'],
+      'That three times as often is too small a difference to be meaningful',
+      'That the scheme may be recording loyal shoppers rather than creating them'],
     'That the scheme may be recording loyal shoppers rather than creating them',
     'The analysts point at how members are recruited, which makes membership a consequence of frequent visits rather than a cause. The other three each reuse a real detail to make a claim the passage never supports.'],
   ['vpet-c-16', 'C1',
@@ -477,8 +536,8 @@ const PART_C = [
     'costs in detail, notes that no comparable site has stayed open beyond a decade, and ' +
     'observes that the trustees have not sought alternative funding. It then states that the ' +
     'decision properly belongs to the trustees.\n\nWhat is the report doing?',
-    ['Assembling the case for closure while leaving the decision to others',
-      'Recommending that the site be closed within the decade',
+    ['Recommending that the site be closed within the decade',
+      'Assembling the case for closure while leaving the decision to others',
       'Arguing that the trustees have already made their decision',
       'Declining to express any view on the site\'s prospects'],
     'Assembling the case for closure while leaving the decision to others',
@@ -498,8 +557,8 @@ const PART_C = [
     'Supporters of the scheme describe it as a pilot. Its critics note that the contract runs ' +
     'for eleven years, that the buildings are purpose-built, and that no criteria have been ' +
     'published against which the pilot could be judged a failure.\n\nWhat are the critics implying?',
-    ['That calling it a pilot is misleading, because nothing about it is provisional',
-      'That eleven years is too short a period to evaluate the scheme',
+    ['That eleven years is too short a period to evaluate the scheme',
+      'That calling it a pilot is misleading, because nothing about it is provisional',
       'That the buildings should have been designed for another purpose',
       'That the criteria will be published once the pilot is under way'],
     'That calling it a pilot is misleading, because nothing about it is provisional',
@@ -518,10 +577,10 @@ const PART_C = [
     'Asked whether the delay was avoidable, the director said the schedule had been "ambitious ' +
     'from the outset" and that the team had "worked to the plan they were given". She did not ' +
     'say who had set the plan.\n\nWhat is the effect of her answer?',
-    ['It moves responsibility away from the team without naming anyone else',
-      'It accepts that the delay was avoidable',
+    ['It accepts that the delay was avoidable',
       'It blames the team for failing to follow the plan',
-      'It identifies who set the schedule'],
+      'It identifies who set the schedule',
+      'It moves responsibility away from the team without naming anyone else'],
     'It moves responsibility away from the team without naming anyone else',
     'Both quoted phrases exonerate the team; the final sentence points out what is missing. The question is about what the answer accomplishes, not what it asserts.'],
   ['vpet-c-21', 'C1',
@@ -540,8 +599,8 @@ const PART_C = [
     'where a manufacturer knows a product is habitually used in a particular way, that use is ' +
     'normal for the purposes of the guarantee, whatever the instructions say.\n\nWhat does the ' +
     'ruling establish?',
-    ['That what customers actually do can define normal use, not just the instructions',
-      'That instructions have no bearing on a guarantee',
+    ['That instructions have no bearing on a guarantee',
+      'That what customers actually do can define normal use, not just the instructions',
       'That guarantees cover any failure whatsoever',
       'That manufacturers must anticipate every possible use of a product'],
     'That what customers actually do can define normal use, not just the instructions',
@@ -564,18 +623,18 @@ const PART_C = [
     'A shopkeepers\' association points out that the limit was introduced in the same week as ' +
     'a bus route change that brought two new services past the row.\n\nWhat is the ' +
     'association\'s point?',
-    ['Another change that week could equally explain the rise in takings',
-      'The parking limit has reduced the number of customers',
+    ['The parking limit has reduced the number of customers',
       'The bus route change has damaged trade at the shops',
-      'Takings did not actually rise during the period'],
+      'Takings did not actually rise during the period',
+      'Another change that week could equally explain the rise in takings'],
     'Another change that week could equally explain the rise in takings',
     'The association is not disputing the rise, only its cause — a confound, not a contradiction. Two of the distractors dispute the rise itself.'],
   ['vpet-c-25', 'C1',
     'The guidance says an employee "may" be granted leave in these circumstances, whereas the ' +
     'earlier version said an employer "shall" grant it. The department describes the change as ' +
     'a clarification and states that no change in practice is intended.\n\nWhat has changed?',
-    ['An obligation on the employer has become a discretion',
-      'Employees have lost the right to apply for leave',
+    ['Employees have lost the right to apply for leave',
+      'An obligation on the employer has become a discretion',
       'The circumstances in which leave is available have narrowed',
       'Nothing has changed, as the department states'],
     'An obligation on the employer has become a discretion',
@@ -589,7 +648,52 @@ const PART_C = [
       'The technique failed to identify some of the cases',
       'The diagnosis was confirmed after the technique was applied'],
     'The technique was only ever tested on cases already known to be positive',
-    'With no negative cases in the sample there is nothing the technique could have got wrong, so "identified every case" is close to guaranteed. The passage says nothing about sample size.']
+    'With no negative cases in the sample there is nothing the technique could have got wrong, so "identified every case" is close to guaranteed. The passage says nothing about sample size.'],
+
+  /* B1, each with a second question in PART_C2, so a Level 1 paper reads at its
+     own level. */
+  ['vpet-c-53', 'B1',
+    'The company canteen will close for two weeks in May while a new kitchen is fitted. ' +
+    'During that time a food van will park behind the main building from eleven until two. ' +
+    'Staff who pay with their canteen card can use it at the van as well, but the van does ' +
+    'not take cash.\n\nWhere can staff get lunch while the canteen is closed?',
+    ['In the new kitchen',
+      'In the canteen of another building',
+      'From a van behind the main building',
+      'From a shop that takes canteen cards'],
+    'From a van behind the main building',
+    'The second sentence says so. The kitchen is what is being fitted, and the card is used at the van, not in a shop.'],
+  ['vpet-c-54', 'B1',
+    'Hana teaches the guitar to adults in the evenings. Most of her students have tried to ' +
+    'learn before and given up. She teaches no theory in the first month; instead, each ' +
+    'person learns one song they already love. She says that people who can play something ' +
+    'for a friend come back, and people who can only read the notes do not.\n\n' +
+    'What do Hana\'s students do in the first month?',
+    ['Learn how to read the notes',
+      'Learn a song they like',
+      'Play for the other students',
+      'Choose a guitar to buy'],
+    'Learn a song they like',
+    'Stated after "instead". Reading the notes is what she leaves for later.'],
+  ['vpet-c-55', 'B1',
+    'Thank you for booking a meeting room at the Riverside Centre. Your booking is for ' +
+    'twelve people from nine until one. Tea and coffee are included, but lunch is not. If ' +
+    'your numbers change, please tell us at least two days before, because a larger room has ' +
+    'to be prepared the day before it is used.\n\nWhat is included in the booking?',
+    ['Lunch for twelve people',
+      'The room for the whole day',
+      'Hot drinks',
+      'A larger room if it is needed on the day'],
+    'Hot drinks',
+    '"Tea and coffee" put in other words. Lunch is excluded in the same sentence, and the room is booked for the morning only.'],
+  ['vpet-c-56', 'B1',
+    'Minh sold his car last year and now cycles to work. The journey takes ten minutes ' +
+    'longer than driving did, but there is no more looking for a parking space. On wet days ' +
+    'Minh takes the bus. Saving money was the plan, and it has worked, but the best change, ' +
+    'Minh says, is sleeping better.\n\nHow does Minh get to work when it rains?',
+    ['By car', 'By bus', 'By bicycle', 'On foot'],
+    'By bus',
+    'One detail, stated once. "Wet days" has to be matched to rain.']
 ];
 
 /* ---------------- Part D · E-Mail Writing (writing, essay) ----------------
@@ -694,6 +798,226 @@ const PART_D = [
    No audio: the situation is read, and the candidate speaks. Each one names a
    relationship and a difficulty, because register in speech comes from who you
    are talking to. */
+/* ---------------- Part C, the second question on each passage ----------------
+   A passage carries two questions and three minutes, so each one above has its
+   pair here: [key, the passage's own item, question, options, answer, note].
+   rows() puts the passage back in front of the question and groups the two, and
+   a paper takes both or neither. The answers sit in the second to fourth place
+   more often than not, because the C1 set above was written with all twelve in
+   the first. */
+const PART_C2 = [
+  ['vpet-c-27', 'vpet-c-01', 'How many of the trees were still alive in August?',
+    ['Eleven',
+      'Twenty-nine',
+      'Forty',
+      'The passage does not say'],
+    'Twenty-nine',
+    'Forty planted, eleven dead. The two numbers in the passage are both offered, and neither is the answer.'],
+  ['vpet-c-28', 'vpet-c-02', 'What did the author do first?',
+    ['She planned the middle section',
+      'She showed the book to critics',
+      'She wrote the final chapter',
+      'She spent two years on research'],
+    'She wrote the final chapter',
+    'She wrote "that chapter", the ending, first. The two years came afterwards and were spent on the rest of the book.'],
+  ['vpet-c-29', 'vpet-c-03', 'Why did the museum not lose money when entry became free?',
+    ['The city paid it for each visitor',
+      'Visitors spent more in the shop and cafe',
+      'Fewer staff were needed at the door',
+      'People from further away still paid'],
+    'Visitors spent more in the shop and cafe',
+    'The clause after "because" gives the reason. The other three are plausible and unsaid.'],
+  ['vpet-c-30', 'vpet-c-04', 'When does the pool close in May?',
+    ['At six in the evening',
+      'At eight in the evening',
+      'At nine in the evening',
+      'At ten in the evening'],
+    'At nine in the evening',
+    'Ten is an hour later than usual, and usual is what applies in May. The reader has to do the subtraction.'],
+  ['vpet-c-31', 'vpet-c-05', 'Why were rivals unhappy about the early release?',
+    ['It showed that their emissions were higher',
+      'It broke the rules on reporting',
+      'It forced them to use the same measure',
+      'It made them seem late with their own figures'],
+    'It made them seem late with their own figures',
+    '"Look slow" put in other words. The complaint about the measure is a separate one, from one rival.'],
+  ['vpet-c-32', 'vpet-c-06', 'How was the second group of drivers different?',
+    ['They had more years of experience',
+      'They drove shorter distances',
+      'They could not see their fuel use as they drove',
+      'They joined the study three weeks later'],
+    'They could not see their fuel use as they drove',
+    'The second group was left without the display. Three weeks is how long the effect lasted, not when anybody joined.'],
+  ['vpet-c-33', 'vpet-c-07', 'What did most established authors do?',
+    ['They asked for a larger share of sales',
+      'They took more money at the start',
+      'They turned down both offers',
+      'They waited to see how the book sold'],
+    'They took more money at the start',
+    '"Took the payment", and the payment is the larger sum up front.'],
+  ['vpet-c-34', 'vpet-c-08', 'What did the council gain from the sensors?',
+    ['Residents felt safer at night',
+      'The lights needed fewer repairs',
+      'It used less electricity',
+      'Fewer people walked on the two streets'],
+    'It used less electricity',
+    'Use fell by a third. The first option reverses what two streets reported.'],
+  ['vpet-c-35', 'vpet-c-09', 'What did the manager not want to happen?',
+    ['Shoppers buying more fruit than before',
+      'Shoppers coming in by another door',
+      'Fruit selling better than other goods',
+      'Shoppers spending the same money on different things'],
+    'Shoppers spending the same money on different things',
+    '"Shift the same spending around" in other words. The first and third options are what the manager did want or did not mind.'],
+  ['vpet-c-36', 'vpet-c-10', 'Why did traffic rise again after the first month?',
+    ['The fee was reduced',
+      'Drivers found routes with no charge',
+      'New roads were built around the centre',
+      'Drivers decided the fee was worth paying'],
+    'Drivers found routes with no charge',
+    'Drivers "learned which streets lay outside the charged zone". The ring roads were already there.'],
+  ['vpet-c-37', 'vpet-c-11', 'What was different about the second trial?',
+    ['Patients rated their pain more often',
+      'Patients took a larger amount of the drug',
+      'Some patients took a tablet with no drug in it',
+      'Only patients who had improved took part'],
+    'Some patients took a tablet with no drug in it',
+    '"A tablet containing nothing", given to half. That is the comparison the first trial lacked.'],
+  ['vpet-c-38', 'vpet-c-12', 'What stayed the same when staff chose their own hours?',
+    ['How easy it was to arrange meetings',
+      'How happy people were',
+      'How often junior staff saw their colleagues',
+      'How much work was done'],
+    'How much work was done',
+    '"Output held steady." Each of the other three is something the passage says changed.'],
+  ['vpet-c-39', 'vpet-c-13', 'What happened on short flights?',
+    ['Passengers got on more quickly',
+      'Passengers were asked to carry less',
+      'Boarding took longer than before',
+      'The airline went back to its old method'],
+    'Passengers got on more quickly',
+    '"Boarding got quicker on short flights." The third option is the result for long ones.'],
+  ['vpet-c-40', 'vpet-c-14', 'Who in particular came back to the library?',
+    ['People who always returned books on time',
+      'People who had moved away',
+      'People who had owed it money',
+      'People who wanted to borrow more at once'],
+    'People who had owed it money',
+    '"Those who had previously stopped coming because they owed money."'],
+  ['vpet-c-41', 'vpet-c-15', 'What does the passage suggest about joining the scheme?',
+    ['It costs more than most shoppers want to pay',
+      'It is likelier for people who already come often',
+      'It is open only to those who have returned three times',
+      'It has become harder since the analysts reported'],
+    'It is likelier for people who already come often',
+    'More visits mean more chances to be handed the form. "Three times" is a return rate, not a condition of joining.'],
+  ['vpet-c-42', 'vpet-c-16', 'What have the trustees not done, according to the report?',
+    ['Set out the running costs',
+      'Compared the site with others',
+      'Looked for money from elsewhere',
+      'Kept the site open'],
+    'Looked for money from elsewhere',
+    'They "have not sought alternative funding". The costs and the comparison are the committee\'s own work.'],
+  ['vpet-c-43', 'vpet-c-17', 'Why was the trial stopped early?',
+    ['The reviewers found a mistake in the method',
+      'The drug turned out to be unsafe',
+      'Too few patients agreed to take part',
+      'It seemed wrong to keep the drug from the other group'],
+    'It seemed wrong to keep the drug from the other group',
+    '"Withholding it … would no longer be defensible" in plainer words. The reviewers came later.'],
+  ['vpet-c-44', 'vpet-c-18', 'What has not been published?',
+    ['The length of the contract',
+      'The purpose of the buildings',
+      'A way to decide whether the scheme has failed',
+      'The names of the people who support it'],
+    'A way to decide whether the scheme has failed',
+    '"No criteria … against which the pilot could be judged a failure." The first two are facts the critics already cite.'],
+  ['vpet-c-45', 'vpet-c-19', 'What was true of senior staff before the policy?',
+    ['They had asked to work from home',
+      'They were less satisfied than their colleagues',
+      'They had been left out of the survey',
+      'They were already more satisfied than others'],
+    'They were already more satisfied than others',
+    'The last clause says so, and it is what makes the first finding hard to read.'],
+  ['vpet-c-46', 'vpet-c-20', 'How did the director describe the schedule?',
+    ['As one the team had written',
+      'As one that had changed several times',
+      'As one that was demanding from the start',
+      'As one that others had approved'],
+    'As one that was demanding from the start',
+    '"Ambitious from the outset." Who wrote or approved it is exactly what she did not say.'],
+  ['vpet-c-47', 'vpet-c-21', 'What does the director claim?',
+    ['That free entry explains the whole rise',
+      'That more people really are interested',
+      'That the old way of counting was wrong',
+      'That the two years cannot be compared'],
+    'That more people really are interested',
+    '"The underlying interest is real." The last option is the writer\'s point against her, not hers.'],
+  ['vpet-c-48', 'vpet-c-22', 'When does the ruling apply?',
+    ['When the instructions are unclear',
+      'When the product is less than a year old',
+      'When the customer has followed the instructions',
+      'When the maker knows how the product is usually used'],
+    'When the maker knows how the product is usually used',
+    'The condition is the manufacturer\'s knowledge. The ruling holds "whatever the instructions say".'],
+  ['vpet-c-49', 'vpet-c-23', 'Why does the writer mention how the fee was agreed?',
+    ['To suggest that her advice was expensive',
+      'To explain why the client chose her',
+      'To show that she gained nothing from either choice',
+      'To explain why the other supplier lost'],
+    'To show that she gained nothing from either choice',
+    'A fixed sum agreed in advance cannot depend on the recommendation, so money is ruled out as a motive.'],
+  ['vpet-c-50', 'vpet-c-24', 'How does the council explain the rise in takings?',
+    ['More buses brought people to the shops',
+      'Each customer stayed less time, so more could come',
+      'The shops opened for longer',
+      'Drivers paid more to park outside'],
+    'Each customer stayed less time, so more could come',
+    '"A faster turnover of customers." The buses are the association\'s explanation, not the council\'s.'],
+  ['vpet-c-51', 'vpet-c-25', 'How does the department describe the new wording?',
+    ['As a stricter rule for employers',
+      'As a new right for employees',
+      'As the same rule made clearer',
+      'As a change for a limited time'],
+    'As the same rule made clearer',
+    '"A clarification", with no change in practice intended. Whether that is so is the other question.'],
+  ['vpet-c-52', 'vpet-c-26', 'What does the word "buried" suggest about the detail?',
+    ['It was added after publication',
+      'It is wrong and should be removed',
+      'It repeats what the results say',
+      'It matters but is easy to miss'],
+    'It matters but is easy to miss',
+    'The writer\'s word, and a judgement: the fact that limits the finding is not placed next to it.'],
+  ['vpet-c-57', 'vpet-c-53', 'What should staff take with them to the van?',
+    ['Enough cash for lunch',
+      'A plate and a cup',
+      'A note from their manager',
+      'Their canteen card'],
+    'Their canteen card',
+    'The card works at the van and cash does not.'],
+  ['vpet-c-58', 'vpet-c-54', 'Why does Hana teach in this way?',
+    ['It takes her less time to prepare',
+      'Her students ask her not to teach theory',
+      'Adults cannot learn to read the notes',
+      'It makes students more likely to continue'],
+    'It makes students more likely to continue',
+    'The last sentence: those who can play something come back. The third option goes further than she does.'],
+  ['vpet-c-59', 'vpet-c-55', 'Why does the centre want to know early if numbers change?',
+    ['It needs time to get another room ready',
+      'It has to buy more tea and coffee',
+      'It charges more for a late change',
+      'It may give the room to another group'],
+    'It needs time to get another room ready',
+    'The clause after "because". The other reasons are ones a centre might have, and this one does not give.'],
+  ['vpet-c-60', 'vpet-c-56', 'What does Minh like most about the change?',
+    ['Spending less money',
+      'Getting to work faster',
+      'Sleeping better',
+      'Not having to park'],
+    'Sleeping better',
+    '"The best change" is the last thing named. Saving money and parking are both true and both second.']
+];
+
 const PART_I = [
   ['vpet-i-01', 'B1',
     'A colleague you know well has asked you to swap shifts on Saturday. You cannot do ' +
@@ -789,9 +1113,9 @@ const AUDIO_PARTS = require('./vpet-items-audio');
 /** Every item, flattened into the shape the seed inserts. */
 function rows() {
   const out = [];
-  const push = (key, part, skill, type, level, prompt, options, answer, explanation) =>
+  const push = (key, part, skill, type, level, prompt, options, answer, explanation, more) =>
     out.push({
-      key, part, skill, type, level, prompt,
+      key, part, skill, type, level, prompt, ...more,
       options: options || [],
       answer: answer || '',
       explanation,
@@ -805,11 +1129,18 @@ function rows() {
   for (const [key, level, prompt, explanation] of PART_B)
     push(key, 'B', 'writing', 'essay', level, prompt, [], '', explanation);
   for (const [key, level, prompt, options, answer, explanation] of PART_C)
-    push(key, 'C', 'reading', 'mcq', level, prompt, options, answer, explanation);
+    push(key, 'C', 'reading', 'mcq', level, prompt, options, answer, explanation, { group: key });
+  for (const [key, first, question, options, answer, explanation] of PART_C2) {
+    const { level, prompt } = out.find(r => r.key === first);
+    push(key, 'C', 'reading', 'mcq', level, prompt.slice(0, prompt.lastIndexOf('\n\n') + 2) + question,
+      options, answer, explanation, { group: first });
+  }
   for (const [key, level, prompt, explanation] of PART_D)
     push(key, 'D', 'writing', 'essay', level, prompt, [], '', explanation);
   for (const [key, level, prompt, explanation] of PART_I)
-    push(key, 'I', 'speaking', 'speaking', level, prompt, [], '', explanation);
+    /* Heard as well as read: the recording says the situation and the task. */
+    push(key, 'I', 'speaking', 'speaking', level, prompt, [], '', explanation,
+      { say: prompt.replace('\n\nSpeak for up to one minute. ', ' ') });
 
   return out.concat(AUDIO_PARTS.rows());
 }

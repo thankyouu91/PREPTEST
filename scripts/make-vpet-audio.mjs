@@ -1,9 +1,9 @@
 /**
- * Render the recordings for VPET Parts E, F, G, H and J.
+ * Render the recordings for VPET Parts E to J.
  *
  * Run: npm run audio:vpet          (add --force to rebuild everything)
  *
- * Input is the `say` field of every row in server/data/vpet-items-audio.js.
+ * Input is the `say` (and `sayNext`) of every row in the bank, server/data/vpet-items.js.
  * Output is server/data/audio/<key>.mp3 plus a manifest, and BOTH are committed:
  * the deploy runs `npm ci --omit=dev`, so the box cannot make these itself. Same
  * arrangement as the Tailwind build and the study-pack PDFs.
@@ -53,14 +53,15 @@
  *
  * ## What is committed now: ElevenLabs
  *
- * The 182 files in server/data/audio are ElevenLabs renders (December 2026),
+ * The 231 files in server/data/audio are ElevenLabs renders (December 2026),
  * not output of this script. They were made through the ElevenLabs MCP connector,
- * one take each, model eleven_multilingual_v2, with the `say` text (or, for the
- * Part G `-q` files, the question's `prompt`) sent verbatim — no tags, no edits —
- * and premade voices: Part E Alice (Xb7hH8MSUJpSbSDYk0k2), F and H Daniel
- * (onwK4e9ZLuTAKqWW03F9), G and J Lily (pFZP5JQG7iQjIQuC4Bku). Each mp3 is kept
- * exactly as ElevenLabs returned it (44.1 kHz, 128 kbit/s). Every take's word
- * alignment was checked against the text before it was accepted; the manifest
+ * one take each, model eleven_multilingual_v2, with the `say` text (or `sayNext`
+ * for the `-q` files) sent verbatim — no tags, no edits — and premade voices:
+ * Part E and F's replies Alice (Xb7hH8MSUJpSbSDYk0k2), F and H Daniel
+ * (onwK4e9ZLuTAKqWW03F9), G, I and J Lily (pFZP5JQG7iQjIQuC4Bku). Each mp3 is 44.1 kHz,
+ * 128 kbit/s. Part I and F's replies were rendered several to a take, with a long
+ * pause between them, and cut at the pauses; the count of pauses and the speed of
+ * every piece were checked, not its word alignment. The manifest
  * records engine "elevenlabs/eleven_multilingual_v2" and voice "<Name> <voice_id>".
  *
  * This script has no ElevenLabs provider, so it KEEPS those files: an entry whose
@@ -126,6 +127,12 @@ const VOICE = {
     piper: { model: 'en_US-ryan-high', length: 1.08 },
     openai: { voice: 'alloy', say: 'A single sentence the listener must repeat back exactly. '
       + 'Every word distinct and unhurried, ordinary intonation, no emphasis on any one word.' }
+  },
+  I: {
+    espeak: { voice: 'en-us+f3', speed: 150, gap: 2 },
+    piper: { model: 'en_US-amy-medium', length: 1.05 },
+    openai: { voice: 'nova', say: 'Describe this situation to the listener, then tell them what '
+      + 'to do. Plain and steady, as an examiner reads a task.' }
   },
   J: {
     espeak: { voice: 'en-us+f3', speed: 148, gap: 2 },
@@ -391,7 +398,7 @@ console.log('  engine: ' + PROVIDER
    : ' (robot voice — keyless fallback)')
   + (LIMIT ? '  ·  at most ' + LIMIT + ' this run' : '  ·  no limit'));
 
-const { rows } = await import('../server/data/vpet-items-audio.js').then(m => m.default || m);
+const { rows } = await import('../server/data/vpet-items.js').then(m => m.default || m);
 
 /* One recording per GROUP, not per item.
  *
@@ -413,29 +420,11 @@ const items = all.filter(r => {
   return true;
 });
 
-/* And Part G's questions, which are asked OUT LOUD.
- *
- * "You will hear a passage about an everyday or workplace situation. There will
- * be three questions about the passage." The passage above is the group's, cut
- * once; each of the three questions is its own recording, because a question a
- * candidate reads off the screen is a reading item wearing a listening item's
- * clothes.
- *
- * Rendered from the item's own `prompt` — the question is already written down,
- * and a second copy of it under another name is a second thing to keep in step.
- * The key is the item's with `-q` on the end, which is what server/db.js's
- * attachBankAudio() looks for and what the manifest records. */
-const questions = all
-  .filter(r => r.part === 'G' && r.prompt)
-  .map(r => ({
-    key: r.key + '-q',
-    part: r.part,
-    say: r.prompt,
-    /* Not a group member: each question is its own file and all three are
-       fetched. `group` is what makes the filter above keep only the first. */
-    group: null
-  }));
-items.push(...questions);
+/* The second recording: Part G's question and Part F's three replies, both of
+ * which a candidate hears and does not read. `sayNext` holds the words, and the
+ * key is the item's with `-q` on the end, which is what attachBankAudio() in
+ * server/db.js looks for and what the manifest records. */
+items.push(...all.filter(r => r.sayNext).map(r => ({ key: r.key + '-q', part: r.part, say: r.sayNext })));
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.mkdirSync(path.dirname(TMP), { recursive: true });

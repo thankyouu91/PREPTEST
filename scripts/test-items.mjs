@@ -169,17 +169,22 @@ try {
    *
    * So a Part G group is FOUR recordings: one passage, three questions. */
   const gItems = items.filter(i => i.part === 'G');
-  const missingQ = gItems.filter(i => !existsSync(new URL(i.key + '-q.mp3', audioDir)));
+  const second = items.filter(i => i.sayNext);
+  ok(second.map(i => i.part).sort().join('') === items.filter(i => 'FG'.includes(i.part)).map(i => i.part).sort().join(''),
+    'Every item of Parts F and G, and no other, has a second recording to make');
+  ok(items.filter(i => i.part === 'F').every(i => i.sayNext === i.options.map((o, k) => 'ABC'[k] + '. ' + o).join(' ')),
+    'and Part F\'s says its replies in the order they are marked');
+  const missingQ = second.filter(i => !existsSync(new URL(i.key + '-q.mp3', audioDir)));
   ok(gItems.length > 0 && missingQ.length === 0,
-    'Every Part G question has its own recording, so the questions are heard rather than read',
+    'Every one of them is recorded, so it is heard rather than read',
     missingQ.map(i => i.key).join(', ') + ' — run `npm run audio:vpet`');
 
-  const qStale = gItems.filter(i => {
+  const qStale = second.filter(i => {
     const m = manifest[i.key + '-q'];
-    return !m || m.hash !== createHash('sha256').update(i.prompt, 'utf8').digest('hex').slice(0, 16);
+    return !m || m.hash !== createHash('sha256').update(i.sayNext, 'utf8').digest('hex').slice(0, 16);
   });
   ok(qStale.length === 0,
-    'and each says the question the item actually asks',
+    'and each says what the item now says',
     qStale.map(i => i.key).join(', ') + ' — run `npm run audio:vpet`');
 
   /* The passage stays one per group. Four files per group means one passage and
@@ -212,6 +217,15 @@ try {
   ok(tailAudio.length === 0,
     'And on no other item, so a passage cannot be played twice',
     tailAudio.join(', '));
+
+  /* Part C: a passage and its two questions, taken together or not at all. */
+  const pairs = {};
+  for (const i of items) if (i.part === 'C') (pairs[i.group] = pairs[i.group] || []).push(i);
+  const passageOf = i => i.prompt.slice(0, i.prompt.lastIndexOf('\n\n'));
+  const odd = Object.keys(pairs).filter(g => pairs[g].length !== 2
+    || passageOf(pairs[g][0]) !== passageOf(pairs[g][1]) || pairs[g][0].prompt === pairs[g][1].prompt
+    || pairs[g][0].level !== pairs[g][1].level);
+  ok(odd.length === 0, 'Every Part C passage has exactly two questions', odd.join(', '));
 
   head('Per-item quality');
 
@@ -277,6 +291,13 @@ try {
     const at = {};
     mine.forEach(i => { const k = i.options.indexOf(i.answer); at[k] = (at[k] || 0) + 1; });
     const worst = Math.max(...Object.values(at));
+    /* And per level: every C1 item of Parts C and F once had its key first, which
+       the whole-part count did not show and a Level 2 paper did. */
+    for (const level of new Set(mine.map(i => i.level))) {
+      const here = mine.filter(i => i.level === level).map(i => i.options.indexOf(i.answer));
+      const top = Math.max(...[0, 1, 2, 3].map(k => here.filter(x => x === k).length));
+      ok(top <= Math.ceil(here.length / 2), `nor does its ${level} set`, `${top} of ${here.length} in one position`);
+    }
     ok(worst <= Math.ceil(mine.length * 2 / 3),
       `Part ${letter} does not park its answer in one position`,
       `${worst} of ${mine.length} at position ${Object.keys(at).find(k => at[k] === worst)}`

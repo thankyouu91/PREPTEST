@@ -29,7 +29,7 @@
  */
 import http from 'node:http';
 import { createRequire } from 'node:module';
-import { sit } from './_code.mjs';
+import { sit, openPart } from './_code.mjs';
 import { ADMIN_PASSWORD } from './_demo.mjs';
 
 const require = createRequire(import.meta.url);
@@ -591,7 +591,7 @@ try {
   let dItems = [], bItem = null;
   for (const p of att.parts) {
     if (p.part === 'B' && p.items.length) {
-      await student.req('POST', '/api/attempts/' + att.id + '/parts/' + p.sectionId + '/start');
+      await openPart(student, att, p);
       const it = p.items[0];
       /* What a candidate can actually select on screen is the passage, not the
          instruction line above it. Taking only that is the harder case for the
@@ -603,7 +603,7 @@ try {
         { answers: [{ questionId: it.questionId, answer: passage }] });
     }
     if (p.part !== 'D') continue;
-    await student.req('POST', '/api/attempts/' + att.id + '/parts/' + p.sectionId + '/start');
+    await openPart(student, att, p);
     dItems = p.items.map(it => it.questionId);
     await student.req('PATCH', '/api/attempts/' + att.id + '/answers',
       { answers: dItems.map(id => ({ questionId: id, answer: EMAIL })) });

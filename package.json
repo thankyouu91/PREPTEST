@@ -12,6 +12,7 @@
     "icons": "node scripts/make-icons.mjs",
     "audio:vpet": "node scripts/make-vpet-audio.mjs",
     "pg:migrate": "node scripts/pg-migrate.mjs",
+    "pg:bank": "node scripts/pg-bank.mjs",
     "pg:dev": "bash scripts/pg-dev.sh"
   },
   "dependencies": {

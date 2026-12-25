@@ -189,6 +189,27 @@ try {
       r => r && r.status === 'pending' && r.level === 2 && r.skills.length === 4);
     await call('admin list fields', () => codeApi.scoresOf({ id: raced[0].attemptId, status: 'in_progress' }, 'C1'),
       r => r && r.overall === null);
+    /* A new bank on a live database: the part this sitting is on must stay its own. */
+    const partC = await db.q.get("SELECT id FROM sections WHERE test_id='vpet-c1-01' AND part='C'");
+    const itemsOf = async id => (await db.q.all('SELECT question_id FROM section_items WHERE section_id=? ORDER BY sort', id)).map(r => Number(r.question_id)).join();
+    await db.q.run('DELETE FROM section_items WHERE id=(SELECT MAX(id) FROM section_items WHERE section_id=?)', partC.id);
+    await db.q.run("UPDATE questions SET prompt='an older wording' WHERE ext_key='vpet-a-01'");
+    const sat = await itemsOf(partC.id);
+    const bank = async (...a) => (await exec(process.execPath, [path.join(import.meta.dirname, 'pg-bank.mjs'), ...a],
+      { env: { ...process.env, DATABASE_URL: PG_URL }, maxBuffer: 8 * 1024 * 1024 })).stdout;
+    const dry = await bank();
+    ok(/0 new, 1 changed, 0 retired/.test(dry) && /vpet-c1-01: parts rebuilt C\n/.test(dry) && /Nothing was written/.test(dry)
+      && await db.q.val("SELECT prompt FROM questions WHERE ext_key='vpet-a-01'") === 'an older wording',
+      'pg:bank says what a new bank would change, and writes nothing', dry);
+    await bank('--yes');
+    const nowC = await db.q.get("SELECT id FROM sections WHERE test_id='vpet-c1-01' AND part='C'");
+    ok(nowC.id !== partC.id && (await itemsOf(nowC.id)).split(',').length === 6 && await itemsOf(partC.id) === sat,
+      'with --yes the paper gets a new part and the part already sat keeps its questions');
+    ok(await db.q.val("SELECT t.status FROM sections s JOIN tests t ON t.id=s.test_id WHERE s.id=?", partC.id) === 'archived',
+      'which moves to an archived paper');
+    const again = await bank();
+    ok(/0 new, 0 changed, 0 retired/.test(again) && !/rebuilt/.test(again), 'and a second run finds nothing to do', again);
+
     /* The play allowance, on separate connections at once: the check lives in
        the upsert's WHERE, so exactly one of six plays of a once-only item counts. */
     const { spendPlay } = require_('../server/exam-api.js');

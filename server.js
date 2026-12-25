@@ -354,7 +354,7 @@ function startBackgroundJobs() {
     await attachBankAudio();
   } catch (e) {
     console.error('[audio] the bank recordings could not be stored this boot: ' + (e && e.message));
-    console.error('        Parts E, F, G, H and J may play nothing until this is fixed.');
+    console.error('        Parts E to J may play nothing until this is fixed.');
   }
 
   await A.ensureSeedAdmin();

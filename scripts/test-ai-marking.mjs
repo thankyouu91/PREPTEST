@@ -18,7 +18,7 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { sit } from './_code.mjs';
+import { sit, openPart } from './_code.mjs';
 import { ADMIN_PASSWORD } from './_demo.mjs';
 
 /* Top level, not inside the try: the tidy-up in `finally` restores the default
@@ -460,7 +460,7 @@ try {
   let written = 0;
   for (const p of att.parts) {
     if (!['B', 'D'].includes(p.part)) continue;
-    await student.req('POST', '/api/attempts/' + att.id + '/parts/' + p.sectionId + '/start');
+    await openPart(student, att, p);
     const answers = p.items.map(it => ({
       questionId: it.questionId,
       answer: 'The supplier wrote to say the delivery would be late. I have told the team, moved the '
@@ -524,7 +524,7 @@ try {
   r = await sit(student, 'vpet-b1-01');
   const att2 = r.data.attempt;
   const pD = att2.parts.find(p => p.part === 'D');
-  await student.req('POST', '/api/attempts/' + att2.id + '/parts/' + pD.sectionId + '/start');
+  await openPart(student, att2, pD);
   await student.req('PATCH', '/api/attempts/' + att2.id + '/answers',
     { answers: pD.items.map(it => ({ questionId: it.questionId, answer: 'A serious answer about the delivery.' })) });
   await student.req('POST', '/api/attempts/' + att2.id + '/submit');
@@ -560,7 +560,7 @@ try {
   r = await sit(student, 'vpet-b1-01');
   const att3 = r.data.attempt;
   const pB = att3.parts.find(p => p.part === 'B');
-  await student.req('POST', '/api/attempts/' + att3.id + '/parts/' + pB.sectionId + '/start');
+  await openPart(student, att3, pB);
   await student.req('POST', '/api/attempts/' + att3.id + '/submit');
 
   mode = 'good';
@@ -616,7 +616,7 @@ try {
   r = await sit(student, 'vpet-b1-01');
   const att4 = r.data.attempt;
   const pD4 = att4.parts.find(p => p.part === 'D');
-  await student.req('POST', '/api/attempts/' + att4.id + '/parts/' + pD4.sectionId + '/start');
+  await openPart(student, att4, pD4);
   await student.req('PATCH', '/api/attempts/' + att4.id + '/answers',
     { answers: pD4.items.map(it => ({ questionId: it.questionId, answer: 'An answer the marker will fail on.' })) });
   await student.req('POST', '/api/attempts/' + att4.id + '/submit');
@@ -702,7 +702,7 @@ try {
   r = await sit(student, 'vpet-b1-01');
   const att6 = r.data.attempt;
   const pH = att6.parts.find(p => p.part === 'H');
-  await student.req('POST', '/api/attempts/' + att6.id + '/parts/' + pH.sectionId + '/start');
+  await openPart(student, att6, pH);
   const spokenItem = pH.items[0];
   r = await student.raw('/api/attempts/' + att6.id + '/items/' + spokenItem.questionId + '/recording',
     mp3, 'audio/mpeg');
@@ -761,7 +761,7 @@ try {
   r = await sit(student, 'vpet-b1-01');
   const att7 = r.data.attempt;
   const pH7 = att7.parts.find(p => p.part === 'H');
-  await student.req('POST', '/api/attempts/' + att7.id + '/parts/' + pH7.sectionId + '/start');
+  await openPart(student, att7, pH7);
   const spoken7 = pH7.items[0];
   await student.raw('/api/attempts/' + att7.id + '/items/' + spoken7.questionId + '/recording', mp3, 'audio/mpeg');
   await student.req('POST', '/api/attempts/' + att7.id + '/submit');
@@ -815,7 +815,7 @@ try {
   ok(!!attH, 'The student sits it', JSON.stringify(r.data).slice(0, 120));
   if (attH) {
     const pHH = attH.parts[0];
-    await student.req('POST', '/api/attempts/' + attH.id + '/parts/' + pHH.sectionId + '/start');
+    await openPart(student, attH, pHH);
     await student.raw('/api/attempts/' + attH.id + '/items/' + authoredH + '/recording', mp3, 'audio/mpeg');
     await student.req('POST', '/api/attempts/' + attH.id + '/submit');
     heard = 'The train leaves at six tomorrow morning';
@@ -864,7 +864,7 @@ try {
   r = await sit(student, 'vpet-b1-01');
   const att5 = r.data.attempt;
   const pD5 = att5.parts.find(p => p.part === 'D');
-  await student.req('POST', '/api/attempts/' + att5.id + '/parts/' + pD5.sectionId + '/start');
+  await openPart(student, att5, pD5);
   await student.req('PATCH', '/api/attempts/' + att5.id + '/answers',
     { answers: pD5.items.map(it => ({ questionId: it.questionId, answer: 'Written while nobody was marking.' })) });
   await student.req('POST', '/api/attempts/' + att5.id + '/submit');
