@@ -85,6 +85,13 @@
       .ruler.wait .tseg { transform: scaleY(.08); }
       .ruler .tseg { transition-duration: .6s; }
     }
+    /* Cửa sổ giải thích từng phần: nằm trên ô, tự lật xuống dưới khi sát mép trên màn hình */
+    .tip { position: absolute; z-index: 20; width: min(340px, 100%); padding: 16px 18px; border-radius: 14px; border-top: 5px solid var(--k);
+           background: var(--color-card); color: var(--color-text); box-shadow: 0 18px 44px -12px rgb(8 18 54 / .42), 0 0 0 1px var(--color-border);
+           animation: tip .18s cubic-bezier(.16,1,.3,1); }
+    .tip::after { content: ""; position: absolute; left: var(--x); bottom: -7px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); background: inherit; }
+    .tip.duoi::after { bottom: auto; top: -12px; background: var(--k); }
+    @keyframes tip { from { opacity: 0; transform: translateY(6px); } }
     .type::after { content: ""; display: inline-block; width: 2px; height: 1.1em; vertical-align: -.2em; margin-left: 2px; background: var(--k); animation: rec .5s steps(2) infinite alternate; }
 
     /* Thang CEFR */
@@ -196,15 +203,18 @@
   </section>
 
   <section id="cau-truc" class="max-w-shell mx-auto px-5 py-16 md:py-24 scroll-mt-4">
-    <h2 class="text-[28px] sm:text-[36px] font-extrabold tracking-tight leading-tight">59 phút, 10 phần, 58 câu</h2>
-    <p class="text-[16.5px] text-muted leading-relaxed mt-3 max-w-[62ch]">Mỗi phần có đồng hồ riêng. Trên máy tính, ô càng rộng thì phần đó càng dài. Bấm vào từng ô để xem dạng câu hỏi.</p>
+    <h2 class="text-[28px] sm:text-[36px] font-extrabold tracking-tight leading-tight">63 phút, 10 phần, 58 câu</h2>
+    <p class="text-[16.5px] text-muted leading-relaxed mt-3 max-w-[62ch]">Mỗi phần có đồng hồ riêng. Trên máy tính, ô càng rộng thì phần đó càng dài. Rê chuột hoặc chạm vào từng ô để xem phần đó là gì, bấm vào ô để xem câu ví dụ.</p>
     <ul class="flex flex-wrap gap-x-6 gap-y-2 mt-6 text-[14px] font-semibold">
       <li class="k-viet flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-[var(--k)]"></span>Viết</li>
       <li class="k-doc flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-[var(--k)]"></span>Đọc</li>
       <li class="k-nghe flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-[var(--k)]"></span>Nghe</li>
       <li class="k-noi flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-[var(--k)]"></span>Nói</li>
     </ul>
-    <div id="ruler" class="ruler mt-6 pt-2" role="tablist" aria-label="Mười phần của bài thi"></div>
+    <div id="ruler-box" class="relative mt-6">
+      <div id="ruler" class="ruler pt-2" role="tablist" aria-label="Mười phần của bài thi"></div>
+      <div id="tip" class="tip" role="tooltip" hidden></div>
+    </div>
     <div id="part" role="tabpanel" tabindex="0" class="grid md:grid-cols-2 gap-8 md:gap-14 items-center mt-10 md:min-h-[270px]"></div>
   </section>
 
@@ -248,7 +258,7 @@
         <dl class="grid gap-5 mt-6 text-[16px] leading-relaxed">
           <div><dt class="font-extrabold">Máy tính</dt><dd class="text-muted">Dùng Chrome hoặc Edge bản mới. Điện thoại vẫn mở được bài, nhưng phần Viết gõ trên máy tính dễ hơn nhiều.</dd></div>
           <div><dt class="font-extrabold">Tai nghe có micro</dt><dd class="text-muted">Phần Nói cần ghi âm. Khi trình duyệt hỏi quyền dùng micro, bấm Cho phép.</dd></div>
-          <div><dt class="font-extrabold">60 phút yên tĩnh</dt><dd class="text-muted">Chọn chỗ ít tiếng ồn, mạng ổn định và không bị gián đoạn.</dd></div>
+          <div><dt class="font-extrabold">75 phút yên tĩnh</dt><dd class="text-muted">Chọn chỗ ít tiếng ồn, mạng ổn định và không bị gián đoạn.</dd></div>
         </dl>
       </div>
       <div class="grid gap-3">
@@ -410,16 +420,16 @@
      trang này, không lấy từ ngân hàng đề. */
   (function () {
     const PARTS = [
-      { p: 'A', k: 'viet', n: 10, s: 280, ten: 'Hoàn thành câu', lam: 'Câu thiếu đúng một từ, bạn gõ từ còn thiếu vào. Mỗi câu 25 giây.', de: 'The shop is closed ____ Sundays.', go: 'on' },
-      { p: 'B', k: 'viet', n: 3, s: 369, ten: 'Dựng lại đoạn văn', lam: 'Đọc đoạn văn trong 30 giây. Đoạn văn biến mất, bạn viết lại bằng lời của mình trong 90 giây.', de: 'Đoạn văn đã ẩn. Viết lại những gì bạn nhớ.', go: 'Lan missed her bus, so she walked to work' },
-      { p: 'C', k: 'doc', n: 6, s: 558, ten: 'Đọc hiểu', lam: 'Ba đoạn văn, mỗi đoạn hai câu hỏi bốn lựa chọn. Mỗi đoạn có 3 phút.', de: 'The pool will reopen on Friday after repairs. Why is the pool closed?', chon: ['It is too cold.', 'It is being repaired.', 'It is full.', 'It is a holiday.'], dung: 1 },
-      { p: 'D', k: 'viet', n: 2, s: 1090, ten: 'Viết email', lam: 'Viết email trả lời một tình huống, ít nhất 100 từ. Mỗi email 9 phút.', de: 'Báo khách hàng rằng đơn hàng sẽ đến trễ hai ngày.', go: 'Dear Ms. Carter, I am writing to let you know' },
-      { p: 'E', k: 'nghe', n: 8, s: 312, ten: 'Nghe và chép lại', lam: 'Nghe một câu đúng một lần, rồi gõ lại nguyên văn trong 25 giây.', nghe: 1, go: 'Please leave your keys at the front desk.' },
-      { p: 'F', k: 'nghe', n: 8, s: 216, ten: 'Chọn câu đáp lại', lam: 'Nghe một lời thoại và ba câu đáp, rồi chọn A, B hoặc C trong 8 giây.', nghe: 1, chon: ["It's on the desk.", "Sure, I'll send it now.", 'About two hours ago.'], dung: 1 },
-      { p: 'G', k: 'nghe', n: 6, s: 240, ten: 'Nghe hiểu đoạn dài', lam: 'Nghe hai đoạn nói, mỗi đoạn ba câu hỏi. Bạn trả lời bằng lời.', nghe: 1, mic: 1 },
-      { p: 'H', k: 'noi', n: 10, s: 310, ten: 'Nhắc lại câu', lam: 'Nghe một câu rồi nói lại thật chính xác. Mỗi câu 15 giây.', nghe: 1, mic: 1 },
-      { p: 'I', k: 'noi', n: 2, s: 194, ten: 'Nói theo tình huống', lam: 'Nghe và đọc một tình huống, có 10 giây để nghĩ, rồi bấm Ghi âm và nói tối đa 60 giây.', de: 'Your friend is late for dinner. Call and ask what happened.', mic: 1 },
-      { p: 'J', k: 'noi', n: 3, s: 216, ten: 'Kể lại câu chuyện', lam: 'Nghe một mẩu chuyện ngắn đúng một lần, rồi kể lại trong 30 giây.', nghe: 1, mic: 1 }
+      { p: 'A', k: 'viet', n: 10, s: 280, ten: 'Hoàn thành câu', la: 'Phần kiểm tra ngữ pháp và từ vựng trong câu. Bạn đọc một câu thiếu một từ rồi tự nghĩ ra từ đó, không có đáp án cho sẵn.', lam: 'Câu thiếu đúng một từ, bạn gõ từ còn thiếu vào. Mỗi câu 25 giây.', de: 'The shop is closed ____ Sundays.', go: 'on' },
+      { p: 'B', k: 'viet', n: 3, s: 369, ten: 'Dựng lại đoạn văn', la: 'Phần kiểm tra khả năng đọc nhanh, nhớ ý và viết lại. Bạn không cần chép đúng từng chữ, chỉ cần giữ đủ ý chính.', lam: 'Đọc đoạn văn trong 30 giây. Đoạn văn biến mất, bạn viết lại bằng lời của mình trong 90 giây.', de: 'Đoạn văn đã ẩn. Viết lại những gì bạn nhớ.', go: 'Lan missed her bus, so she walked to work' },
+      { p: 'C', k: 'doc', n: 6, s: 558, ten: 'Đọc hiểu', la: 'Phần kiểm tra đọc hiểu. Bạn đọc đoạn văn ngắn rồi chọn câu trả lời đúng về ý chính, chi tiết hoặc điều được ngầm hiểu.', lam: 'Ba đoạn văn, mỗi đoạn hai câu hỏi bốn lựa chọn. Mỗi đoạn có 3 phút.', de: 'The pool will reopen on Friday after repairs. Why is the pool closed?', chon: ['It is too cold.', 'It is being repaired.', 'It is full.', 'It is a holiday.'], dung: 1 },
+      { p: 'D', k: 'viet', n: 2, s: 1090, ten: 'Viết email', la: 'Phần kiểm tra viết trong công việc và đời sống. Bạn đọc tình huống rồi viết một email hoàn chỉnh, đủ ý và đúng giọng với người nhận.', lam: 'Viết email trả lời một tình huống, ít nhất 100 từ. Mỗi email 9 phút.', de: 'Báo khách hàng rằng đơn hàng sẽ đến trễ hai ngày.', go: 'Dear Ms. Carter, I am writing to let you know' },
+      { p: 'E', k: 'nghe', n: 8, s: 312, ten: 'Nghe và chép lại', la: 'Phần chính tả. Bạn nghe một câu rồi gõ lại đủ từng từ. Phần này đo khả năng nghe rõ và viết đúng chính tả.', lam: 'Nghe một câu đúng một lần, rồi gõ lại nguyên văn trong 25 giây.', nghe: 1, go: 'Please leave your keys at the front desk.' },
+      { p: 'F', k: 'nghe', n: 8, s: 216, ten: 'Chọn câu đáp lại', la: 'Phần kiểm tra phản xạ nghe trong hội thoại. Bạn nghe một người nói rồi chọn câu đáp hợp nhất. Các câu đáp chỉ được đọc lên, không hiện chữ.', lam: 'Nghe một lời thoại và ba câu đáp, rồi chọn A, B hoặc C trong 8 giây.', nghe: 1, chon: ['A', 'B', 'C'], dung: 1 },
+      { p: 'G', k: 'nghe', n: 6, s: 240, ten: 'Nghe hiểu đoạn dài', la: 'Phần nghe hiểu một đoạn nói dài hơn. Câu hỏi cũng được đọc lên, và bạn trả lời ngắn gọn bằng giọng nói của mình.', lam: 'Nghe hai đoạn nói, mỗi đoạn ba câu hỏi. Bạn trả lời bằng lời.', nghe: 1, mic: 1 },
+      { p: 'H', k: 'noi', n: 10, s: 310, ten: 'Nhắc lại câu', la: 'Phần nghe rồi lặp lại nguyên câu. Phần này đo khả năng nghe, nhớ và nói đúng cả câu.', lam: 'Nghe một câu rồi nói lại thật chính xác. Mỗi câu 15 giây.', nghe: 1, mic: 1 },
+      { p: 'I', k: 'noi', n: 2, s: 194, ten: 'Nói theo tình huống', la: 'Phần nói tự do. Bạn được đặt vào một tình huống và nói như đang ở trong đó, chẳng hạn giải thích, xin lỗi hoặc đề nghị.', lam: 'Nghe và đọc một tình huống, có 10 giây để nghĩ, rồi bấm Ghi âm và nói tối đa 60 giây.', de: 'Your friend is late for dinner. Call and ask what happened.', mic: 1 },
+      { p: 'J', k: 'noi', n: 3, s: 216, ten: 'Kể lại câu chuyện', la: 'Phần nghe rồi kể lại. Bạn kể lại câu chuyện bằng lời của mình, càng đủ nhân vật, sự việc và kết cục càng tốt.', lam: 'Nghe một mẩu chuyện ngắn đúng một lần, rồi kể lại trong 30 giây.', nghe: 1, mic: 1 }
     ];
     const KY = { viet: 'Viết', doc: 'Đọc', nghe: 'Nghe', noi: 'Nói' };
     const esc = PREP.esc, ruler = PREP.qs('#ruler'), panel = PREP.qs('#part');
@@ -464,6 +474,35 @@
       e.preventDefault(); show(to); tabs[to].focus();
     });
     show(0);
+
+    /* Rê chuột, chạm hoặc Tab tới một ô thì hiện cửa sổ; rê vào chính cửa sổ thì nó ở lại, Esc để đóng */
+    const box = PREP.qs('#ruler-box'), tip = PREP.qs('#tip');
+    let closing = null;
+    const hideTip = () => { clearTimeout(closing); tip.hidden = true; };
+    const openTip = b => {
+      clearTimeout(closing);
+      const x = PARTS[tabs.indexOf(b)];
+      if (!x || (!tip.hidden && tip.dataset.p === x.p)) return;
+      tip.hidden = true;
+      tip.dataset.p = x.p;
+      tip.innerHTML = '<p class="text-[17px] font-extrabold">Phần ' + x.p + ': ' + esc(x.ten) + '</p>' +
+        '<p class="text-[14.5px] leading-relaxed mt-1.5">' + esc(x.la) + '</p>' +
+        '<p class="text-[13px] text-muted mt-2">Kỹ năng ' + KY[x.k] + ', ' + x.n + ' câu, ' + dur(x.s) + '</p>';
+      tip.hidden = false;
+      const mid = b.offsetLeft + b.offsetWidth / 2, left = Math.max(0, Math.min(mid - tip.offsetWidth / 2, box.offsetWidth - tip.offsetWidth));
+      const below = b.getBoundingClientRect().top < tip.offsetHeight + 24;
+      tip.className = 'tip k-' + x.k + (below ? ' duoi' : '');
+      tip.style.left = left + 'px';
+      tip.style.top = (below ? b.offsetTop + b.offsetHeight + 14 : b.offsetTop - tip.offsetHeight - 18) + 'px';
+      tip.style.setProperty('--x', Math.max(20, Math.min(mid - left, tip.offsetWidth - 20)) + 'px');
+    };
+    tabs.forEach(b => b.setAttribute('aria-describedby', 'tip'));
+    box.addEventListener('mouseover', e => { const b = e.target.closest('.tseg'); if (b) openTip(b); else if (e.target.closest('#tip')) clearTimeout(closing); });
+    box.addEventListener('mouseleave', () => { closing = setTimeout(hideTip, 150); });
+    ruler.addEventListener('focusin', e => openTip(e.target));
+    ruler.addEventListener('focusout', hideTip);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+    document.addEventListener('pointerdown', e => { if (!box.contains(e.target)) hideTip(); });
 
     /* Thước dựng lên và thanh điểm chạy ra khi cuộn tới, mỗi thứ một lần */
     if (calm) return;

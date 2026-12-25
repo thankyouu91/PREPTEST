@@ -67,6 +67,31 @@ try {
   const real = FORMATS.find(f => f.id === 'vpet-full').sections.map(s => s.part + s.items + '/' + (s.seconds + s.items * (examFormats.BUTTON_SECONDS[s.part] || 0))).join(' ');
   ok(drawn === real, 'The time ruler matches the time a sitting allows', drawn + ' vs ' + real);
 
+  const total = await page.$$eval('#ruler .tseg', els => els.reduce((n, e) => n + +e.dataset.seconds, 0));
+  ok((await page.locator('#cau-truc h2').innerText()).startsWith(Math.round(total / 60) + ' phút'), 'The heading states the same total as the ruler', total + 's');
+
+  /* Hovering a part explains it; the pointer may move onto the window without losing it. */
+  const tip = page.locator('#tip');
+  ok(!await tip.isVisible(), 'No explanation is open before anyone points at a part');
+  await page.locator('#cau-truc').scrollIntoViewIfNeeded();
+  for (const p of 'ABCDEFGHIJ') {
+    await page.hover('#tab-' + p);
+    const said = await tip.isVisible() ? await tip.innerText() : '';
+    ok(said.startsWith('Phần ' + p + ':') && said.length > 90, 'Hovering part ' + p + ' explains it', said);
+    const fits = await tip.evaluate(t => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0; });
+    ok(fits, 'and its window stays on screen');
+  }
+  await tip.hover();
+  await page.waitForTimeout(250);
+  ok(await tip.isVisible(), 'The window stays while the pointer is on it');
+  await page.keyboard.press('Escape');
+  ok(!await tip.isVisible(), 'Escape closes it');
+  await page.focus('#tab-A');
+  ok((await tip.innerText()).startsWith('Phần A:'), 'Reaching a part by keyboard opens it too');
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => document.activeElement.blur());
+  ok(!await tip.isVisible(), 'and leaving closes it');
+
   /* Terms and privacy are one dialog; the three old pages open it. */
   ok(!await page.locator('#phap-ly').isVisible(), 'The legal dialog starts closed');
   await page.click('#phap-ly-mo');
